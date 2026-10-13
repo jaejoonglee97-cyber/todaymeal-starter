@@ -152,6 +152,14 @@
 
   footer { margin: var(--space-7) 0 var(--space-6); }
 
+  /* 보건증 파일 보기 */
+  .file-body img { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; border: 1px solid var(--line); border-radius: var(--radius-md); }
+
+  /* 화면 안 확인창 */
+  .ask { position: fixed; left: 50%; bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 20;
+    width: min(520px, calc(100% - 2 * var(--space-4))); display: flex; flex-direction: column; gap: var(--space-4);
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); padding: var(--space-5); }
+
   /* 인쇄용 점검표 (화면에서는 숨김) */
   #printSheet { display: none; }
 
@@ -443,6 +451,14 @@
       </div>
     </form>
 
+    <section class="card panel" id="filePreview" aria-labelledby="filePreviewTitle" hidden>
+      <div class="sec-head">
+        <h2 class="t-card" id="filePreviewTitle"></h2>
+        <button class="btn btn-line" type="button" id="filePreviewClose">닫기</button>
+      </div>
+      <div class="file-body" id="filePreviewBody"></div>
+    </section>
+
     <section class="card panel" aria-labelledby="healthListTitle">
       <div class="sec-head">
         <h2 class="t-card" id="healthListTitle">종사자 보건증</h2>
@@ -454,6 +470,15 @@
 
   <footer class="t-caption">오늘한끼 · 위생관리. 점검 항목은 기관 위생관리점검표 양식을 따랐어요.</footer>
 </main>
+
+<!-- 화면 안 확인창 -->
+<div class="ask" id="askBox" role="alertdialog" aria-modal="false" aria-labelledby="askMsg" hidden>
+  <p class="t-card" id="askMsg"></p>
+  <div class="form-actions">
+    <button class="btn btn-line" type="button" id="askCancel">취소</button>
+    <button class="btn btn-dark" type="button" id="askOk"></button>
+  </div>
+</div>
 
 <!-- 인쇄 전용 -->
 <section id="printSheet" aria-hidden="true"></section>
@@ -811,16 +836,14 @@ function weekTableHtml(forPrint) {
 }
 function renderWeekTable() { $('weekTable').innerHTML = weekTableHtml(false); }
 
-function confirmLeave() {
-  return !dirty || confirm('저장하지 않은 변경이 있어요. 저장하지 않고 이동할까요?');
-}
-$('dayTabs').addEventListener('click', e => {
+const confirmLeave = () => !dirty || ask('저장하지 않은 변경이 있어요. 저장하지 않고 이동할까요?', '저장 안 하고 이동');
+$('dayTabs').addEventListener('click', async e => {
   const b = e.target.closest('button[data-date]');
-  if (!b || b.dataset.date === curDate || !confirmLeave()) return;
+  if (!b || b.dataset.date === curDate || !(await confirmLeave())) return;
   curDate = b.dataset.date; loadDay();
 });
-function moveWeek(n) {
-  if (!confirmLeave()) return;
+async function moveWeek(n) {
+  if (!(await confirmLeave())) return;
   const offset = dayDiff(parseYmd(curDate), weekStart);
   weekStart = addDays(weekStart, 7 * n);
   curDate = ymd(addDays(weekStart, offset));
@@ -1172,7 +1195,8 @@ $('healthTable').addEventListener('click', async e => {
   if (ed) openHealthForm(staff.find(p => p.id === ed.dataset.hedit));
   if (del) {
     const p = staff.find(x => x.id === del.dataset.hdel);
-    if (!confirm(`${p.name} 님 보건증 기록을 지울까요? 첨부 파일도 함께 지워져요.`)) return;
+    if (!(await ask(`${p.name} 님 보건증 기록을 지울까요? 첨부 파일도 함께 지워져요.`, '기록 지우기'))) return;
+    $('filePreview').hidden = true;
     staff = staff.filter(x => x !== p);
     if (p.fileId) files.del(p.fileId).catch(() => {});
     store.set('staff', staff);
@@ -1184,17 +1208,36 @@ $('healthTable').addEventListener('click', async e => {
     try {
       const blob = await files.get(p.fileId);
       if (!blob) throw new Error('missing');
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.target = '_blank'; a.rel = 'noopener';
-      if (!p.fileType.startsWith('image/') && p.fileType !== 'application/pdf') a.download = p.fileName;
-      document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = URL.createObjectURL(blob);
+      $('filePreviewTitle').textContent = `${mask(p.name)} ${p.role} 보건증 · ${p.fileName}`;
+      $('filePreviewBody').innerHTML = p.fileType.startsWith('image/')
+        ? `<img src="${previewUrl}" alt="${esc(mask(p.name))} 님 보건증 스캔">`
+        : '<p class="muted">PDF 파일이에요. 화면 안에서는 사진 파일만 바로 볼 수 있어요.</p>';
+      $('filePreview').hidden = false;
+      $('filePreview').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      $('filePreviewClose').focus({ preventScroll: true });
     } catch {
       $('healthStatus').textContent = '파일을 찾지 못했어요. 다시 첨부해 주세요.';
     }
   }
 });
+
+let previewUrl = '';
+$('filePreviewClose').addEventListener('click', () => { $('filePreview').hidden = true; $('healthTable').querySelector('[data-view]')?.focus(); });
+
+/* ───────── 화면 안 확인창 (브라우저 확인창 대신) ───────── */
+function ask(message, okLabel) {
+  return new Promise(resolve => {
+    const box = $('askBox'), back = document.activeElement;
+    $('askMsg').textContent = message; $('askOk').textContent = okLabel;
+    box.hidden = false; $('askCancel').focus();
+    const done = v => { box.hidden = true; box.onkeydown = null; $('askOk').onclick = $('askCancel').onclick = null; back?.focus?.(); resolve(v); };
+    $('askOk').onclick = () => done(true);
+    $('askCancel').onclick = () => done(false);
+    box.onkeydown = e => { if (e.key === 'Escape') done(false); };
+  });
+}
 
 /* ───────── 요약 카드 ───────── */
 function renderSummary() {
