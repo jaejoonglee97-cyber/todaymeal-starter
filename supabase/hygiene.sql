@@ -2,6 +2,14 @@
 -- Supabase 대시보드 → SQL Editor 에 붙여 넣고 실행해요. (여러 번 실행해도 괜찮아요)
 -- 로그인한 직원만 읽고 쓸 수 있어요. 로그인하지 않은 사람은 아무것도 볼 수 없어요.
 
+-- 0. 위생관리 설정: 기관 전체에 같이 적용 (예: key = 'checklist' → 점검 항목 켜기·끄기, 추가 항목)
+create table if not exists public.hygiene_settings (
+  key        text primary key,
+  value      jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now(),
+  updated_by uuid default auth.uid() references auth.users(id)
+);
+
 -- 1. 위생관리점검표: 하루에 한 줄
 create table if not exists public.hygiene_checklists (
   check_date date primary key,
@@ -48,13 +56,16 @@ create table if not exists public.health_certificates (
 );
 
 -- 로그인한 직원만 읽고 쓰기
+alter table public.hygiene_settings    enable row level security;
 alter table public.hygiene_checklists  enable row level security;
 alter table public.preserved_samples   enable row level security;
 alter table public.health_certificates enable row level security;
 
+drop policy if exists "직원 전체 권한" on public.hygiene_settings;
 drop policy if exists "직원 전체 권한" on public.hygiene_checklists;
 drop policy if exists "직원 전체 권한" on public.preserved_samples;
 drop policy if exists "직원 전체 권한" on public.health_certificates;
+create policy "직원 전체 권한" on public.hygiene_settings    for all to authenticated using (true) with check (true);
 create policy "직원 전체 권한" on public.hygiene_checklists  for all to authenticated using (true) with check (true);
 create policy "직원 전체 권한" on public.preserved_samples   for all to authenticated using (true) with check (true);
 create policy "직원 전체 권한" on public.health_certificates for all to authenticated using (true) with check (true);

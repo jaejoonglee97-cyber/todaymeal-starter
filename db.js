@@ -8,11 +8,16 @@
  *   점검표  { inspector, results: {항목id: 'ok'|'warn'|'bad'|'na'}, actions: {항목id: 조치사항}, savedAt: 'YYYY-MM-DDTHH:MM' }
  *   보존식  { id, date: 'YYYY-MM-DD', meal, menus, keeper, inTime: 'HH:MM', checks: {...}, disposedAt: 'YYYY-MM-DDTHH:MM' | '', disposer }
  *   보건증  { id, name, role, issued: 'YYYY-MM-DD', expires: 'YYYY-MM-DD', fileId, fileName, fileType }
+ *   설정    { checklist: { hidden: [항목id], custom: [{ id, group, sub, text }] } }  ← 기관 전체에 같이 적용
  */
 (() => {
 'use strict';
 
-const TABLE = { checklist: 'hygiene_checklists', samples: 'preserved_samples', staff: 'health_certificates' };
+const TABLE = { settings: 'hygiene_settings', checklist: 'hygiene_checklists', samples: 'preserved_samples', staff: 'health_certificates', menus: 'meal_menus' };
+// 식단표는 식단·일지 화면이 쓰고, 위생관리는 읽기만 해요.
+//   Supabase: meal_menus 테이블 (supabase/meal_menus.sql)
+//   브라우저: localStorage 'onulhankki.menus' = { 'YYYY-MM-DD': { '경로식당 중식': ['잡곡밥', ...], ... } }
+const MENU_KEY = 'onulhankki.menus';
 const BUCKET = 'health-certificates';
 
 const pad = n => String(n).padStart(2, '0');
@@ -50,10 +55,18 @@ const local = (() => {
     failMessage: '저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.',
     async load() {
       const checklist = get('checklist', null), samples = get('samples', null), staff = get('staff', null);
-      return { checklist: checklist || {}, samples: samples || [], staff: staff || [], empty: !checklist && !samples && !staff };
+      return { checklist: checklist || {}, samples: samples || [], staff: staff || [], settings: get('settings', {}), empty: !checklist && !samples && !staff };
     },
+    async saveSettings(key, value) { const all = get('settings', {}); all[key] = value; set('settings', all); },
     async seed(data) { set('checklist', data.checklist); set('samples', data.samples); set('staff', data.staff); },
     async saveChecklist(date, rec) { const all = get('checklist', {}); all[date] = rec; set('checklist', all); },
+    async getMenu(date, program) {
+      try { const all = JSON.parse(localStorage.getItem(MENU_KEY) || '{}'); return all[date]?.[program] || null; } catch { return null; }
+    },
+    // 예시 식단표: 식단표가 하나도 없을 때만 넣어요
+    async seedMenus(menus) {
+      try { if (!localStorage.getItem(MENU_KEY)) localStorage.setItem(MENU_KEY, JSON.stringify(menus)); } catch { /* 저장 못 해도 화면은 동작해요 */ }
+    },
     async saveSample(rec) { set('samples', upsert(get('samples', []), rec)); },
     async saveStaff(rec) { set('staff', upsert(get('staff', []), rec)); },
     async deleteStaff(rec) {
@@ -92,16 +105,27 @@ function remote(sb) {
     mode: 'supabase',
     failMessage: '저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.',
     async load() {
-      const [c, s, h] = await Promise.all([
+      const [c, s, h, st] = await Promise.all([
         sb.from(TABLE.checklist).select('*').then(ok),
         sb.from(TABLE.samples).select('*').order('sample_date').order('in_time').then(ok),
         sb.from(TABLE.staff).select('*').then(ok),
+        sb.from(TABLE.settings).select('key, value').then(ok),
       ]);
+      const settings = {};
+      st.forEach(r => { settings[r.key] = r.value; });
       const checklist = {};
       c.forEach(r => { checklist[r.check_date] = fromChecklist(r); });
-      return { checklist, samples: s.map(fromSample), staff: h.map(fromStaff), empty: false };
+      return { checklist, samples: s.map(fromSample), staff: h.map(fromStaff), settings, empty: false };
+    },
+    async saveSettings(key, value) {
+      ok(await sb.from(TABLE.settings).upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' }));
     },
     async seed() { /* Supabase에는 예시 데이터를 넣지 않아요 */ },
+    async seedMenus() { /* Supabase에는 예시 데이터를 넣지 않아요 */ },
+    async getMenu(date, program) {
+      const row = ok(await sb.from(TABLE.menus).select('items').eq('menu_date', date).eq('program', program).maybeSingle());
+      return row?.items?.length ? row.items : null;
+    },
     async saveChecklist(date, rec) {
       ok(await sb.from(TABLE.checklist).upsert({
         check_date: date, inspector: rec.inspector, results: rec.results, actions: rec.actions, saved_at: toIso(rec.savedAt),

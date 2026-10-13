@@ -52,8 +52,9 @@ const optsHtml = (name, legend) => `
   </fieldset>`;
 const resultChip = s => s ? `<span class="chip ${RESULT[s].chip}"><span aria-hidden="true">${RESULT[s].sym} </span>${RESULT[s].label}</span>` : '';
 
-/* ───────── 1. 위생관리점검표 항목 (기관 양식) ───────── */
-const CHECKLIST = [
+/* ───────── 1. 위생관리점검표 기본 항목 (기관 양식) ─────────
+   기관마다 '점검 항목 설정'에서 항목을 끄거나 더할 수 있어요. 항목 id는 바꾸지 않아요(기록이 id로 저장돼요). */
+const DEFAULT_CHECKLIST = [
   { group: '1. 개인위생 관리', subs: [
     { name: '복장관리', items: [['p1', '위생복, 위생모, 마스크, 앞치마 착용, 장신구 미착용 여부']] },
     { name: '위생', items: [
@@ -111,8 +112,34 @@ const CHECKLIST = [
       ['e8', '소화기 비치 상태']] },
   ] },
 ];
-const ITEMS = CHECKLIST.flatMap(g => g.subs.flatMap(s => s.items.map(([id, text]) => ({ id, text, group: g.group, sub: s.name }))));
-const TOTAL = ITEMS.length;
+// 점검 항목 설정: { hidden: [안 쓰는 항목 id], custom: [{ id, group, sub, text }] }
+const EMPTY_CONFIG = { hidden: [], custom: [] };
+let ckConfig = EMPTY_CONFIG;
+let CHECKLIST, ITEMS, TOTAL;
+
+// 기본 항목 + 기관이 더한 항목 (끈 항목 포함). 설정 화면에서 씀
+function fullChecklist(cfg) {
+  const groups = DEFAULT_CHECKLIST.map(g => ({ group: g.group, subs: g.subs.map(s => ({ name: s.name, items: s.items.map(([id, text]) => ({ id, text })) })) }));
+  (cfg.custom || []).forEach(c => {
+    const g = groups.find(x => x.group === c.group) || groups[groups.length - 1];
+    let sub = g.subs.find(s => s.name === c.sub);
+    if (!sub) { sub = { name: c.sub, items: [] }; g.subs.push(sub); }
+    sub.items.push({ id: c.id, text: c.text, custom: true });
+  });
+  return groups;
+}
+// 실제 점검표: 끈 항목과 빈 구분은 빼요
+function applyChecklistConfig(cfg) {
+  ckConfig = { hidden: cfg?.hidden || [], custom: cfg?.custom || [] };
+  const hidden = new Set(ckConfig.hidden);
+  CHECKLIST = fullChecklist(ckConfig)
+    .map(g => ({ group: g.group, subs: g.subs.map(s => ({ name: s.name, items: s.items.filter(it => !hidden.has(it.id)).map(it => [it.id, it.text]) })).filter(s => s.items.length) }))
+    .filter(g => g.subs.length);
+  ITEMS = CHECKLIST.flatMap(g => g.subs.flatMap(s => s.items.map(([id, text]) => ({ id, text, group: g.group, sub: s.name }))));
+  TOTAL = ITEMS.length;
+}
+applyChecklistConfig(EMPTY_CONFIG);
+const doneCount = results => ITEMS.filter(it => results[it.id]).length;
 
 /* ───────── 2. 보존식 일일 위생 확인 항목 ───────── */
 const DAY_CHECKS = [
@@ -138,15 +165,7 @@ function seed() {
     checklist[ymd(d)] = { inspector: '김하늘 영양사', results, actions, savedAt: dtLocal(addHours(d, 15)) };
   }
 
-  const MENUS = [
-    '잡곡밥, 미역국, 고등어조림, 도라지무침, 배추김치',
-    '현미밥, 된장찌개, 닭볶음탕, 시금치나물, 깍두기',
-    '흑미밥, 콩나물국, 제육볶음, 애호박전, 배추김치',
-    '보리밥, 북엇국, 두부조림, 무생채, 열무김치',
-    '잡곡밥, 감자국, 돼지불고기, 숙주나물, 배추김치',
-  ];
   const samples = [];
-  let n = 0;
   for (let back = 10; back >= 0; back--) {
     const d = addDays(TODAY, -back);
     if (d.getDay() === 0 || d.getDay() === 6) continue;
@@ -157,7 +176,7 @@ function seed() {
     };
     if (back === 4) { checks.fridge = { t: 6.8, s: 'bad', a: '문 닫힘 불량, 패킹 교체 후 2시간 뒤 4.1℃ 확인' }; }
     if (back === 2) { checks.health = { s: 'warn', a: '조리원 1명 손가락 상처, 방수밴드와 장갑 착용 후 배식만 담당' }; }
-    const s = { id: uid(), date, meal: '경로식당 중식', menus: MENUS[n++ % MENUS.length], keeper: '김하늘 영양사', inTime: '12:10', checks, disposedAt: '', disposer: '' };
+    const s = { id: uid(), date, meal: '경로식당 중식', menus: SAMPLE_MENUS[d.getDay()].join(', '), keeper: '김하늘 영양사', inTime: '12:10', checks, disposedAt: '', disposer: '' };
     const due = addHours(parseDT(date, s.inTime), HOLD_HOURS);
     if (addHours(due, 24) < now()) { s.disposedAt = dtLocal(addHours(due, 2)); s.disposer = '박서준 조리원'; }
     samples.push(s);
@@ -176,6 +195,25 @@ function seed() {
     return { id: uid(), name: p.name, role: p.role, issued: ymd(iss), expires: ymd(oneYear(iss)), fileId: '', fileName: '', fileType: '' };
   });
   return { checklist, samples, staff };
+}
+// 예시 식단표 (요일별). 실제 식단은 식단·일지 화면에서 등록해요.
+const SAMPLE_MENUS = {
+  1: ['현미밥', '된장찌개', '닭볶음탕', '시금치나물', '깍두기'],
+  2: ['잡곡밥', '미역국', '고등어조림', '도라지무침', '배추김치'],
+  3: ['흑미밥', '콩나물국', '제육볶음', '애호박전', '배추김치'],
+  4: ['보리밥', '북엇국', '두부조림', '무생채', '열무김치'],
+  5: ['잡곡밥', '감자국', '돼지불고기', '숙주나물', '배추김치'],
+};
+function sampleMenuTable() {
+  const out = {};
+  for (let i = -21; i <= 21; i++) {
+    const d = addDays(TODAY, i), w = d.getDay(), day = {};
+    if (SAMPLE_MENUS[w]) { day['경로식당 중식'] = SAMPLE_MENUS[w]; day['도시락'] = SAMPLE_MENUS[w]; }
+    if (w === 2 || w === 5) day['밑반찬'] = ['멸치볶음', '콩자반', '무말랭이무침'];
+    if (w === 6) day['대체식'] = ['영양죽', '두유', '바나나'];
+    if (Object.keys(day).length) out[ymd(d)] = day;
+  }
+  return out;
 }
 function oneYear(d) { return addDays(new Date(d.getFullYear() + 1, d.getMonth(), d.getDate()), -1); }
 
@@ -220,6 +258,7 @@ let curDate = ymd(TODAY.getDay() === 0 || TODAY.getDay() === 6 ? addDays(weekSta
 let dirty = false;
 const form = $('ckForm');
 
+function buildCkForm() {
 form.innerHTML = CHECKLIST.map((g, gi) => `
   <section class="card group" aria-labelledby="g${gi}">
     <h2 class="t-card" id="g${gi}">${esc(g.group)}</h2>
@@ -236,7 +275,8 @@ form.innerHTML = CHECKLIST.map((g, gi) => `
             </label>
           </div>`).join('')}
       </div>`).join('')}
-  </section>`).join('');
+  </section>`).join('') || '<p class="card empty">쓰는 점검 항목이 없어요. 점검 항목 설정에서 항목을 켜 주세요.</p>';
+}
 
 function readForm() {
   const results = {}, actions = {};
@@ -271,12 +311,12 @@ function loadDay() {
 }
 function countResults(results) {
   const c = { ok: 0, warn: 0, bad: 0, na: 0 };
-  Object.values(results).forEach(v => { c[v]++; });
+  ITEMS.forEach(it => { if (results[it.id]) c[results[it.id]]++; });
   return c;
 }
 function renderCkMeta() {
   const { results } = readForm();
-  const done = Object.keys(results).length;
+  const done = doneCount(results);
   const c = countResults(results);
   const d = parseYmd(curDate);
   $('ckProgress').textContent = `${mdw(d)} · ${TOTAL}개 중 ${done}개 기록`
@@ -295,8 +335,8 @@ function renderDayTabs() {
   $('dayTabs').innerHTML = [0, 1, 2, 3, 4].map(i => {
     const d = addDays(weekStart, i), key = ymd(d);
     const rec = checklist[key];
-    const n = rec ? Object.keys(rec.results).length : 0;
-    const state = n === TOTAL ? '완료' : n ? `${n}/${TOTAL}` : (d > TODAY ? '예정' : '미기록');
+    const n = rec ? doneCount(rec.results) : 0;
+    const state = n && n === TOTAL ? '완료' : n ? `${n}/${TOTAL}` : (d > TODAY ? '예정' : '미기록');
     return `<button type="button" data-date="${key}" aria-pressed="${key === curDate}" aria-label="${mdw(d)} ${state}">
       ${WEEK[d.getDay()]} ${d.getDate()}<small aria-hidden="true">${state}</small></button>`;
   }).join('');
@@ -382,14 +422,140 @@ $('ckSave').addEventListener('click', () => busy($('ckSave'), async () => {
     $('ckStatus').textContent = !data.inspector ? '점검자 이름과 조치사항을 확인해 주세요' : '미흡·부적합 항목에 조치사항을 적어 주세요';
     firstBad.focus(); return;
   }
-  const rec = { ...data, savedAt: dtLocal(new Date()) };
+  // 지금 꺼 둔 항목의 예전 기록은 지우지 않고 남겨요
+  const prev = checklist[curDate] || { results: {}, actions: {} };
+  const active = new Set(ITEMS.map(it => it.id));
+  const keep = obj => Object.fromEntries(Object.entries(obj || {}).filter(([id]) => !active.has(id)));
+  const rec = { ...data, results: { ...keep(prev.results), ...data.results }, actions: { ...keep(prev.actions), ...data.actions }, savedAt: dtLocal(new Date()) };
   $('ckStatus').textContent = '저장하고 있어요';
   try { await db.saveChecklist(curDate, rec); } catch { $('ckStatus').textContent = failMsg(); return; }
   checklist[curDate] = rec;
   dirty = false;
   renderCkMeta(); renderWeekTable(); renderSummary();
-  const left = TOTAL - Object.keys(data.results).length;
+  const left = TOTAL - doneCount(data.results);
   $('ckStatus').textContent = left ? `저장했어요. 아직 ${left}개 항목이 남았어요.` : '저장했어요. 오늘 점검을 모두 마쳤어요.';
+}));
+
+/* ───────── 점검 항목 설정 ───────── */
+let setDraft = null;
+const sameConfig = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const cloneConfig = c => ({ hidden: [...(c.hidden || [])], custom: (c.custom || []).map(x => ({ ...x })) });
+
+function renderSettings() {
+  const hidden = new Set(setDraft.hidden);
+  const groups = fullChecklist(setDraft);
+  const all = groups.flatMap(g => g.subs.flatMap(s => s.items));
+  const on = all.filter(it => !hidden.has(it.id)).length;
+  $('ckSetCount').textContent = `${all.length}개 중 ${on}개 사용` + (setDraft.custom.length ? ` · 추가 항목 ${setDraft.custom.length}개` : '');
+  $('ckSetList').innerHTML = groups.map((g, gi) => {
+    const ids = g.subs.flatMap(s => s.items.map(it => it.id));
+    const anyOn = ids.some(id => !hidden.has(id));
+    return `<section class="card group" aria-labelledby="sg${gi}">
+      <div class="sec-head">
+        <h2 class="t-card" id="sg${gi}">${esc(g.group)}</h2>
+        <button class="btn btn-line btn-sm" type="button" data-group-all="${gi}" data-on="${anyOn ? 0 : 1}">${anyOn ? '이 분류 모두 끄기' : '이 분류 모두 켜기'}</button>
+      </div>
+      ${g.subs.map(s => `
+        <div class="sub">
+          <h3>${esc(s.name)}</h3>
+          ${s.items.map(it => `
+            <div class="set-item${hidden.has(it.id) ? ' off' : ''}">
+              <label class="switch"><input type="checkbox" data-toggle="${esc(it.id)}" ${hidden.has(it.id) ? '' : 'checked'} aria-describedby="st-${esc(it.id)}">사용</label>
+              <p id="st-${esc(it.id)}">${esc(it.text)}</p>
+              ${it.custom ? `<div class="row"><span class="chip chip-none">추가 항목</span>
+                <button class="btn btn-line btn-sm" type="button" data-remove="${esc(it.id)}">삭제<span class="sr-only"> (${esc(it.text)})</span></button></div>` : '<span></span>'}
+            </div>`).join('')}
+        </div>`).join('')}
+    </section>`;
+  }).join('');
+  $('addGroup').innerHTML = groups.map(g => `<option>${esc(g.group)}</option>`).join('');
+  syncSubList();
+  $('ckSetStatus').textContent = sameConfig(setDraft, ckConfig) ? '바뀐 내용이 없어요' : '저장하지 않은 설정이 있어요';
+}
+function syncSubList() {
+  const g = fullChecklist(setDraft).find(x => x.group === $('addGroup').value);
+  $('addSubList').innerHTML = (g?.subs || []).map(s => `<option value="${esc(s.name)}"></option>`).join('');
+}
+async function openSettings() {
+  if (!(await confirmLeave())) return;
+  loadDay();                                   // 저장 안 한 점검 내용은 버려요
+  setDraft = cloneConfig(ckConfig);
+  $('ckWork').hidden = true; $('ckSettings').hidden = false;
+  renderSettings();
+  $('ckSetTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('ckSetTitle').setAttribute('tabindex', '-1'); $('ckSetTitle').focus({ preventScroll: true });
+}
+function closeSettings() {
+  setDraft = null;
+  $('ckSettings').hidden = true; $('ckWork').hidden = false;
+  $('ckSetOpen').focus();
+}
+$('ckSetOpen').addEventListener('click', openSettings);
+$('addGroup').addEventListener('change', syncSubList);
+
+$('ckSetList').addEventListener('change', e => {
+  const id = e.target.dataset.toggle;
+  if (!id) return;
+  const hidden = new Set(setDraft.hidden);
+  if (e.target.checked) hidden.delete(id); else hidden.add(id);
+  setDraft.hidden = [...hidden];
+  renderSettings();
+  $('ckSetList').querySelector(`[data-toggle="${CSS.escape(id)}"]`)?.focus();
+});
+$('ckSetList').addEventListener('click', e => {
+  const all = e.target.closest('[data-group-all]'), rm = e.target.closest('[data-remove]');
+  if (all) {
+    const g = fullChecklist(setDraft)[+all.dataset.groupAll];
+    const ids = g.subs.flatMap(s => s.items.map(it => it.id));
+    const hidden = new Set(setDraft.hidden);
+    ids.forEach(id => (all.dataset.on === '1' ? hidden.delete(id) : hidden.add(id)));
+    setDraft.hidden = [...hidden];
+    renderSettings();
+    $('ckSetList').querySelector(`[data-group-all="${all.dataset.groupAll}"]`)?.focus();
+  }
+  if (rm) {
+    const item = setDraft.custom.find(c => c.id === rm.dataset.remove);
+    setDraft.custom = setDraft.custom.filter(c => c !== item);
+    setDraft.hidden = setDraft.hidden.filter(id => id !== item.id);
+    renderSettings();
+    $('ckSetStatus').textContent = `'${item.text}' 항목을 뺐어요. 설정 저장을 눌러야 반영돼요.`;
+  }
+});
+$('ckAddForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const err = msg => { $('addError').textContent = msg; $('addError').hidden = false; };
+  const sub = $('addSub').value.trim(), text = $('addText').value.trim();
+  $('addSub').toggleAttribute('aria-invalid', !sub); $('addText').toggleAttribute('aria-invalid', !text);
+  if (!sub || !text) { err('구분과 점검 사항을 모두 적어 주세요.'); (sub ? $('addText') : $('addSub')).focus(); return; }
+  const dup = fullChecklist(setDraft).flatMap(g => g.subs.flatMap(s => s.items)).some(it => it.text.replace(/\s/g, '') === text.replace(/\s/g, ''));
+  if (dup) { err('같은 점검 사항이 이미 있어요.'); $('addText').focus(); return; }
+  setDraft.custom.push({ id: 'c-' + uid(), group: $('addGroup').value, sub, text });
+  $('addError').hidden = true;
+  const group = $('addGroup').value;
+  renderSettings();
+  $('addGroup').value = group; syncSubList();
+  $('addText').value = ''; $('addText').focus();
+  $('ckSetStatus').textContent = `'${text}' 항목을 더했어요. 설정 저장을 눌러야 반영돼요.`;
+});
+$('ckSetDefault').addEventListener('click', async () => {
+  if (!(await ask('기본 항목으로 되돌릴까요? 추가한 항목은 빠지고, 끈 항목은 모두 다시 켜져요.', '기본값으로 되돌리기'))) return;
+  setDraft = cloneConfig(EMPTY_CONFIG);
+  renderSettings();
+});
+$('ckSetCancel').addEventListener('click', async () => {
+  if (!sameConfig(setDraft, ckConfig) && !(await ask('저장하지 않은 설정이 있어요. 저장하지 않고 닫을까요?', '저장 안 하고 닫기'))) return;
+  closeSettings();
+});
+$('ckSetSave').addEventListener('click', () => busy($('ckSetSave'), async () => {
+  const draft = cloneConfig(setDraft);
+  const fullIds = new Set(fullChecklist(draft).flatMap(g => g.subs.flatMap(s => s.items.map(it => it.id))));
+  if (fullIds.size === draft.hidden.filter(id => fullIds.has(id)).length) { $('ckSetStatus').textContent = '항목을 하나 이상 켜 주세요.'; return; }
+  $('ckSetStatus').textContent = '저장하고 있어요';
+  try { await db.saveSettings('checklist', draft); } catch { $('ckSetStatus').textContent = failMsg(); return; }
+  applyChecklistConfig(draft);
+  buildCkForm(); loadDay(); renderWeekTable(); renderSummary();
+  closeSettings();
+  $('ckStatus').textContent = `점검 항목 설정을 저장했어요. 이제 ${TOTAL}개 항목을 점검해요.`;
 }));
 
 $('ckPrint').addEventListener('click', () => {
@@ -440,6 +606,43 @@ function updateDispose() {
   const date = $('sDate').value, time = $('sInTime').value;
   $('sDispose').textContent = date && time ? `${mdw(addHours(parseDT(date, time), HOLD_HOURS))} ${hm(addHours(parseDT(date, time), HOLD_HOURS))} 이후` : '반입시간을 넣어 주세요';
 }
+// 보존 일자·급식 구분이 바뀌면 식단표에서 식단을 불러와요.
+// 직접 고친 식단은 덮어쓰지 않고, 바꿀지 버튼으로 물어봐요.
+let menuFromPlan = '';      // 식단표에 있는 식단 (쉼표로 이은 글자)
+let menuReq = 0;
+const menuText = () => $('sMenus').value.split(/[,，]/).map(x => x.trim()).filter(Boolean).join(', ');
+async function loadMenu({ overwrite = false } = {}) {
+  const date = $('sDate').value, meal = $('sMeal').value, req = ++menuReq;
+  const before = menuText(), wasAuto = !before || before === menuFromPlan;
+  if (!date) return;
+  $('sMenuNote').textContent = '식단표를 확인하고 있어요';
+  let items = null;
+  try { items = await db.getMenu(date, meal); } catch { /* 아래에서 안내 */ }
+  if (req !== menuReq) return;             // 그사이 날짜를 또 바꿨으면 무시
+  menuFromPlan = items ? items.join(', ') : '';
+  const label = `${mdw(parseYmd(date))} ${meal}`;
+  if (!items) {
+    $('sMenuNote').textContent = `${label} 식단이 식단표에 없어요. 직접 적어 주세요.`;
+    if (wasAuto && !overwrite) $('sMenus').value = '';
+  } else if (overwrite || wasAuto) {
+    $('sMenus').value = menuFromPlan;
+    $('sMenus').removeAttribute('aria-invalid');
+    $('sMenuNote').textContent = `${label} 식단표에서 불러왔어요.`;
+  } else if (before === menuFromPlan) {
+    $('sMenuNote').textContent = `${label} 식단표와 같아요.`;
+  } else {
+    $('sMenuNote').textContent = `식단표와 달라요. 식단표: ${menuFromPlan}`;
+  }
+  syncMenuButton();
+}
+function syncMenuButton() {
+  $('sMenuLoad').hidden = !menuFromPlan || menuText() === menuFromPlan;
+}
+$('sDate').addEventListener('change', () => loadMenu());
+$('sMeal').addEventListener('change', () => loadMenu());
+$('sMenus').addEventListener('input', syncMenuButton);
+$('sMenuLoad').addEventListener('click', () => { loadMenu({ overwrite: true }); $('sMenus').focus(); });
+
 function resetSampleForm() {
   editingSample = null;
   sf.reset();
@@ -452,12 +655,16 @@ function resetSampleForm() {
   sf.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
   $('sampleError').hidden = true;
   updateDispose();
+  menuFromPlan = '';
+  if (db) loadMenu();
 }
 function fillSampleForm(s) {
   editingSample = s.id;
   $('sampleFormTitle').textContent = `${mdw(parseYmd(s.date))} 보존식 기록 고치기`;
   $('sDate').value = s.date; $('sMeal').value = s.meal; $('sKeeper').value = s.keeper;
   $('sInTime').value = s.inTime; $('sMenus').value = s.menus;
+  menuFromPlan = '';           // 저장된 식단은 그대로 두고, 식단표와 다르면 버튼으로 알려요
+  loadMenu();
   DAY_CHECKS.forEach(c => {
     const v = s.checks[c.k] || {};
     sf.querySelectorAll(`input[name="sc-${c.k}"]`).forEach(r => { r.checked = r.value === v.s; });
@@ -732,11 +939,11 @@ function ask(message, okLabel) {
 function renderSummary() {
   const rec = checklist[ymd(TODAY)];
   const isWeekend = TODAY.getDay() === 0 || TODAY.getDay() === 6;
-  const done = rec ? Object.keys(rec.results).length : 0;
+  const done = rec ? doneCount(rec.results) : 0;
   const c = rec ? countResults(rec.results) : { warn: 0, bad: 0 };
   $('sumCheck').innerHTML = isWeekend && !rec ? '오늘은 점검 없는 날' : `${done}<small>/${TOTAL}개</small>`;
   $('sumCheckChips').innerHTML = isWeekend && !rec ? '<span class="chip chip-none">주말</span>'
-    : (done === TOTAL ? '<span class="chip chip-ok">점검 완료</span>' : `<span class="chip chip-none">남은 항목 ${TOTAL - done}개</span>`)
+    : (done && done === TOTAL ? '<span class="chip chip-ok">점검 완료</span>' : `<span class="chip chip-none">남은 항목 ${TOTAL - done}개</span>`)
       + (c.warn ? ` <span class="chip chip-warn">미흡 ${c.warn}</span>` : '') + (c.bad ? ` <span class="chip chip-danger">부적합 ${c.bad}</span>` : '');
 
   const keep = samples.filter(s => sampleState(s) === 'keep').length;
@@ -755,7 +962,7 @@ function renderSummary() {
     + (!expired && !soon ? '<span class="chip chip-ok">모두 유효</span> ' : '')
     + (noFile ? `<span class="chip chip-none">파일 없음 ${noFile}명</span>` : '');
 
-  $('p3hint').innerHTML = expired || soon
+  if ($('p3hint')) $('p3hint').innerHTML = expired || soon
     ? ` 보건증 ${expired ? `만료 ${expired}명` : ''}${expired && soon ? ', ' : ''}${soon ? `만료 임박 ${soon}명` : ''} · <a href="#health" data-goto-inline>보건증 기록 보기</a>`
     : '';
   const alerts = expired + ready + (isWeekend || todaySample ? 0 : 1);
@@ -775,14 +982,16 @@ document.querySelector('.nav [aria-current="page"]').scrollIntoView({ block: 'ne
   try {
     const data = await db.load();
     if (db.mode === 'local' && data.empty) { Object.assign(data, seed()); await db.seed(data).catch(() => {}); }
+    await db.seedMenus(sampleMenuTable());
     ({ checklist, samples, staff } = data);
+    applyChecklistConfig(data.settings?.checklist);
   } catch {
     $('saveModeNote').textContent = '기록을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';
     $('saveModeNote').classList.add('error');
   }
   if (db.mode === 'supabase') $('saveModeNote').textContent = '기관 데이터베이스에 저장돼요.';
   else if (db.reason === 'signed-out') $('saveModeNote').textContent = '로그인 전이라 이 브라우저에만 저장돼요.';
-  renderWeek(); loadDay();
+  buildCkForm(); renderWeek(); loadDay();
   resetSampleForm(); renderSamples();
   renderHealth();
   renderSummary();

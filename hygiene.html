@@ -112,6 +112,18 @@
   .input[aria-invalid="true"] { border-color: var(--danger-fg); }
   .error { color: var(--danger-fg); font: 700 13px/18px var(--font-sans); }
 
+  /* 점검 항목 설정 */
+  .set-item { display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-2) var(--space-4); align-items: center;
+    padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
+  .sub .set-item:last-child { border-bottom: 0; }
+  .set-item p { margin: 0; }
+  .set-item.off p { color: var(--ink-muted); }
+  .switch { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; min-width: 44px; cursor: pointer;
+    font: 700 13px/18px var(--font-sans); color: var(--ink-soft); }
+  .switch input { width: 22px; height: 22px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+  .switch input:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+  .set-item .row { justify-content: flex-end; }
+
   /* 아래 고정 저장 띠 */
   .savebar { position: sticky; bottom: var(--space-4); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
     gap: var(--space-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
@@ -178,6 +190,8 @@
     .opt span { flex-direction: column; gap: 0; padding: var(--space-1); min-height: 52px; }
     .day-check { grid-template-columns: 1fr 140px; }
     .day-check fieldset.opts { grid-column: 1 / -1; }
+    .set-item { grid-template-columns: auto 1fr; }
+    .set-item .row { grid-column: 1 / -1; justify-content: flex-start; }
   }
   @media (max-width: 560px) {
     .container { padding: 0 var(--space-4); }
@@ -293,6 +307,7 @@
 
   <!-- ───────── 1. 위생관리점검표 ───────── -->
   <section class="panel" id="panel-checklist" role="tabpanel" aria-labelledby="tab-checklist" style="margin-top:var(--space-4)">
+    <div class="panel" id="ckWork">
     <div class="card toolbar">
       <div class="field">
         <span>점검 주간</span>
@@ -313,7 +328,10 @@
 
     <div class="sec-head">
       <p class="legend-line">기록 방법: 적합 ○ · 미흡 △ · 부적합 × · 해당 없음 −. 미흡·부적합이면 조치사항을 꼭 적어요.</p>
-      <button class="btn btn-line" type="button" id="fillOk">남은 항목 적합으로 채우기</button>
+      <div class="row">
+        <button class="btn btn-line" type="button" id="ckSetOpen">점검 항목 설정</button>
+        <button class="btn btn-line" type="button" id="fillOk">남은 항목 적합으로 채우기</button>
+      </div>
     </div>
 
     <form id="ckForm" class="panel" novalidate></form>
@@ -333,6 +351,48 @@
         <button class="btn btn-primary" type="button" id="ckSave">기록 저장</button>
       </div>
     </div>
+    </div>
+
+    <!-- 점검 항목 설정 -->
+    <section class="panel" id="ckSettings" aria-labelledby="ckSetTitle" hidden>
+      <div class="card panel">
+        <div class="sec-head">
+          <div>
+            <h2 class="t-card" id="ckSetTitle">점검 항목 설정</h2>
+            <p class="t-label muted" id="ckSetCount"></p>
+          </div>
+          <button class="btn btn-line" type="button" id="ckSetDefault">기본값으로 되돌리기</button>
+        </div>
+        <p class="legend-line">우리 기관에서 쓰는 항목만 켜 두세요. 끈 항목은 점검표·주간 기록표·인쇄에서 빠지고, 이미 저장한 기록은 지워지지 않아요. 설정은 기관 전체에 똑같이 적용돼요.</p>
+      </div>
+      <div class="panel" id="ckSetList"></div>
+      <form class="card panel" id="ckAddForm" novalidate>
+        <h2 class="t-card">항목 추가</h2>
+        <div class="form-grid">
+          <label class="field">대분류
+            <select class="input" id="addGroup"></select>
+          </label>
+          <label class="field">구분 <span class="t-caption">있는 구분을 고르거나 새로 적어요</span>
+            <input class="input" id="addSub" list="addSubList" autocomplete="off" required placeholder="예) 위생">
+            <datalist id="addSubList"></datalist>
+          </label>
+          <label class="field wide">점검 사항
+            <input class="input" id="addText" autocomplete="off" required placeholder="예) 손 소독제 비치 및 사용 여부">
+          </label>
+        </div>
+        <p class="error" id="addError" role="alert" hidden></p>
+        <div class="form-actions">
+          <button class="btn btn-dark" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>항목 추가</button>
+        </div>
+      </form>
+      <div class="savebar">
+        <p class="t-caption" id="ckSetStatus" role="status" aria-live="polite"></p>
+        <div class="row">
+          <button class="btn btn-line" type="button" id="ckSetCancel">취소</button>
+          <button class="btn btn-primary" type="button" id="ckSetSave">설정 저장</button>
+        </div>
+      </div>
+    </section>
   </section>
 
   <!-- ───────── 2. 보존식 기록표 ───────── -->
@@ -360,9 +420,14 @@
         <label class="field">반입시간 <span class="t-caption">냉동고에 넣은 시각</span>
           <input class="input" type="time" id="sInTime" required>
         </label>
-        <label class="field wide">식단 <span class="t-caption">메뉴를 쉼표로 나눠 적어요</span>
-          <input class="input" id="sMenus" autocomplete="off" required placeholder="예) 잡곡밥, 미역국, 고등어조림, 도라지무침, 배추김치">
-        </label>
+        <div class="field wide">
+          <label for="sMenus">식단 <span class="t-caption">보존 일자와 급식 구분에 맞춰 식단표에서 불러와요. 메뉴는 쉼표로 나눠요.</span></label>
+          <input class="input" id="sMenus" autocomplete="off" required aria-describedby="sMenuNote" placeholder="예) 잡곡밥, 미역국, 고등어조림, 도라지무침, 배추김치">
+          <div class="row">
+            <p class="t-caption" id="sMenuNote" role="status" aria-live="polite"></p>
+            <button class="link-btn" type="button" id="sMenuLoad" hidden>식단표 내용으로 바꾸기</button>
+          </div>
+        </div>
         <div class="field">폐기 가능 일시 <span class="t-caption">반입 후 144시간</span>
           <p class="readout" id="sDispose">반입시간을 넣어 주세요</p>
         </div>
