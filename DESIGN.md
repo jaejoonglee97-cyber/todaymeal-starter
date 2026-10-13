@@ -94,74 +94,29 @@
 - 글자 대비 4.5:1 이상 (24px 이상 큰 글자는 3:1).
 - 진짜 `<button>`, `<a>`, `<label>`+`<input>`을 씁니다. div에 클릭을 붙이지 않습니다.
 
-## CSS 변수 (그대로 복사해서 사용)
+## 공통 CSS (`common.css`)
 
-색·글꼴·간격 값을 코드에 직접 적지 말고 아래 변수를 씁니다.
+모든 화면은 저장소 맨 위의 [`common.css`](common.css)를 그대로 불러와서 씁니다. 색·글꼴·간격 변수와 공통 클래스가 모두 들어 있습니다.
 
-```css
-@import url("https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap");
-
-:root {
-  /* 색 */
-  --cream-50: #FFFBF4;
-  --cream-100: #FFF4E4;
-  --surface: #FFFFFF;
-  --line: #EFE3D2;
-  --ink: #1E1A17;
-  --ink-soft: #4A423B;
-  --ink-muted: #6B625A;
-  --brand: #C42A22;
-  --brand-deep: #B8261F;
-  --yellow: #F5C33B;
-  --purple: #7E2BAA;
-  --green: #8CC63F;
-  --success-bg: #E4F3E6;
-  --success-fg: #1E6B3C;
-  --warn-bg: #FFF3C4;
-  --warn-fg: #7A5B00;
-  --danger-bg: #FDE1DF;
-  --danger-fg: #A8221B;
-  --tint-orange: #FDECD8;
-  --tint-violet: #F3E3F5;
-
-  /* 글꼴 */
-  --font-display: "Black Han Sans", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  --font-sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-
-  /* 간격 */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
-  --space-7: 56px;
-
-  /* 모서리 */
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 22px;
-  --radius-xl: 30px;
-  --radius-pill: 999px;
-
-  /* 그림자 */
-  --shadow-card: 0 12px 28px rgba(120, 80, 20, 0.10);
-  --shadow-pop: 0 14px 28px rgba(30, 26, 23, 0.18);
-
-  --content-max: 1240px;
-}
-
-body {
-  margin: 0;
-  background: var(--cream-50);
-  color: var(--ink);
-  font: 400 15px/22px var(--font-sans);
-}
+```html
+<link rel="stylesheet" href="common.css">
 ```
+
+- 색·크기 값을 화면 코드에 직접 쓰지 말고 변수(`var(--brand)` 등)로 씁니다.
+- 공통 클래스: 제목 `.display-xl` `.display-l` `.display-m` `.title` / 버튼 `.btn` + `.btn-primary`(화면당 1개) `.btn-dark` `.btn-line` `.btn-pill` / 카드 `.card` `.card-hero` `.card-purple` `.card-yellow` `.card-red` `.card-green` / 상태 칩 `.chip` + `.chip-ok` `.chip-warn` `.chip-danger` `.chip-none` / 입력 `.field` `.input` / 배치 `.container` `.grid-auto` `.table-wrap`.
+
+## 작업 나누기 규칙
+
+- 화면(페이지) 단위로 담당자를 나눕니다: 홈 / 이용자 관리 / 출석·식수 / 식단·운영일지 / 검수·검식 / 위생관리 / 배달 / 예산·보고 / 기타.
+- `common.css`는 한 사람(디자인 담당)만 수정합니다. 새 색·크기가 필요하면 디자인 시스템에 먼저 추가한 뒤 `common.css`에 반영합니다.
+- 화면별 CSS 파일에는 배치(레이아웃)만 쓰고, 색·글꼴·모서리 값은 쓰지 않습니다.
+- 이름 규칙: 파일 `kebab-case` (예: `attendance.html`), 클래스 `kebab-case`, 데이터 필드는 지침 용어를 영문 약속어로 통일합니다 (예: 경로식당 `dining`, 도시락 `lunchbox`, 밑반찬 `sidedish`).
+- 테스트 데이터는 가린 이름(`이○○`)과 가짜 연락처만 씁니다.
+- AI에게 화면 코딩을 맡길 때는 [AI-PROMPT.md](AI-PROMPT.md)의 프롬프트를 씁니다.
 
 ## 화면 만들기 전 점검표
 
-- [ ] 색·간격·모서리·그림자는 모두 위 변수만 썼나요?
+- [ ] 색·간격·모서리·그림자는 모두 `common.css` 변수만 썼나요?
 - [ ] `brand` 빨강 주요 버튼이 한 화면에 하나뿐인가요?
 - [ ] 상태 표시는 색 + 글자로 함께 했나요?
 - [ ] 본문 15px 이상(어르신 응대 화면 17px 이상), 대비 4.5:1 이상인가요?
