@@ -1,487 +1,4 @@
-<!DOCTYPE html>
-<!-- gas/build.py가 hygiene.html로 만든 파일입니다. 직접 고치지 말고 원본을 고친 뒤 다시 만드세요. -->
-<html lang="ko">
-<head>
-<?!= include('common'); ?>
-<style>
-  /* 위생관리 화면 전용 배치. 색·글꼴·모서리·그림자는 common.css 변수만 씁니다. */
-
-  /* 글자 스타일: DESIGN.md의 card-title·label·caption 값 (common.css에 클래스가 없어 여기서 정의) */
-  .t-card    { font: 700 17px/24px var(--font-sans); margin: 0; }
-  .t-label   { font: 700 13px/18px var(--font-sans); }
-  .t-caption { font: 600 12px/16px var(--font-sans); color: var(--ink-muted); }
-  .muted     { color: var(--ink-muted); }
-  .sr-only   { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  h1, h2, h3, p { margin: 0; }
-  [hidden] { display: none !important; }
-  svg.icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-
-  /* 상단 메뉴 (홈 대시보드와 같은 모양) */
-  .topbar { background: var(--cream-100); border-bottom: 1px solid var(--line); }
-  .topbar .container { display: flex; align-items: center; gap: var(--space-5); min-height: 72px; }
-  .logo { font: 400 27px/32px var(--font-display); color: var(--brand); text-decoration: none; flex: none; }
-  .nav { display: flex; align-self: stretch; align-items: flex-end; gap: var(--space-1); overflow-x: auto; flex: 1; }
-  .nav a { position: relative; display: flex; align-items: center; min-height: 52px; padding: var(--space-3) var(--space-4) 0 var(--space-3);
-    color: var(--ink-soft); font-weight: 700; text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; }
-  .nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--brand); }
-  .nav .badge { position: absolute; top: 0; right: -6px; padding: 1px 6px; border-radius: var(--radius-pill);
-    background: var(--brand); color: var(--surface); font: 700 12px/16px var(--font-sans); }
-  .top-tools { display: flex; align-items: center; gap: var(--space-2); flex: none; }
-  .search { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-3);
-    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--ink-muted); }
-  .search input { border: 0; outline: 0; background: transparent; font: 400 15px var(--font-sans); color: var(--ink); width: 150px; }
-  .icon-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none;
-    border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); cursor: pointer; }
-  .icon-btn:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
-  .icon-btn .dot { position: absolute; top: 9px; right: 10px; width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--brand); }
-  .me { display: flex; align-items: center; gap: var(--space-2); }
-  .avatar { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--radius-pill);
-    background: var(--tint-orange); font-weight: 700; }
-
-  /* 머리 띠: 제목 + 요약 카드 */
-  .page-band { background: var(--cream-100); padding: var(--space-6) 0 var(--space-6); }
-  .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-5); }
-  .summary { display: flex; flex-direction: column; gap: var(--space-2); }
-  .summary .num { font: 700 24px/32px var(--font-sans); }
-  .summary .num small { font: 700 15px/22px var(--font-sans); margin-left: 2px; }
-  .summary .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-  .link-btn { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; padding: 0;
-    border: 0; background: none; color: var(--brand); font: 700 15px/1 var(--font-sans); cursor: pointer; }
-  .link-btn:hover { text-decoration: underline; }
-  .link-btn:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
-
-  /* 세부 탭 */
-  .tabs { display: inline-flex; gap: var(--space-1); padding: var(--space-1); max-width: 100%; overflow-x: auto;
-    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-pill); }
-  .tabs button { min-height: 44px; padding: 0 var(--space-5); border: 0; border-radius: var(--radius-pill); background: transparent;
-    font: 700 15px/1 var(--font-sans); color: var(--ink-soft); cursor: pointer; white-space: nowrap; }
-  .tabs button[aria-selected="true"] { background: var(--ink); color: var(--surface); }
-  .tabs button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
-
-  main { padding-top: var(--space-5); }
-  .panel { display: flex; flex-direction: column; gap: var(--space-4); }
-  .sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-
-  /* 버튼 묶음 (요일·필터) */
-  .seg { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); padding: var(--space-1); background: var(--surface);
-    border: 1px solid var(--line); border-radius: var(--radius-md); }
-  .seg button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; min-width: 64px;
-    padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-sm); background: transparent;
-    font: 700 15px/1.2 var(--font-sans); color: var(--ink-soft); cursor: pointer; }
-  .seg button small { font: 600 12px/16px var(--font-sans); color: var(--ink-muted); }
-  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
-  .seg button[aria-pressed="true"] small { color: var(--surface); }
-  .seg button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
-  .seg.compact button { min-height: 44px; flex-direction: row; gap: var(--space-1); }
-
-  .toolbar { display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: var(--space-4); }
-  .week-nav { display: flex; align-items: center; gap: var(--space-2); }
-  .week-nav h2 { min-width: 150px; text-align: center; }
-  .legend-line { color: var(--ink-soft); }
-
-  /* 점검 항목 */
-  .group h2 { margin-bottom: var(--space-2); }
-  .sub { padding-top: var(--space-3); }
-  .sub + .sub { margin-top: var(--space-2); }
-  .sub h3 { font: 700 13px/18px var(--font-sans); color: var(--ink-soft); padding: 6px 10px; background: var(--cream-100);
-    border-radius: var(--radius-sm); display: inline-block; }
-  .check-item { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2) var(--space-4); align-items: center;
-    padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
-  .sub .check-item:last-child { border-bottom: 0; }
-  .check-item .text { margin: 0; }
-  .check-item .hint { display: block; margin-top: 2px; }
-  .check-item .hint a { color: var(--brand); font-weight: 700; }
-  .check-item .action { grid-column: 1 / -1; }
-  fieldset.opts { display: grid; grid-template-columns: repeat(4, auto); gap: var(--space-1); margin: 0; padding: 0; border: 0; min-width: 0; }
-  .opt { position: relative; }
-  .opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-  .opt span { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); width: 100%; min-height: 44px; min-width: 44px;
-    padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface);
-    font: 700 13px/18px var(--font-sans); color: var(--ink-soft); cursor: pointer; white-space: nowrap; }
-  .opt span b { font: 700 15px/1 var(--font-sans); }
-  .opt input:focus-visible + span { outline: 3px solid var(--yellow); outline-offset: 2px; }
-  .opt input:checked + span.s-ok   { background: var(--success-bg); color: var(--success-fg); border-color: var(--success-fg); }
-  .opt input:checked + span.s-warn { background: var(--warn-bg);    color: var(--warn-fg);    border-color: var(--warn-fg); }
-  .opt input:checked + span.s-bad  { background: var(--danger-bg);  color: var(--danger-fg);  border-color: var(--danger-fg); }
-  .opt input:checked + span.s-na   { background: var(--cream-100);  color: var(--ink-soft);   border-color: var(--ink-soft); }
-  .action .input { width: 100%; }
-
-  .input[aria-invalid="true"] { border-color: var(--danger-fg); }
-  .error { color: var(--danger-fg); font: 700 13px/18px var(--font-sans); }
-
-  /* 아래 고정 저장 띠 */
-  .savebar { position: sticky; bottom: var(--space-4); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: var(--space-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-card); padding: var(--space-3) var(--space-4); }
-  .savebar .row { margin-left: auto; }
-
-  /* 표 */
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: var(--space-3); text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
-  th { font: 700 13px/18px var(--font-sans); color: var(--ink-soft); background: var(--cream-100); white-space: nowrap; }
-  td.nowrap { white-space: nowrap; }
-  td.c, th.c { text-align: center; }
-  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  tr.group-row td { background: var(--cream-50); font-weight: 700; }
-  .cell-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
-  .btn-sm { min-height: 44px; padding: 0 var(--space-3); font-size: 13px; }
-  .empty { padding: var(--space-6) var(--space-4); text-align: center; color: var(--ink-muted); }
-  details > summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
-  details[open] > summary { margin-bottom: var(--space-3); }
-
-  /* 입력 양식 */
-  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-4); }
-  .form-grid .wide { grid-column: 1 / -1; }
-  .field .t-caption { font-weight: 600; }
-  .readout { min-height: 46px; display: flex; align-items: center; padding: 0 14px; border-radius: var(--radius-md); background: var(--cream-100);
-    font: 700 15px/22px var(--font-sans); }
-  fieldset.box { margin: 0; padding: 0; border: 0; min-width: 0; }
-  fieldset.box > legend { padding: 0; margin-bottom: var(--space-2); }
-  .day-check { display: grid; grid-template-columns: minmax(180px, 1fr) 120px auto; gap: var(--space-2) var(--space-4); align-items: center;
-    padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
-  .day-check .action { grid-column: 1 / -1; }
-  .temp { display: flex; align-items: center; gap: var(--space-1); }
-  .temp .input { width: 100%; }
-  .form-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
-  .notice { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
-    background: var(--warn-bg); color: var(--warn-fg); font-weight: 600; }
-  .file-name { overflow-wrap: anywhere; }
-
-  footer { margin: var(--space-7) 0 var(--space-6); }
-
-  /* 보건증 파일 보기 */
-  .file-body img { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; border: 1px solid var(--line); border-radius: var(--radius-md); }
-
-  /* 화면 안 확인창 */
-  .ask { position: fixed; left: 50%; bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 20;
-    width: min(520px, calc(100% - 2 * var(--space-4))); display: flex; flex-direction: column; gap: var(--space-4);
-    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); padding: var(--space-5); }
-
-  /* 인쇄용 점검표 (화면에서는 숨김) */
-  #printSheet { display: none; }
-
-  /* 반응형 */
-  @media (max-width: 1080px) {
-    .search { display: none; }
-    .toolbar { grid-template-columns: 1fr; align-items: start; }
-  }
-  @media (max-width: 860px) {
-    .topbar .container { flex-wrap: wrap; gap: var(--space-2); padding-top: var(--space-2); }
-    .nav { order: 3; flex-basis: 100%; }
-    .top-tools { margin-left: auto; }
-    .check-item { grid-template-columns: 1fr; }
-    fieldset.opts { grid-template-columns: repeat(4, 1fr); }
-    .opt span { flex-direction: column; gap: 0; padding: var(--space-1); min-height: 52px; }
-    .day-check { grid-template-columns: 1fr 140px; }
-    .day-check fieldset.opts { grid-column: 1 / -1; }
-  }
-  @media (max-width: 560px) {
-    .container { padding: 0 var(--space-4); }
-    .me .who { display: none; }
-    .display-l { font-size: 27px; line-height: 32px; }
-    .tabs { display: flex; }
-    .tabs button { flex: 1; padding: 0 var(--space-3); }
-    .seg { display: grid; grid-template-columns: repeat(5, 1fr); width: 100%; }
-    .seg.compact { grid-template-columns: repeat(2, 1fr); }
-    .seg button { min-width: 0; }
-    .hide-sm { display: none; }
-    .savebar .row, .form-actions { width: 100%; }
-    .savebar .btn, .form-actions .btn { flex: 1; min-height: 52px; }
-  }
-
-  @media print {
-    body { background: var(--surface); }
-    body > *:not(#printSheet) { display: none !important; }
-    #printSheet { display: block; padding: 0; }
-    #printSheet h1 { font: 700 24px/32px var(--font-sans); }
-    #printSheet .print-head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-4); margin-bottom: var(--space-3); }
-    #printSheet .sign { border-collapse: collapse; width: auto; }
-    #printSheet .sign th, #printSheet .sign td { border: 1px solid var(--ink); width: 72px; text-align: center; background: var(--surface); }
-    #printSheet .sign td { height: 52px; }
-    #printSheet table.sheet th, #printSheet table.sheet td { border: 1px solid var(--ink); padding: 4px 6px; font-size: 12px; line-height: 16px; background: var(--surface); color: var(--ink); }
-    #printSheet table.sheet td.c { width: 32px; font-size: 13px; }
-    #printSheet p { font-size: 12px; margin: 4px 0; }
-  }
-</style>
-</head>
-<body>
-
-<!-- 아이콘 모음 (24px 선 아이콘) -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
-  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></symbol>
-  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
-  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
-  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
-  <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></symbol>
-  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-  <symbol id="i-clip" viewBox="0 0 24 24"><path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7"/></symbol>
-  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
-</svg>
-
-<header class="topbar">
-  <div class="container">
-    <a class="logo" href="#">오늘한끼</a>
-    <nav class="nav" aria-label="주요 메뉴">
-      <a href="#">홈</a>
-      <a href="#">이용자</a>
-      <a href="#">출석·식수</a>
-      <a href="#">식단·일지</a>
-      <a href="<?= appUrl ?>?page=hygiene" target="_top" aria-current="page">검수·위생 <span class="badge" id="navBadge" hidden></span></a>
-      <a href="#">배달</a>
-      <a href="#">예산·보고</a>
-    </nav>
-    <div class="top-tools">
-      <label class="search">
-        <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-        <span class="sr-only">이용자 검색</span>
-        <input type="search" placeholder="이름·순번 검색">
-      </label>
-      <button class="icon-btn" type="button" aria-label="알림">
-        <svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>
-      </button>
-      <div class="me">
-        <span class="avatar" aria-hidden="true">김</span>
-        <span class="who t-label">김○○ 영양사</span>
-      </div>
-    </div>
-  </div>
-</header>
-
-<div class="page-band">
-  <div class="container">
-    <div class="page-head">
-      <div>
-        <p class="t-label muted" id="todayLabel"></p>
-        <h1 class="display-l">위생관리</h1>
-      </div>
-      <p class="t-caption">지금은 이 브라우저에만 저장돼요. 예시 데이터는 모두 가짜예요.</p>
-    </div>
-    <div class="grid-auto">
-      <section class="card summary" aria-labelledby="sum1">
-        <h2 id="sum1" class="t-label">오늘 위생 점검</h2>
-        <p class="num" id="sumCheck"></p>
-        <div class="chips" id="sumCheckChips"></div>
-        <button class="link-btn" type="button" data-goto="checklist">점검표 열기 <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
-      </section>
-      <section class="card summary" aria-labelledby="sum2">
-        <h2 id="sum2" class="t-label">보존식</h2>
-        <p class="num" id="sumSample"></p>
-        <div class="chips" id="sumSampleChips"></div>
-        <button class="link-btn" type="button" data-goto="samples">보존식 기록표 열기 <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
-      </section>
-      <section class="card summary" aria-labelledby="sum3">
-        <h2 id="sum3" class="t-label">보건증</h2>
-        <p class="num" id="sumHealth"></p>
-        <div class="chips" id="sumHealthChips"></div>
-        <button class="link-btn" type="button" data-goto="health">보건증 기록 열기 <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
-      </section>
-    </div>
-  </div>
-</div>
-
-<main class="container">
-  <div class="tabs" role="tablist" aria-label="위생관리 세부 메뉴">
-    <button type="button" role="tab" id="tab-checklist" aria-controls="panel-checklist" aria-selected="true">위생관리점검표</button>
-    <button type="button" role="tab" id="tab-samples" aria-controls="panel-samples" aria-selected="false" tabindex="-1">보존식 기록표</button>
-    <button type="button" role="tab" id="tab-health" aria-controls="panel-health" aria-selected="false" tabindex="-1">보건증 기록</button>
-  </div>
-
-  <!-- ───────── 1. 위생관리점검표 ───────── -->
-  <section class="panel" id="panel-checklist" role="tabpanel" aria-labelledby="tab-checklist" style="margin-top:var(--space-4)">
-    <div class="card toolbar">
-      <div class="field">
-        <span>점검 주간</span>
-        <div class="week-nav">
-          <button class="icon-btn" type="button" id="weekPrev" aria-label="지난주"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
-          <h2 class="t-card" id="weekLabel" aria-live="polite"></h2>
-          <button class="icon-btn" type="button" id="weekNext" aria-label="다음 주"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
-        </div>
-      </div>
-      <div class="field">
-        <span>점검 요일</span>
-        <div class="seg" id="dayTabs" role="group" aria-label="점검 요일"></div>
-      </div>
-      <label class="field">점검자
-        <input class="input" id="inspector" autocomplete="off" placeholder="예) 김○○ 영양사">
-      </label>
-    </div>
-
-    <div class="sec-head">
-      <p class="legend-line">기록 방법: 적합 ○ · 미흡 △ · 부적합 × · 해당 없음 −. 미흡·부적합이면 조치사항을 꼭 적어요.</p>
-      <button class="btn btn-line" type="button" id="fillOk">남은 항목 적합으로 채우기</button>
-    </div>
-
-    <form id="ckForm" class="panel" novalidate></form>
-
-    <details class="card">
-      <summary>이번 주 점검 기록표 보기</summary>
-      <div class="table-wrap" id="weekTable"></div>
-    </details>
-
-    <div class="savebar">
-      <div>
-        <p class="t-label" id="ckProgress"></p>
-        <p class="t-caption" id="ckStatus" role="status" aria-live="polite"></p>
-      </div>
-      <div class="row">
-        <button class="btn btn-line" type="button" id="ckPrint"><svg class="icon" aria-hidden="true"><use href="#i-print"/></svg><span class="hide-sm">주간 점검표 </span>인쇄</button>
-        <button class="btn btn-primary" type="button" id="ckSave">기록 저장</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- ───────── 2. 보존식 기록표 ───────── -->
-  <section class="panel" id="panel-samples" role="tabpanel" aria-labelledby="tab-samples" hidden style="margin-top:var(--space-4)">
-    <form class="card panel" id="sampleForm" novalidate>
-      <div class="sec-head">
-        <h2 class="t-card" id="sampleFormTitle">보존식 기록 쓰기</h2>
-        <p class="t-caption">50인 이상 급식 기관은 필수예요. 메뉴별 1인분을 -18℃ 이하에서 144시간 이상 보관해요.</p>
-      </div>
-      <div class="form-grid">
-        <label class="field">보존 일자
-          <input class="input" type="date" id="sDate" required>
-        </label>
-        <label class="field">급식 구분
-          <select class="input" id="sMeal">
-            <option>경로식당 중식</option>
-            <option>도시락</option>
-            <option>밑반찬</option>
-            <option>대체식</option>
-          </select>
-        </label>
-        <label class="field">담당자
-          <input class="input" id="sKeeper" autocomplete="off" required placeholder="예) 김○○ 영양사">
-        </label>
-        <label class="field">반입시간 <span class="t-caption">냉동고에 넣은 시각</span>
-          <input class="input" type="time" id="sInTime" required>
-        </label>
-        <label class="field wide">식단 <span class="t-caption">메뉴를 쉼표로 나눠 적어요</span>
-          <input class="input" id="sMenus" autocomplete="off" required placeholder="예) 잡곡밥, 미역국, 고등어조림, 도라지무침, 배추김치">
-        </label>
-        <div class="field">폐기 가능 일시 <span class="t-caption">반입 후 144시간</span>
-          <p class="readout" id="sDispose">반입시간을 넣어 주세요</p>
-        </div>
-      </div>
-
-      <fieldset class="box">
-        <legend class="t-card">오늘 위생 확인</legend>
-        <p class="t-caption">온도를 넣으면 기준에 따라 판정이 자동으로 골라져요. 필요하면 직접 바꿔요.</p>
-        <div id="dayChecks"></div>
-      </fieldset>
-
-      <p class="error" id="sampleError" role="alert" hidden></p>
-      <div class="form-actions">
-        <button class="btn btn-line" type="button" id="sampleReset">새로 쓰기</button>
-        <button class="btn btn-primary" type="submit" id="sampleSave">보존식 기록 저장</button>
-      </div>
-    </form>
-
-    <section class="card panel" aria-labelledby="sampleListTitle">
-      <div class="sec-head">
-        <h2 class="t-card" id="sampleListTitle">보존식 기록</h2>
-        <div class="seg compact" id="sampleFilter" role="group" aria-label="보관 상태로 거르기"></div>
-      </div>
-
-      <form class="notice" id="disposeBox" hidden novalidate>
-        <div class="panel" style="flex:1">
-          <p id="disposeTitle"></p>
-          <div class="form-grid">
-            <label class="field">폐기 일시
-              <input class="input" type="datetime-local" id="dAt" required>
-            </label>
-            <label class="field">폐기 담당자
-              <input class="input" id="dBy" autocomplete="off" required>
-            </label>
-          </div>
-          <p class="error" id="disposeError" role="alert" hidden></p>
-          <div class="form-actions">
-            <button class="btn btn-line" type="button" id="disposeCancel">취소</button>
-            <button class="btn btn-dark" type="submit">폐기 기록 저장</button>
-          </div>
-        </div>
-      </form>
-
-      <div class="table-wrap" id="sampleTable"></div>
-    </section>
-  </section>
-
-  <!-- ───────── 3. 보건증 기록 ───────── -->
-  <section class="panel" id="panel-health" role="tabpanel" aria-labelledby="tab-health" hidden style="margin-top:var(--space-4)">
-    <div class="sec-head">
-      <p class="legend-line">조리·배식 종사자는 1년마다 건강진단을 받아요. 만료 30일 전부터 알려 드려요.</p>
-      <button class="btn btn-dark" type="button" id="healthAdd"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>보건증 추가</button>
-    </div>
-
-    <form class="card panel" id="healthForm" hidden novalidate>
-      <h2 class="t-card" id="healthFormTitle">보건증 추가</h2>
-      <div class="form-grid">
-        <label class="field">이름
-          <input class="input" id="hName" autocomplete="off" required>
-        </label>
-        <label class="field">직무
-          <select class="input" id="hRole">
-            <option>조리원</option>
-            <option>영양사</option>
-            <option>조리사</option>
-            <option>배식 봉사자</option>
-            <option>배달 인력</option>
-            <option>사회복지사</option>
-          </select>
-        </label>
-        <label class="field">발급일 <span class="t-caption">건강진단 받은 날</span>
-          <input class="input" type="date" id="hIssued" required>
-        </label>
-        <label class="field">유효기간 <span class="t-caption">발급일부터 1년, 직접 고칠 수 있어요</span>
-          <input class="input" type="date" id="hExpires" required>
-        </label>
-        <div class="field wide">
-          <label for="hFile">보건증 스캔 파일 <span class="t-caption">사진 또는 PDF, 10MB 이하</span></label>
-          <input class="input" type="file" id="hFile" accept="image/*,application/pdf" style="padding-top:10px">
-          <p class="t-caption file-name" id="hFileNow"></p>
-        </div>
-      </div>
-      <p class="error" id="healthError" role="alert" hidden></p>
-      <div class="form-actions">
-        <button class="btn btn-line" type="button" id="healthCancel">취소</button>
-        <button class="btn btn-primary" type="submit">보건증 저장</button>
-      </div>
-    </form>
-
-    <section class="card panel" id="filePreview" aria-labelledby="filePreviewTitle" hidden>
-      <div class="sec-head">
-        <h2 class="t-card" id="filePreviewTitle"></h2>
-        <button class="btn btn-line" type="button" id="filePreviewClose">닫기</button>
-      </div>
-      <div class="file-body" id="filePreviewBody"></div>
-    </section>
-
-    <section class="card panel" aria-labelledby="healthListTitle">
-      <div class="sec-head">
-        <h2 class="t-card" id="healthListTitle">종사자 보건증</h2>
-        <p class="t-caption" role="status" aria-live="polite" id="healthStatus"></p>
-      </div>
-      <div class="table-wrap" id="healthTable"></div>
-    </section>
-  </section>
-
-  <footer class="t-caption">오늘한끼 · 위생관리. 점검 항목은 기관 위생관리점검표 양식을 따랐어요.</footer>
-</main>
-
-<!-- 화면 안 확인창 -->
-<div class="ask" id="askBox" role="alertdialog" aria-modal="false" aria-labelledby="askMsg" hidden>
-  <p class="t-card" id="askMsg"></p>
-  <div class="form-actions">
-    <button class="btn btn-line" type="button" id="askCancel">취소</button>
-    <button class="btn btn-dark" type="button" id="askOk"></button>
-  </div>
-</div>
-
-<!-- 인쇄 전용 -->
-<section id="printSheet" aria-hidden="true"></section>
-
-<script>
+/* 오늘한끼 · 위생관리 화면 동작. 저장은 db.js가 맡아요. */
 (() => {
 'use strict';
 
@@ -502,7 +19,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const mask = name => { const n = String(name || '').trim(); return n ? n[0] + '○'.repeat(Math.max(n.length - 1, 2)) : ''; };
 // 목록에서는 "김○○ 영양사"처럼 이름만 가려요
 const maskPerson = s => { const [n, ...rest] = String(s || '').trim().split(/\s+/); return [mask(n), ...rest].join(' '); };
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const uid = () => window.HygieneDB.uuid();
 const $ = id => document.getElementById(id);
 
 // ?date=2026-10-13 으로 '오늘'을 바꿔 볼 수 있어요
@@ -515,34 +32,10 @@ const TODAY = (() => {
 const now = () => { const n = new Date(); const t = new Date(TODAY); t.setHours(n.getHours(), n.getMinutes(), 0, 0); return t; };
 const mondayOf = d => addDays(d, -((d.getDay() + 6) % 7));
 
-/* ───────── 저장소 (이 브라우저에만) ───────── */
-const KEY = 'onulhankki.hygiene.';
-const store = {
-  get(k, fallback) { try { const v = localStorage.getItem(KEY + k); return v ? JSON.parse(v) : fallback; } catch { return fallback; } },
-  set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); return true; } catch { return false; } },
-};
-const SAVE_FAIL = '저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.';
-
-// 스캔 파일은 용량이 커서 IndexedDB에 따로 둬요
-const files = (() => {
-  let db;
-  const open = () => db || (db = new Promise((res, rej) => {
-    if (!window.indexedDB) return rej(new Error('no-idb'));
-    const r = indexedDB.open('onulhankki-hygiene', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('files');
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  }));
-  const run = (mode, fn) => open().then(d => new Promise((res, rej) => {
-    const tx = d.transaction('files', mode); const req = fn(tx.objectStore('files'));
-    tx.oncomplete = () => res(req.result); tx.onerror = () => rej(tx.error);
-  }));
-  return {
-    put: (k, v) => run('readwrite', s => s.put(v, k)),
-    get: k => run('readonly', s => s.get(k)),
-    del: k => run('readwrite', s => s.delete(k)),
-  };
-})();
+/* ───────── 저장소 (db.js) ───────── */
+let db = null;            // 시작할 때 HygieneDB.ready()로 정해져요
+let checklist = {}, samples = [], staff = [];
+const failMsg = () => db?.failMessage || '저장하지 못했어요.';
 
 /* ───────── 판정 ───────── */
 const RESULT = {
@@ -686,13 +179,11 @@ function seed() {
 }
 function oneYear(d) { return addDays(new Date(d.getFullYear() + 1, d.getMonth(), d.getDate()), -1); }
 
-let checklist = store.get('checklist', null);
-let samples = store.get('samples', null);
-let staff = store.get('staff', null);
-if (!checklist || !samples || !staff) {
-  const s = seed();
-  checklist = checklist || s.checklist; samples = samples || s.samples; staff = staff || s.staff;
-  store.set('checklist', checklist); store.set('samples', samples); store.set('staff', staff);
+// 저장하는 동안 버튼을 잠가 두 번 저장되지 않게
+async function busy(btn, job) {
+  if (btn.disabled) return;
+  btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+  try { return await job(); } finally { btn.disabled = false; btn.removeAttribute('aria-busy'); }
 }
 
 $('todayLabel').textContent = `${TODAY.getFullYear()}년 ${TODAY.getMonth() + 1}월 ${TODAY.getDate()}일 ${WEEK[TODAY.getDay()]}요일`;
@@ -873,7 +364,7 @@ $('fillOk').addEventListener('click', () => {
   $('ckStatus').textContent = n ? `${n}개 항목을 적합으로 채웠어요. 확인 후 저장해 주세요.` : '남은 항목이 없어요';
 });
 
-$('ckSave').addEventListener('click', () => {
+$('ckSave').addEventListener('click', () => busy($('ckSave'), async () => {
   const data = readForm();
   let firstBad = null;
   ITEMS.forEach(it => {
@@ -891,13 +382,15 @@ $('ckSave').addEventListener('click', () => {
     $('ckStatus').textContent = !data.inspector ? '점검자 이름과 조치사항을 확인해 주세요' : '미흡·부적합 항목에 조치사항을 적어 주세요';
     firstBad.focus(); return;
   }
-  checklist[curDate] = { ...data, savedAt: dtLocal(new Date()) };
-  if (!store.set('checklist', checklist)) { $('ckStatus').textContent = SAVE_FAIL; return; }
+  const rec = { ...data, savedAt: dtLocal(new Date()) };
+  $('ckStatus').textContent = '저장하고 있어요';
+  try { await db.saveChecklist(curDate, rec); } catch { $('ckStatus').textContent = failMsg(); return; }
+  checklist[curDate] = rec;
   dirty = false;
   renderCkMeta(); renderWeekTable(); renderSummary();
   const left = TOTAL - Object.keys(data.results).length;
   $('ckStatus').textContent = left ? `저장했어요. 아직 ${left}개 항목이 남았어요.` : '저장했어요. 오늘 점검을 모두 마쳤어요.';
-});
+}));
 
 $('ckPrint').addEventListener('click', () => {
   const days = [0, 1, 2, 3, 4].map(i => addDays(weekStart, i));
@@ -993,8 +486,8 @@ $('dayChecks').addEventListener('input', e => {
   syncCheckRow(k);
 });
 
-sf.addEventListener('submit', e => {
-  e.preventDefault();
+sf.addEventListener('submit', e => { e.preventDefault(); busy($('sampleSave'), saveSample); });
+async function saveSample() {
   const err = msg => { $('sampleError').textContent = msg; $('sampleError').hidden = false; };
   sf.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
   const required = ['sDate', 'sKeeper', 'sInTime', 'sMenus'].map($).filter(el => !el.value.trim());
@@ -1015,21 +508,18 @@ sf.addEventListener('submit', e => {
     date: $('sDate').value, meal: $('sMeal').value, keeper: $('sKeeper').value.trim(),
     inTime: $('sInTime').value, menus: $('sMenus').value.split(/[,，]/).map(x => x.trim()).filter(Boolean).join(', '), checks,
   };
-  if (editingSample) {
-    const i = samples.findIndex(s => s.id === editingSample);
-    samples[i] = { ...samples[i], ...rec };
-  } else {
-    samples.push({ id: uid(), ...rec, disposedAt: '', disposer: '' });
-  }
+  const prev = samples.find(s => s.id === editingSample);
+  const full = prev ? { ...prev, ...rec } : { id: uid(), ...rec, disposedAt: '', disposer: '' };
+  try { await db.saveSample(full); } catch { err(failMsg()); return; }
+  if (prev) samples[samples.indexOf(prev)] = full; else samples.push(full);
   samples.sort((a, b) => (a.date + a.inTime).localeCompare(b.date + b.inTime));
-  if (!store.set('samples', samples)) { err(SAVE_FAIL); return; }
-  const wasEdit = !!editingSample;
+  const wasEdit = !!prev;
   resetSampleForm();
   renderSamples(); renderSummary();
   $('sampleError').hidden = true;
   $('sampleListTitle').textContent = wasEdit ? '보존식 기록 · 고친 내용을 저장했어요' : '보존식 기록 · 새 기록을 저장했어요';
   setTimeout(() => { $('sampleListTitle').textContent = '보존식 기록'; }, 4000);
-});
+}
 
 const FILTERS = [['all', '전체'], ['keep', '보관 중'], ['ready', '폐기 가능'], ['done', '폐기 완료']];
 const STATE_CHIP = { keep: 'chip-ok', ready: 'chip-warn', done: 'chip-none' };
@@ -1092,19 +582,20 @@ function openDispose(id) {
   $('dAt').focus();
 }
 $('disposeCancel').addEventListener('click', () => { $('disposeBox').hidden = true; disposingId = null; });
-$('disposeBox').addEventListener('submit', e => {
-  e.preventDefault();
+$('disposeBox').addEventListener('submit', e => { e.preventDefault(); busy($('disposeBox').querySelector('[type=submit]'), saveDispose); });
+async function saveDispose() {
   const s = samples.find(x => x.id === disposingId);
   const err = msg => { $('disposeError').textContent = msg; $('disposeError').hidden = false; };
   if (!$('dAt').value || !$('dBy').value.trim()) { err('폐기 일시와 담당자를 적어 주세요.'); return; }
   const [d, t] = $('dAt').value.split('T');
   if (parseDT(d, t) > now()) { err('아직 오지 않은 시각이에요. 실제로 폐기한 일시를 적어 주세요.'); $('dAt').focus(); return; }
   if (parseDT(d, t) < sampleDue(s)) { err(`보관 144시간이 지나지 않았어요. ${mdw(sampleDue(s))} ${hm(sampleDue(s))} 이후로 적어 주세요.`); $('dAt').focus(); return; }
-  s.disposedAt = $('dAt').value; s.disposer = $('dBy').value.trim();
-  if (!store.set('samples', samples)) { err(SAVE_FAIL); return; }
+  const done = { ...s, disposedAt: $('dAt').value, disposer: $('dBy').value.trim() };
+  try { await db.saveSample(done); } catch { err(failMsg()); return; }
+  samples[samples.indexOf(s)] = done;
   $('disposeBox').hidden = true; disposingId = null;
   renderSamples(); renderSummary();
-});
+}
 
 /* ═════════ 3. 보건증 기록 ═════════ */
 let editingStaff = null;
@@ -1159,8 +650,8 @@ $('healthAdd').addEventListener('click', () => openHealthForm(null));
 $('healthCancel').addEventListener('click', closeHealthForm);
 $('hIssued').addEventListener('input', () => { if ($('hIssued').value) $('hExpires').value = ymd(oneYear(parseYmd($('hIssued').value))); });
 
-hf.addEventListener('submit', async e => {
-  e.preventDefault();
+hf.addEventListener('submit', e => { e.preventDefault(); busy(hf.querySelector('[type=submit]'), saveStaff); });
+async function saveStaff() {
   const err = msg => { $('healthError').textContent = msg; $('healthError').hidden = false; };
   hf.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
   const missing = ['hName', 'hIssued', 'hExpires'].map($).filter(el => !el.value.trim());
@@ -1175,18 +666,19 @@ hf.addEventListener('submit', async e => {
   if (file) {
     if (file.size > 10 * 1024 * 1024) { err('파일이 10MB보다 커요. 더 작게 스캔해 주세요.'); $('hFile').focus(); return; }
     if (!/^image\/|^application\/pdf$/.test(file.type)) { err('사진이나 PDF 파일만 올릴 수 있어요.'); $('hFile').focus(); return; }
-    const fileId = 'f-' + uid();
-    try {
-      await files.put(fileId, file);
-      if (rec.fileId) files.del(rec.fileId).catch(() => {});
-    } catch { err('이 브라우저에서는 파일을 저장할 수 없어요.'); return; }
+    let fileId;
+    try { fileId = await db.putFile(file); }
+    catch { err(db.mode === 'local' ? '이 브라우저에서는 파일을 저장할 수 없어요.' : '파일을 올리지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'); return; }
     Object.assign(rec, { fileId, fileName: file.name, fileType: file.type });
   }
+  try { await db.saveStaff(rec); }
+  catch { if (file) db.deleteFile(rec.fileId).catch(() => {}); err(failMsg()); return; }
+  // 새 파일로 바꿨으면 예전 파일은 지워요
+  if (file && prev?.fileId) db.deleteFile(prev.fileId).catch(() => {});
   if (prev) staff[staff.indexOf(prev)] = rec; else staff.push(rec);
-  if (!store.set('staff', staff)) { err(SAVE_FAIL); return; }
   $('healthStatus').textContent = `${mask(rec.name)} 님 보건증을 저장했어요`;
   closeHealthForm(); renderHealth(); renderSummary();
-});
+}
 
 $('healthTable').addEventListener('click', async e => {
   const v = e.target.closest('[data-view]'), ed = e.target.closest('[data-hedit]'), del = e.target.closest('[data-hdel]');
@@ -1195,16 +687,15 @@ $('healthTable').addEventListener('click', async e => {
     const p = staff.find(x => x.id === del.dataset.hdel);
     if (!(await ask(`${p.name} 님 보건증 기록을 지울까요? 첨부 파일도 함께 지워져요.`, '기록 지우기'))) return;
     $('filePreview').hidden = true;
+    try { await db.deleteStaff(p); } catch { $('healthStatus').textContent = '지우지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'; return; }
     staff = staff.filter(x => x !== p);
-    if (p.fileId) files.del(p.fileId).catch(() => {});
-    store.set('staff', staff);
     $('healthStatus').textContent = `${mask(p.name)} 님 기록을 지웠어요`;
     renderHealth(); renderSummary();
   }
   if (v) {
     const p = staff.find(x => x.id === v.dataset.view);
     try {
-      const blob = await files.get(p.fileId);
+      const blob = await db.getFile(p.fileId);
       if (!blob) throw new Error('missing');
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       previewUrl = URL.createObjectURL(blob);
@@ -1279,11 +770,21 @@ document.addEventListener('click', e => {
 /* ───────── 시작 ───────── */
 // 휴대폰에서 메뉴가 가로로 넘칠 때 현재 메뉴가 보이게
 document.querySelector('.nav [aria-current="page"]').scrollIntoView({ block: 'nearest', inline: 'center' });
-renderWeek(); loadDay();
-resetSampleForm(); renderSamples();
-renderHealth();
-renderSummary();
+(async () => {
+  db = await window.HygieneDB.ready();
+  try {
+    const data = await db.load();
+    if (db.mode === 'local' && data.empty) { Object.assign(data, seed()); await db.seed(data).catch(() => {}); }
+    ({ checklist, samples, staff } = data);
+  } catch {
+    $('saveModeNote').textContent = '기록을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';
+    $('saveModeNote').classList.add('error');
+  }
+  if (db.mode === 'supabase') $('saveModeNote').textContent = '기관 데이터베이스에 저장돼요.';
+  else if (db.reason === 'signed-out') $('saveModeNote').textContent = '로그인 전이라 이 브라우저에만 저장돼요.';
+  renderWeek(); loadDay();
+  resetSampleForm(); renderSamples();
+  renderHealth();
+  renderSummary();
 })();
-</script>
-</body>
-</html>
+})();
