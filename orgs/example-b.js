@@ -34,11 +34,11 @@
               { header: "연번", type: "no", width: 6 },
               { header: "재원", field: "fundName", width: 10 },
               { header: "사업명", field: "programName", width: 10 },
-              { header: "집행일자", field: "paidDate", width: 12 },
-              { header: "적요", field: "items", width: 30 },
-              { header: "거래처", field: "vendor", width: 14 },
-              { header: "발주액", field: "amount", type: "won", sum: true },
-              { header: "집행액", field: "paidAmount", type: "won", sum: true }
+              { header: "집행일자", field: "date", width: 12 },
+              { header: "적요", field: "detail", width: 30 },
+              { header: "거래처", field: "payee", width: 14 },
+              { header: "집행액", field: "amount", type: "won", sum: true },
+              { header: "비고", field: "note", width: 20 }
             ],
             footer: ["위와 같이 보조금 집행 내역을 보고합니다.", "{작성일}", "{기관명}장 (직인)"]
           }

@@ -35,7 +35,7 @@
       <div>
         <p class="eyebrow">예산·보고</p>
         <h1 class="display-l">보조금 신청·정산과 구청 보고</h1>
-        <p class="hero-desc"><span id="org-name"></span>의 보조금 신청서·정산서, 발주 금액 정산, 구청 보고양식을 3개월(분기) 단위로 엑셀에 저장해요.</p>
+        <p class="hero-desc"><span id="org-name"></span>의 보조금 신청서·정산서와 구청 보고양식을 3개월(분기) 단위로 엑셀에 저장해요.</p>
       </div>
       <form class="period-form" id="period-form" aria-label="보고 기간 선택">
         <label class="field" id="org-field" hidden>기관 양식
@@ -65,32 +65,28 @@
     </p>
   </main>
 
-  <!-- 발주 기록 창 -->
-  <dialog class="card sheet" id="dlg-order" aria-labelledby="dlg-order-title">
-    <form method="dialog" id="form-order" novalidate>
+  <!-- 지출 기록 창 -->
+  <dialog class="card sheet" id="dlg-expense" aria-labelledby="dlg-expense-title">
+    <form method="dialog" id="form-expense" novalidate>
       <div class="sheet-head">
-        <h2 class="title" id="dlg-order-title">발주 기록</h2>
+        <h2 class="title" id="dlg-expense-title">지출 기록</h2>
         <button type="button" class="icon-btn" data-close aria-label="닫기">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       </div>
       <input type="hidden" name="id">
       <div class="form-grid">
-        <label class="field">발주번호 <input class="input" type="text" name="no" id="f-no" placeholder="예) PO-2026-10-01" required></label>
-        <label class="field">발주일 <input class="input" type="date" name="date" id="f-date" required></label>
+        <label class="field">지급일(통장 출금일) <input class="input" type="date" name="date" id="f-date" required></label>
+        <label class="field">금액(원) <input class="input" type="number" name="amount" id="f-amount" min="1" step="1" inputmode="numeric" required></label>
         <label class="field">사업 <select class="input" name="program" id="f-program"></select></label>
         <label class="field">재원 <select class="input" name="fund" id="f-fund"></select></label>
-        <label class="field">업체 <input class="input" type="text" name="vendor" id="f-vendor" placeholder="예) ○○농산" required></label>
-        <label class="field">품목 <input class="input" type="text" name="items" id="f-items" placeholder="예) 쌀, 계란" required></label>
-        <label class="field">발주 금액(원) <input class="input" type="number" name="amount" id="f-amount" min="1" step="1" inputmode="numeric" required></label>
-        <label class="field">검수 금액(원) <input class="input" type="number" name="inspectedAmount" id="f-inspected" min="0" step="1" inputmode="numeric" placeholder="실제 납품·검수된 금액"></label>
-        <label class="field">정산(지급) 금액(원) <input class="input" type="number" name="paidAmount" id="f-paid" min="0" step="1" inputmode="numeric" placeholder="업체에 지급한 금액"></label>
-        <label class="field">지급일(통장 출금일) <input class="input" type="date" name="paidDate" id="f-paid-date"></label>
-        <label class="field span-2">비고 <input class="input" type="text" name="note" id="f-note" placeholder="예) 품절로 계란 2판 감액"></label>
+        <label class="field span-2">지급대상 <input class="input" type="text" name="payee" id="f-payee" placeholder="예) ○○농산" required></label>
+        <label class="field span-2">내역 <input class="input" type="text" name="detail" id="f-detail" placeholder="예) 쌀 20kg×25, 계란 30구×20" required></label>
+        <label class="field span-2">비고 <input class="input" type="text" name="note" id="f-note" placeholder="예) 자동이체"></label>
       </div>
-      <p class="form-error" id="order-error" role="alert"></p>
+      <p class="form-error" id="expense-error" role="alert"></p>
       <div class="sheet-actions">
-        <button type="button" class="btn btn-line" id="btn-delete-order" hidden>발주 삭제</button>
+        <button type="button" class="btn btn-line" id="btn-delete-expense" hidden>지출 삭제</button>
         <span class="spacer"></span>
         <button type="button" class="btn btn-line" data-close>취소</button>
         <button type="submit" class="btn btn-dark">기록 저장</button>

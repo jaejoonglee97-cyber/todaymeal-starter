@@ -1,4 +1,4 @@
-/* 예산·보고 화면 모듈 — 보조금 신청서·정산서, 발주 금액·정산, 구청 보고양식, 분기(3개월) 엑셀 저장.
+/* 예산·보고 화면 모듈 — 보조금 신청서·정산서, 구청 보고양식, 분기(3개월) 엑셀 저장.
  *
  * 기관마다 다른 것(기관 이름, 사업·재원 목록, 엑셀 양식)은 이 파일에 쓰지 않고
  * orgs/<기관>.js 의 modules.budget 설정에서 읽습니다. (MODULES.md 참고)
@@ -16,7 +16,7 @@
   var FUNDS = ORG.funds || [];
   var FORMS = CFG.forms || {};
   var FORM_ORDER = (CFG.formOrder || Object.keys(FORMS)).filter(function (k) { return FORMS[k]; });
-  var STORAGE_KEY = "todaymeal.budget.v3." + ORG.id;
+  var STORAGE_KEY = "todaymeal.budget.v4." + ORG.id;
 
   /* ===== 예시 데이터 (가짜) — 기관에 없는 사업·재원 자료는 화면에서 빠집니다 ===== */
   function seed() {
@@ -29,17 +29,18 @@
           sidedish: { city: b(20000000, 18000000), district: b(10000000, 9000000), self: b(2000000, 2000000) }
         }
       },
-      orders: [
-        { id: "o1", no: "PO-2026-04-01", date: "2026-04-06", program: "dining", fund: "city", vendor: "○○농산", items: "쌀, 잡곡, 채소류", amount: 9800000, inspectedAmount: 9800000, paidAmount: 9800000, paidDate: "2026-04-09", note: "" },
-        { id: "o2", no: "PO-2026-05-01", date: "2026-05-08", program: "lunchbox", fund: "district", vendor: "△△식품", items: "반찬류 일괄", amount: 6400000, inspectedAmount: 6400000, paidAmount: 6400000, paidDate: "2026-05-12", note: "" },
-        { id: "o3", no: "PO-2026-07-01", date: "2026-07-01", program: "dining", fund: "city", vendor: "○○농산", items: "쌀 20kg×30, 잡곡 5kg×12", amount: 1860000, inspectedAmount: 1860000, paidAmount: 1860000, paidDate: "2026-07-03", note: "" },
-        { id: "o4", no: "PO-2026-07-02", date: "2026-07-03", program: "lunchbox", fund: "city", vendor: "△△식품", items: "반찬류, 3칸 용기 500개", amount: 2450000, inspectedAmount: 2380000, paidAmount: 2380000, paidDate: "2026-07-06", note: "용기 50개 품절로 감액" },
-        { id: "o5", no: "PO-2026-07-03", date: "2026-07-14", program: "dining", fund: "district", vendor: "◇◇마트", items: "위생장갑, 앞치마, 세제", amount: 184000, inspectedAmount: 184000, paidAmount: 184000, paidDate: "2026-07-15", note: "" },
-        { id: "o6", no: "PO-2026-08-01", date: "2026-08-04", program: "sidedish", fund: "city", vendor: "□□축산", items: "돼지고기 40kg, 닭고기 30kg", amount: 1320000, inspectedAmount: 1320000, paidAmount: 1320000, paidDate: "2026-08-05", note: "" },
-        { id: "o7", no: "PO-2026-08-02", date: "2026-08-18", program: "sidedish", fund: "self", vendor: "◎◎상회", items: "고춧가루, 참기름", amount: 90000, inspectedAmount: 86000, paidAmount: 86000, paidDate: "2026-08-19", note: "" },
-        { id: "o8", no: "PO-2026-09-01", date: "2026-09-01", program: "dining", fund: "city", vendor: "○○농산", items: "채소류, 사과 10kg×6", amount: 1540000, inspectedAmount: 1490000, paidAmount: 1450000, paidDate: "2026-09-03", note: "사과 등급 조정 차액 확인 중" },
-        { id: "o9", no: "PO-2026-09-02", date: "2026-09-22", program: "lunchbox", fund: "district", vendor: "△△식품", items: "도시락 반찬류(10월분)", amount: 2100000, inspectedAmount: null, paidAmount: null, paidDate: "", note: "" },
-        { id: "o10", no: "PO-2026-10-01", date: "2026-10-05", program: "dining", fund: "city", vendor: "○○농산", items: "쌀 20kg×25, 계란 30구×20", amount: 1720000, inspectedAmount: 1720000, paidAmount: 1720000, paidDate: "2026-10-06", note: "" }
+      // 지출 기록: 지급일은 통장 출금일
+      expenses: [
+        { id: "e1", date: "2026-04-09", program: "dining", fund: "city", payee: "○○농산", detail: "경로식당 2분기 쌀·잡곡·채소류", amount: 9800000, note: "" },
+        { id: "e2", date: "2026-05-12", program: "lunchbox", fund: "district", payee: "△△식품", detail: "도시락 반찬류 일괄", amount: 6400000, note: "" },
+        { id: "e3", date: "2026-07-03", program: "dining", fund: "city", payee: "○○농산", detail: "쌀 20kg×30, 잡곡 5kg×12", amount: 1860000, note: "" },
+        { id: "e4", date: "2026-07-06", program: "lunchbox", fund: "city", payee: "△△식품", detail: "반찬류, 3칸 용기 450개", amount: 2380000, note: "" },
+        { id: "e5", date: "2026-07-15", program: "dining", fund: "district", payee: "◇◇마트", detail: "위생장갑, 앞치마, 세제", amount: 184000, note: "" },
+        { id: "e6", date: "2026-08-05", program: "sidedish", fund: "city", payee: "□□축산", detail: "돼지고기 40kg, 닭고기 30kg", amount: 1320000, note: "" },
+        { id: "e7", date: "2026-08-19", program: "sidedish", fund: "self", payee: "◎◎상회", detail: "고춧가루, 참기름", amount: 86000, note: "" },
+        { id: "e8", date: "2026-09-03", program: "dining", fund: "city", payee: "○○농산", detail: "채소류, 사과 10kg×6", amount: 1450000, note: "" },
+        { id: "e9", date: "2026-09-10", program: "lunchbox", fund: "district", payee: "한국전력공사", detail: "도시락 조리실 전기요금(8월분)", amount: 212000, note: "자동이체" },
+        { id: "e10", date: "2026-10-06", program: "dining", fund: "city", payee: "○○농산", detail: "쌀 20kg×25, 계란 30구×20", amount: 1720000, note: "" }
       ]
     };
   }
@@ -67,7 +68,6 @@
   function won(n) { return (Math.round(n) || 0).toLocaleString("ko-KR") + "원"; }
   function pct(a, b) { return b > 0 ? Math.round((a / b) * 1000) / 10 : 0; }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
-  function has(v) { return v !== null && v !== undefined && v !== ""; }
   function find(list, key) { for (var i = 0; i < list.length; i++) if (list[i].key === key) return list[i]; return null; }
   function uid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function todayIso() { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -107,30 +107,19 @@
     var c = y[program] && y[program][fund];
     return (c && c[kind]) || 0;
   }
-  function settlement(o) {
-    // 정산 기준 = 검수 금액(없으면 발주 금액)
-    var base = has(o.inspectedAmount) ? Number(o.inspectedAmount) : Number(o.amount);
-    if (!has(o.paidAmount)) return { diff: "", status: "미정산" };
-    var diff = base - Number(o.paidAmount);
-    return { diff: diff, status: diff === 0 ? "정산 완료" : "차액 확인" };
-  }
-  function orderRow(o) {
-    var s = settlement(o);
+  function expenseRow(e) {
     return {
-      id: o.id, no: o.no, date: o.date, program: o.program, fund: o.fund,
-      programName: find(PROGRAMS, o.program).name, fundName: find(FUNDS, o.fund).name,
-      vendor: o.vendor, items: o.items, amount: Number(o.amount),
-      inspectedAmount: has(o.inspectedAmount) ? Number(o.inspectedAmount) : "",
-      paidAmount: has(o.paidAmount) ? Number(o.paidAmount) : "", paidDate: o.paidDate || "",
-      diff: s.diff, status: s.status, note: o.note || ""
+      id: e.id, date: e.date, program: e.program, fund: e.fund,
+      programName: find(PROGRAMS, e.program).name, fundName: find(FUNDS, e.fund).name,
+      payee: e.payee, detail: e.detail, amount: Number(e.amount), note: e.note || ""
     };
   }
   var SOURCES = {
     budgetRows: function () {
       var r = cur();
-      var paid = state.orders.filter(function (o) { return known(o) && has(o.paidAmount); });
+      var list = state.expenses.filter(known);
       var spent = function (p, f, test) {
-        return sumBy(paid.filter(function (o) { return o.program === p && o.fund === f && test(o.paidDate); }), function (o) { return o.paidAmount; });
+        return sumBy(list.filter(function (e) { return e.program === p && e.fund === f && test(e.date); }), function (e) { return e.amount; });
       };
       var rows = [];
       PROGRAMS.forEach(function (p) {
@@ -144,15 +133,10 @@
       });
       return rows;
     },
-    orders: function () {
-      var r = cur();
-      return state.orders.filter(function (o) { return known(o) && (inRange(o.date, r) || inRange(o.paidDate, r)); })
-        .sort(function (a, b) { return a.date.localeCompare(b.date); }).map(orderRow);
-    },
     payments: function () {
       var r = cur();
-      return state.orders.filter(function (o) { return known(o) && has(o.paidAmount) && inRange(o.paidDate, r); })
-        .sort(function (a, b) { return a.paidDate.localeCompare(b.paidDate) || a.date.localeCompare(b.date); }).map(orderRow);
+      return state.expenses.filter(function (e) { return known(e) && inRange(e.date, r); })
+        .sort(function (a, b) { return a.date.localeCompare(b.date); }).map(expenseRow);
     }
   };
 
@@ -183,7 +167,7 @@
   /* ===== 화면: 탭·패널 만들기 (양식 수만큼) ===== */
   var ACTIONS = {
     budgetRows: "<button type='button' class='btn btn-line' data-action='edit-budget'>신청액·교부액 입력</button>",
-    orders: "<button type='button' class='btn btn-line' data-action='add-order'>발주 기록 +</button>"
+    payments: "<button type='button' class='btn btn-line' data-action='add-expense'>지출 기록 +</button>"
   };
   function buildShell() {
     $("#tabs").innerHTML = FORM_ORDER.map(function (k, i) {
@@ -203,12 +187,8 @@
     }).join("");
   }
 
-  var STATUS = { "정산 완료": "chip-ok", "차액 확인": "chip-warn", "미정산": "chip-none" };
-  function cellHtml(c, kind, field) {
+  function cellHtml(c) {
     var v = c.v;
-    if (kind === "data" && field === "status" && STATUS[v]) return chip(STATUS[v], v);
-    if (kind === "data" && v === "" && field === "inspectedAmount") return chip("chip-warn", "검수 전");
-    if (kind === "data" && v === "" && field === "paidAmount") return chip("chip-none", "지급 전");
     if (typeof v === "number" && c.type === "won") return won(v);
     if (typeof v === "number" && c.type === "pct") return v + "%";
     return h(v);
@@ -216,7 +196,7 @@
 
   function renderForm(key) {
     var f = FORMS[key], out = buildForm(key), view = out.view, cols = f.columns;
-    var editable = f.source === "orders";
+    var editable = f.source === "payments";
     var numCls = function (t) { return ReportEngine.isNumType(t) && t !== "no" ? " class='num'" : ""; };
     var html = "<thead><tr>" + view.headers.map(function (c) { return "<th" + numCls(c.type) + ">" + h(c.v) + "</th>"; }).join("") +
       (editable ? "<th><span class='visually-hidden'>관리</span></th>" : "") + "</tr></thead><tbody>";
@@ -227,9 +207,9 @@
       b.cells.forEach(function (c, i) {
         if (b.kind !== "data" && i > 0 && i < b.span) return;
         var span = b.kind !== "data" && i === 0 && b.span > 1 ? " colspan='" + b.span + "'" : "";
-        html += "<td" + span + numCls(c.type) + ">" + cellHtml(c, b.kind, cols[i].field) + "</td>";
+        html += "<td" + span + numCls(c.type) + ">" + cellHtml(c) + "</td>";
       });
-      if (editable) html += "<td>" + (b.kind === "data" ? "<button type='button' class='btn btn-line' data-edit-order='" + h(b.row.id) + "'>수정</button>" : "") + "</td>";
+      if (editable) html += "<td>" + (b.kind === "data" ? "<button type='button' class='btn btn-line' data-edit-expense='" + h(b.row.id) + "'>수정</button>" : "") + "</td>";
       html += "</tr>";
     });
     $("#table-" + key).innerHTML = html + "</tbody>";
@@ -253,73 +233,56 @@
     });
   }
 
-  /* ===== 발주 기록 창 ===== */
+  /* ===== 지출 기록 창 ===== */
   function fillSelect(sel, items, current) {
     sel.innerHTML = items.map(function (it) {
       return "<option value='" + h(it.key) + "'" + (it.key === current ? " selected" : "") + ">" + h(it.name) + "</option>";
     }).join("");
   }
   var deleteArmed = false;
-  function openOrder(id) {
-    var o = id ? state.orders.filter(function (x) { return x.id === id; })[0] : null;
-    var f = $("#form-order");
+  function openExpense(id) {
+    var e = id ? state.expenses.filter(function (x) { return x.id === id; })[0] : null;
+    var f = $("#form-expense");
     f.reset();
-    $("#order-error").textContent = "";
+    $("#expense-error").textContent = "";
     $$("[aria-invalid]", f).forEach(function (el) { el.removeAttribute("aria-invalid"); });
-    fillSelect(f.program, PROGRAMS, o ? o.program : PROGRAMS[0].key);
-    fillSelect(f.fund, FUNDS, o ? o.fund : FUNDS[0].key);
-    f.id.value = o ? o.id : "";
-    f.no.value = o ? o.no : "";
-    f.date.value = o ? o.date : todayIso();
-    f.vendor.value = o ? o.vendor : "";
-    f.items.value = o ? o.items : "";
-    f.amount.value = o ? o.amount : "";
-    f.inspectedAmount.value = o && has(o.inspectedAmount) ? o.inspectedAmount : "";
-    f.paidAmount.value = o && has(o.paidAmount) ? o.paidAmount : "";
-    f.paidDate.value = o ? o.paidDate || "" : "";
-    f.note.value = o ? o.note || "" : "";
-    $("#dlg-order-title").textContent = o ? "발주 기록 고치기" : "발주 기록";
-    var del = $("#btn-delete-order");
-    del.hidden = !o;
-    del.textContent = "발주 삭제";
+    fillSelect(f.program, PROGRAMS, e ? e.program : PROGRAMS[0].key);
+    fillSelect(f.fund, FUNDS, e ? e.fund : FUNDS[0].key);
+    f.id.value = e ? e.id : "";
+    f.date.value = e ? e.date : todayIso();
+    f.payee.value = e ? e.payee : "";
+    f.detail.value = e ? e.detail : "";
+    f.amount.value = e ? e.amount : "";
+    f.note.value = e ? e.note || "" : "";
+    $("#dlg-expense-title").textContent = e ? "지출 기록 고치기" : "지출 기록";
+    var del = $("#btn-delete-expense");
+    del.hidden = !e;
+    del.textContent = "지출 삭제";
     deleteArmed = false;
-    $("#dlg-order").showModal();
+    $("#dlg-expense").showModal();
   }
-  function saveOrder(ev) {
+  function saveExpense(ev) {
     ev.preventDefault();
-    var f = $("#form-order");
+    var f = $("#form-expense");
     var label = function (n) { return f[n].closest("label").firstChild.textContent.trim(); };
-    var bad = ["no", "date", "vendor", "items", "amount"].filter(function (n) {
+    var bad = ["date", "payee", "detail", "amount"].filter(function (n) {
       return !String(f[n].value).trim() || (n === "amount" && !(Number(f.amount.value) > 0));
     });
-    // 지급 금액과 지급일은 둘 다 있거나 둘 다 없어야 해요.
-    var paidA = f.paidAmount.value !== "", paidD = f.paidDate.value !== "";
-    if (paidA && !paidD) bad.push("paidDate");
-    if (paidD && !paidA) bad.push("paidAmount");
     $$("[aria-invalid]", f).forEach(function (el) { el.removeAttribute("aria-invalid"); });
     bad.forEach(function (n) { f[n].setAttribute("aria-invalid", "true"); });
     if (bad.length) {
-      $("#order-error").textContent = "빠진 칸이 있어요: " + bad.map(label).join(", ");
+      $("#expense-error").textContent = "빠진 칸이 있어요: " + bad.map(label).join(", ");
       f[bad[0]].focus();
       return;
     }
-    if (paidD && f.paidDate.value < f.date.value) {
-      f.paidDate.setAttribute("aria-invalid", "true");
-      $("#order-error").textContent = "지급일이 발주일보다 빨라요. 날짜를 확인해 주세요.";
-      f.paidDate.focus();
-      return;
-    }
-    var num = function (v) { return v === "" ? null : Math.round(Number(v)); };
     var data = {
-      id: f.id.value || uid("o"), no: f.no.value.trim(), date: f.date.value,
-      program: f.program.value, fund: f.fund.value, vendor: f.vendor.value.trim(), items: f.items.value.trim(),
-      amount: num(f.amount.value), inspectedAmount: num(f.inspectedAmount.value),
-      paidAmount: num(f.paidAmount.value), paidDate: f.paidDate.value, note: f.note.value.trim()
+      id: f.id.value || uid("e"), date: f.date.value, program: f.program.value, fund: f.fund.value,
+      payee: f.payee.value.trim(), detail: f.detail.value.trim(), amount: Math.round(Number(f.amount.value)), note: f.note.value.trim()
     };
-    var i = state.orders.findIndex(function (x) { return x.id === data.id; });
-    if (i >= 0) state.orders[i] = data; else state.orders.push(data);
+    var i = state.expenses.findIndex(function (x) { return x.id === data.id; });
+    if (i >= 0) state.expenses[i] = data; else state.expenses.push(data);
     saveState();
-    $("#dlg-order").close();
+    $("#dlg-expense").close();
     renderAll();
   }
 
@@ -372,7 +335,7 @@
     years[new Date().getFullYear()] = 1;
     years[period.year] = 1;
     Object.keys(state.budgets).forEach(function (y) { years[y] = 1; });
-    state.orders.forEach(function (o) { if (o.date) years[o.date.slice(0, 4)] = 1; });
+    state.expenses.forEach(function (e) { if (e.date) years[e.date.slice(0, 4)] = 1; });
     var ys = Object.keys(years).map(Number).sort();
     $("#sel-year").innerHTML = ys.map(function (y) { return "<option value='" + y + "'" + (y === period.year ? " selected" : "") + ">" + y + "년</option>"; }).join("");
     $("#sel-quarter").value = String(period.quarter);
@@ -395,25 +358,25 @@
     });
 
     document.addEventListener("click", function (e) {
-      var t = e.target.closest("[data-edit-order],[data-export],[data-close],[data-action]");
+      var t = e.target.closest("[data-edit-expense],[data-export],[data-close],[data-action]");
       if (!t) return;
-      if (t.hasAttribute("data-edit-order")) openOrder(t.getAttribute("data-edit-order"));
+      if (t.hasAttribute("data-edit-expense")) openExpense(t.getAttribute("data-edit-expense"));
       else if (t.hasAttribute("data-export")) exportOne(t.getAttribute("data-export"));
       else if (t.hasAttribute("data-close")) t.closest("dialog").close();
-      else if (t.getAttribute("data-action") === "add-order") openOrder(null);
+      else if (t.getAttribute("data-action") === "add-expense") openExpense(null);
       else if (t.getAttribute("data-action") === "edit-budget") openBudget();
     });
 
     $("#btn-export-all").addEventListener("click", exportAll);
-    $("#form-order").addEventListener("submit", saveOrder);
+    $("#form-expense").addEventListener("submit", saveExpense);
     $("#form-budget").addEventListener("submit", saveBudget);
 
     // 지우기는 두 번 눌러 확인해요.
-    $("#btn-delete-order").addEventListener("click", function () {
+    $("#btn-delete-expense").addEventListener("click", function () {
       if (!deleteArmed) { deleteArmed = true; this.textContent = "한 번 더 누르면 지워져요"; return; }
-      var id = $("#form-order").id.value;
-      state.orders = state.orders.filter(function (x) { return x.id !== id; });
-      saveState(); $("#dlg-order").close(); renderAll();
+      var id = $("#form-expense").id.value;
+      state.expenses = state.expenses.filter(function (x) { return x.id !== id; });
+      saveState(); $("#dlg-expense").close(); renderAll();
     });
     var resetArmed = false;
     $("#btn-reset").addEventListener("click", function () {

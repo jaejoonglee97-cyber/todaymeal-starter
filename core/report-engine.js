@@ -13,8 +13,8 @@
  *     sign: ["담당", "팀장", "관장"],          // 결재란 (오른쪽 위). 없으면 생략
  *     columns: [
  *       { header: "번호", type: "no", width: 6 },
- *       { header: "지급일", field: "paidDate", width: 14 },
- *       { header: "지급 금액", field: "paidAmount", type: "won", sum: true },
+ *       { header: "지급일", field: "date", width: 14 },
+ *       { header: "지급 금액", field: "amount", type: "won", sum: true },
  *       { header: "집행률", type: "pct", value: function (row) {...}, total: function (sums) {...} }
  *     ],
  *     groupBy: "programName", subtotal: "{값} 소계",   // 묶어서 소계 (생략 가능)
