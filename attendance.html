@@ -106,7 +106,7 @@
 .welfare-card .display-m { margin: var(--space-2) 0 var(--space-4); }
 .welfare-list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
 .welfare-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
-.w-name { font-weight: 700; }
+.w-name { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .w-note { flex-basis: 100%; }
 .card-link { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font-weight: 700; text-decoration: none; }
 
@@ -227,7 +227,7 @@
 <main id="main" class="container page">
   <div class="page-head">
     <div>
-      <span class="chip chip-warn">가짜 데이터로 보는 화면이에요 · 새로고침하면 처음으로 돌아가요</span>
+      <span class="chip chip-warn">가짜 데이터로 보는 화면이에요 · 이 탭을 닫으면 처음으로 돌아가요</span>
       <h1 class="title page-title">출석·식수</h1>
     </div>
     <div class="segmented" role="group" aria-label="사업 고르기" id="programSwitch"></div>
@@ -321,6 +321,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="meal-data.js"></script>
 <script>
 (() => {
 'use strict';
@@ -339,240 +340,17 @@ const icon = (name, cls = 'ic') =>
   `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
 document.querySelectorAll('[data-icon]').forEach(el => { el.outerHTML = icon(el.dataset.icon); });
 
-/* ───────── 날짜 ───────── */
-const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
-const pad = n => String(n).padStart(2, '0');
-const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const parseYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-const sameDay = (a, b) => ymd(a) === ymd(b);
-const dayDiff = (a, b) => Math.round((parseYmd(ymd(a)) - parseYmd(ymd(b))) / 86400000); // a - b (일)
-const md = d => `${d.getMonth() + 1}/${d.getDate()}`;
-const mdw = d => `${md(d)}(${WEEK[d.getDay()]})`;
+/* ───────── 공통 데이터 (meal-data.js) ───────── */
+const {
+  WEEK, pad, ymd, parseYmd, addDays, sameDay, dayDiff, md, mdw, TODAY,
+  HOLIDAYS, SPECIAL_DAYS, PROGRAMS, dayType, isWorkType, isCheckable, choices,
+  REASONS, NEEDS_CHECK, people, isActive, inPlan, activePeople, personById, matchPerson,
+  getRecord, putRecord, isConfirmed, confirmDay, getExtra, setExtra, dayCounts,
+  STAGE, STAGE_ORDER, checks, checkDue,
+} = window.MD;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mask = name => name[0] + '○'.repeat(name.length - 1);
-
-// ?date=2026-10-13 으로 '오늘'을 바꿔 볼 수 있어요
-const TODAY = (() => {
-  const q = new URLSearchParams(location.search).get('date');
-  if (q && /^\d{4}-\d{2}-\d{2}$/.test(q)) return parseYmd(q);
-  const n = new Date();
-  return new Date(n.getFullYear(), n.getMonth(), n.getDate());
-})();
-
-/* ───────── 운영 달력 ─────────
-   경로식당: 지침상 주 6일. 식당은 월~금 열고, 토요일과 명절·공휴일에는 대체식이 나가요.
-   도시락:   지침상 주 7일. 월~금 배달, 주말과 공휴일에는 대체식이 나가요.
-   밑반찬:   주 2회(화·금), 감조정 불가라 공휴일에도 나가요. */
-const HOLIDAYS = {
-  '2026-01-01': '신정', '2026-02-16': '설날 연휴', '2026-02-17': '설날', '2026-02-18': '설날 연휴',
-  '2026-03-01': '삼일절', '2026-03-02': '대체공휴일', '2026-05-05': '어린이날', '2026-05-24': '부처님오신날',
-  '2026-05-25': '대체공휴일', '2026-06-03': '지방선거일', '2026-06-06': '현충일', '2026-08-15': '광복절',
-  '2026-08-17': '대체공휴일', '2026-09-24': '추석 연휴', '2026-09-25': '추석', '2026-09-26': '추석 연휴',
-  '2026-10-03': '개천절', '2026-10-05': '대체공휴일', '2026-10-09': '한글날', '2026-12-25': '성탄절',
-  '2027-01-01': '신정',
-};
-// 특식 연 7회. 날짜는 기관이 정해요 (가짜 설정값)
-const SPECIAL_DAYS = {
-  '2026-02-13': '설날 특식', '2026-05-08': '어버이날 특식', '2026-05-22': '석가탄신일 특식',
-  '2026-07-15': '복날 특식', '2026-09-23': '추석 특식', '2026-10-02': '노인의날 특식', '2026-12-24': '성탄절 특식',
-};
-const PROGRAMS = {
-  dining:   { name: '경로식당', delivery: false, workDays: [1, 2, 3, 4, 5], subDays: [6],    holidayToSub: true },
-  lunchbox: { name: '도시락',   delivery: true,  workDays: [1, 2, 3, 4, 5], subDays: [0, 6], holidayToSub: true },
-  sidedish: { name: '밑반찬',   delivery: true,  workDays: [2, 5],          subDays: [],     holidayToSub: false },
-};
-
-// 'meal' 일반식 | 'special' 특식 | 'sub' 대체식 | 'off' 급식 없음
-function dayType(prog, d) {
-  const p = PROGRAMS[prog], dow = d.getDay(), key = ymd(d);
-  const work = p.workDays.includes(dow), sub = p.subDays.includes(dow);
-  if (p.holidayToSub && HOLIDAYS[key]) return (work || sub) ? 'sub' : 'off';
-  if (work) return SPECIAL_DAYS[key] ? 'special' : 'meal';
-  return sub ? 'sub' : 'off';
-}
-const isWorkType = t => t === 'meal' || t === 'special';
-
-// 오늘까지는 체크할 수 있고, 오늘 바로 뒤에 이어지는 대체식일은 미리 나눠 드릴 수 있어서 체크할 수 있어요
-function isCheckable(prog, d) {
-  if (dayType(prog, d) === 'off') return false;
-  if (dayDiff(d, TODAY) <= 0) return true;
-  for (let c = addDays(TODAY, 1); dayDiff(c, d) <= 0; c = addDays(c, 1)) {
-    if (isWorkType(dayType(prog, c))) return false;
-  }
-  return true;
-}
-
-function choices(prog, d) {
-  if (PROGRAMS[prog].delivery) {
-    return [{ set: 'P', text: '전달완료' }, { set: 'A', how: 'away', text: '부재' }, { set: 'A', how: 'refuse', text: '거부' }];
-  }
-  if (dayType(prog, d) === 'sub') return [{ set: 'P', text: '수령' }, { set: 'A', text: '미수령' }];
-  return [{ set: 'P', text: '출석' }, { set: 'A', text: '결석' }];
-}
-
-/* ───────── 데이터 ─────────
-   지금은 가짜 데이터를 메모리에만 둬요. 저장소가 정해지면 이 부분(people, records, confirmed, extras, checks)과
-   getRecord / putRecord 만 바꾸면 돼요. */
-function mulberry32(a) {
-  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-}
-const rand = mulberry32(20261013);
-const pick = arr => arr[Math.floor(rand() * arr.length)];
-function weighted(list) { let r = rand() * list.reduce((s, x) => s + x[1], 0); for (const [v, w] of list) { if ((r -= w) < 0) return v; } return list[0][0]; }
-
-const SURNAMES = ['김', '김', '김', '이', '이', '박', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황', '안', '송', '홍'];
-const FEMALE = ['순자', '영자', '정자', '옥자', '춘자', '명자', '숙자', '경자', '옥순', '말순', '복순', '금순', '정순', '영희', '덕순', '길자', '화자', '귀남', '분례', '점순', '순덕', '양순', '봉순', '막례', '순례', '갑순'];
-const MALE = ['영수', '영철', '정호', '상철', '병철', '종수', '만수', '길수', '춘식', '봉수', '용길', '재덕', '석구', '동식', '판수', '복남'];
-const REASONS = ['미확인', '사전연락', '병원진료', '입원', '건강악화', '연락두절', '기타'];
-const NEEDS_CHECK = new Set(['미확인', '연락두절']); // 사유를 모르면 안부확인이 필요해요
-
-const people = { dining: [], lunchbox: [], sidedish: [] };
-let nextId = 1;
-function makePeople(prog, count, ageMin, ageMax) {
-  const used = new Set();
-  for (let i = 0; i < count; i++) {
-    let name, female;
-    do { female = rand() < 0.72; name = pick(SURNAMES) + pick(female ? FEMALE : MALE); } while (used.has(name));
-    used.add(name);
-    const r = rand();
-    people[prog].push({
-      id: nextId++, prog, no: i + 1, name, sex: female ? '여' : '남',
-      age: ageMin + Math.floor(rand() * (ageMax - ageMin + 1)),
-      cls: r < 0.6 ? '수급자' : r < 0.85 ? '차상위' : '기타',
-      fund: rand() < 0.85 ? '시·구' : '자부담',
-      start: addDays(TODAY, -(70 + Math.floor(rand() * 600))), end: null, plan: null,
-    });
-  }
-}
-makePeople('dining', 50, 66, 93);
-makePeople('lunchbox', 18, 70, 95);
-makePeople('sidedish', 24, 70, 94);
-
-// 보여 주기용 사례
-const D = people.dining;
-D[7].start = addDays(TODAY, -6);                                                      // 신규 이용자
-D[20].end = addDays(TODAY, -4); D[20].endReason = '시설입소';                           // 이번 달 종료
-D[33].name = D[4].name; D[33].age = D[4].age + 5;                                        // 동명이인
-D[11].plan = { from: addDays(TODAY, -5), to: addDays(TODAY, 6), reason: '입원' };         // 사전 결석
-
-const isActive = (p, d) => dayDiff(d, p.start) >= 0 && (!p.end || dayDiff(d, p.end) <= 0);
-const inPlan = (p, d) => p.plan && dayDiff(d, p.plan.from) >= 0 && dayDiff(d, p.plan.to) <= 0;
-const activePeople = (prog, d) => people[prog].filter(p => isActive(p, d));
-const personById = (prog, id) => people[prog].find(p => p.id === id);
-
-const records = new Map();   // 수령부 한 칸 = 한 기록 { s: 'P'|'A', r: 사유, how: 'away'|'refuse' }
-const confirmed = new Set(); // 식수 확정한 날
-const extras = new Map();    // 명부 외 유료 식수 (경로식당)
-const checks = [];           // 안부확인
-const auditLog = [];         // 확정 뒤 고친 기록
-const editedConfirmed = new Set();
-const rkey = (p, d) => `${p.prog}|${p.id}|${ymd(d)}`;
-const dkey = (prog, d) => `${prog}|${ymd(d)}`;
-const getRecord = (p, d) => records.get(rkey(p, d)) || null;
-function putRecord(p, d, rec) {
-  const k = dkey(p.prog, d);
-  if (confirmed.has(k)) {
-    auditLog.push({ at: new Date(), person: p.id, date: ymd(d), before: getRecord(p, d), after: rec });
-    if (!editedConfirmed.has(k)) { editedConfirmed.add(k); toast('확정된 날을 고쳤어요. 고친 내용은 기록으로 남아요'); }
-  }
-  if (rec) records.set(rkey(p, d), rec); else records.delete(rkey(p, d));
-  syncAutoChecks(p.prog);
-}
-
-function fakeRecord(p, d, t) {
-  if (inPlan(p, d)) return { s: 'A', r: p.plan.reason };
-  if (rand() < (t === 'sub' ? 0.87 : 0.91)) return { s: 'P' };
-  const rec = { s: 'A', r: weighted([['사전연락', 40], ['병원진료', 25], ['건강악화', 10], ['연락두절', 8], ['기타', 17]]) };
-  if (PROGRAMS[p.prog].delivery) rec.how = rand() < 0.85 ? 'away' : 'refuse';
-  return rec;
-}
-const genFrom = new Date(TODAY.getFullYear(), TODAY.getMonth() - 1, 1);
-for (let d = genFrom; dayDiff(d, TODAY) < 0; d = addDays(d, 1)) {
-  for (const prog of Object.keys(PROGRAMS)) {
-    const t = dayType(prog, d);
-    if (t === 'off') continue;
-    confirmed.add(dkey(prog, d));
-    if (prog === 'dining' && isWorkType(t)) extras.set(dkey(prog, d), 2 + Math.floor(rand() * 6));
-    for (const p of activePeople(prog, d)) records.set(rkey(p, d), fakeRecord(p, d, t));
-  }
-}
-// 오늘은 일부만 체크한 상태
-for (const prog of Object.keys(PROGRAMS)) {
-  const t = dayType(prog, TODAY);
-  if (t === 'off') continue;
-  if (prog === 'dining' && isWorkType(t)) extras.set(dkey(prog, TODAY), 0);
-  for (const p of activePeople(prog, TODAY)) {
-    if (inPlan(p, TODAY)) { records.set(rkey(p, TODAY), { s: 'A', r: p.plan.reason }); continue; }
-    if (rand() < 0.25) continue;
-    if (rand() < 0.94) records.set(rkey(p, TODAY), { s: 'P' });
-    else records.set(rkey(p, TODAY), PROGRAMS[prog].delivery ? { s: 'A', r: '미확인', how: 'away' } : { s: 'A', r: '미확인' });
-  }
-}
-
-/* 안부확인: 당일 전화 → 익일까지 방문 → 동주민센터·자치구 연락 (운영지침 급식운영관리 1항) */
-const STAGE = { call: '전화', visit: '방문', agency: '기관', done: '확인' };
-const STAGE_ORDER = { agency: 0, visit: 1, call: 2, done: 3 };
-function workDayBefore(prog, d, n) {
-  let c = d, k = 0;
-  while (k < n) { c = addDays(c, -1); if (isWorkType(dayType(prog, c))) k++; }
-  return c;
-}
-(function seedChecks() {
-  const d1 = workDayBefore('dining', TODAY, 1);
-  const d2 = workDayBefore('dining', TODAY, 2);
-  const a = D[2], b = D[15], c = D[25];
-  records.set(rkey(a, d1), { s: 'A', r: '연락두절' });
-  records.delete(rkey(a, TODAY));
-  checks.push({ id: 1, prog: 'dining', personId: a.id, since: d1, stage: 'visit', note: `${dayDiff(TODAY, d1) === 1 ? '어제' : mdw(d1)} 결석 · 전화 미연결` });
-  for (let d = d2; dayDiff(d, TODAY) <= 0; d = addDays(d, 1)) {
-    if (dayType('dining', d) !== 'off' && isActive(b, d)) records.set(rkey(b, d), { s: 'A', r: '연락두절' });
-  }
-  checks.push({ id: 2, prog: 'dining', personId: b.id, since: d2, stage: 'agency', note: '방문했으나 부재 · 동주민센터 연락' });
-  records.set(rkey(c, d1), { s: 'A', r: '병원진료' });
-  checks.push({ id: 3, prog: 'dining', personId: c.id, since: d1, stage: 'done', note: '병원 진료로 결석 예고' });
-  const lb = people.lunchbox[3];
-  if (dayType('lunchbox', TODAY) !== 'off') records.set(rkey(lb, TODAY), { s: 'A', r: '미확인', how: 'away' });
-})();
-let checkId = 100;
-const openCheckFor = (prog, pid) => checks.find(c => c.prog === prog && c.personId === pid && c.stage !== 'done');
-// 오늘 결석·미수령인데 사유를 모르면 '전화' 단계 안부확인을 만들어요
-function syncAutoChecks(prog) {
-  if (dayType(prog, TODAY) === 'off') return;
-  for (const p of activePeople(prog, TODAY)) {
-    const rec = getRecord(p, TODAY);
-    const needs = !!rec && rec.s === 'A' && rec.how !== 'refuse' && NEEDS_CHECK.has(rec.r);
-    const open = openCheckFor(prog, p.id);
-    if (needs && !open) {
-      checks.push({ id: checkId++, prog, personId: p.id, since: TODAY, stage: 'call', auto: true,
-        note: rec.how === 'away' ? '배달 때 부재 · 전화 확인 필요' : '오늘 결석 · 전화 확인 필요' });
-    } else if (!needs && open && open.auto && open.stage === 'call' && sameDay(open.since, TODAY)) {
-      checks.splice(checks.indexOf(open), 1);
-    }
-  }
-}
-Object.keys(PROGRAMS).forEach(syncAutoChecks);
-
-function checkDue(c) {
-  const days = dayDiff(TODAY, c.since);
-  if (c.stage === 'done') return { text: '완료', cls: 'chip-ok' };
-  if (c.stage === 'call') return days === 0 ? { text: '오늘', cls: 'chip-warn' } : { text: `${days}일 지남`, cls: 'chip-danger' };
-  if (c.stage === 'visit') { const left = 1 - days; return left >= 0 ? { text: `D-${left}`, cls: 'chip-warn' } : { text: `${-left}일 지남`, cls: 'chip-danger' }; }
-  return { text: `${days}일째`, cls: 'chip-danger' };
-}
-
-/* ───────── 집계 ───────── */
-function dayCounts(prog, d) {
-  const c = { P: 0, A: 0, N: 0, fund: { '시·구': 0, '자부담': 0 }, paid: extras.get(dkey(prog, d)) || 0 };
-  if (dayType(prog, d) === 'off') return { ...c, meals: 0 };
-  for (const p of activePeople(prog, d)) {
-    const r = getRecord(p, d);
-    if (!r) c.N++;
-    else if (r.s === 'P') { c.P++; c.fund[p.fund]++; }
-    else c.A++;
-  }
-  return { ...c, meals: c.P + c.paid };
-}
+const matchQuery = matchPerson;
 
 /* ───────── 화면 상태 ───────── */
 const state = {
@@ -623,14 +401,6 @@ function statusChip(prog, d, rec) {
   if (rec.s === 'P') return { cls: 'chip-ok', text: c[0].text };
   if (rec.how === 'refuse') return { cls: 'chip-danger', text: '거부' };
   return { cls: 'chip-danger', text: c[1].text };
-}
-const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
-const choseong = s => [...s].map(ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c <= 11171 ? CHO[Math.floor(c / 588)] : ch; }).join('');
-function matchQuery(p, q) {
-  if (!q) return true;
-  if (/^\d+$/.test(q)) return String(p.no) === q;
-  if (/^[ㄱ-ㅎ]+$/.test(q)) return choseong(p.name).includes(q);
-  return p.name.includes(q);
 }
 function filteredPeople() {
   const d = state.date, q = state.query.trim();
@@ -704,11 +474,11 @@ function renderDayInfo() {
   else if (t === 'special') chips.push(['chip-none', `특식일이에요 · ${SPECIAL_DAYS[key]}`]);
   else chips.push(['chip-none', p.delivery ? '배달하는 날이에요' : '식당 여는 날이에요']);
   if (t !== 'off' && !isCheckable(prog, d)) chips.push(['chip-none', '아직 오지 않은 날이에요']);
-  if (confirmed.has(dkey(prog, d))) chips.push(['chip-ok', '식수 확정됨']);
+  if (isConfirmed(prog, d)) chips.push(['chip-ok', '식수 확정됨']);
   els.dayInfo.innerHTML = chips.map(([c, txt]) => `<span class="chip ${c}">${txt}</span>`).join('');
   els.dateInput.value = ymd(d);
 
-  const btn = els.confirmBtn, done = confirmed.has(dkey(prog, d));
+  const btn = els.confirmBtn, done = isConfirmed(prog, d);
   btn.hidden = t === 'off';
   btn.disabled = done || !isCheckable(prog, d);
   btn.innerHTML = done ? `${icon('check', 'ic-sm')}식수 확정됨` : '식수 확정하기';
@@ -718,7 +488,7 @@ function renderDayInfo() {
 function renderMealCard() {
   const prog = state.program, d = state.date, t = dayType(prog, d), n = dayCounts(prog, d), c = choices(prog, d);
   const what = t === 'sub' ? '대체식' : PROGRAMS[prog].delivery ? '배달' : '식수';
-  const done = confirmed.has(dkey(prog, d));
+  const done = isConfirmed(prog, d);
   const fundLine = `시·구 ${n.fund['시·구']}명 · 자부담 ${n.fund['자부담']}명${prog === 'dining' && isWorkType(t) ? ` · 유료 ${n.paid}명` : ''}`;
   const aText = PROGRAMS[prog].delivery ? '부재·거부' : c[1].text;
   els.mealCard.innerHTML = `
@@ -740,7 +510,7 @@ function renderExtraCard() {
     <p>시·구 지원·자부담 명부에 없는 유료 이용 인원이에요. 따로 집계해요.</p>
     <div class="extra-fields">
       <label class="field" for="paidInput">유료 인원
-        <input class="input" id="paidInput" type="number" min="0" inputmode="numeric" value="${extras.get(dkey(prog, d)) || 0}"${can ? '' : ' disabled'}>
+        <input class="input" id="paidInput" type="number" min="0" inputmode="numeric" value="${getExtra(prog, d)}"${can ? '' : ' disabled'}>
       </label>
     </div>`;
 }
@@ -767,16 +537,16 @@ function renderSubNotice() {
 
 function renderWelfareCard() {
   const prog = state.program;
-  const list = checks.filter(c => c.prog === prog).sort((a, b) => STAGE_ORDER[a.stage] - STAGE_ORDER[b.stage] || a.since - b.since);
+  const list = checks.filter(c => c.prog === prog).sort((a, b) => STAGE_ORDER[a.stage] - STAGE_ORDER[b.stage] || a.since.localeCompare(b.since));
   const open = list.filter(c => c.stage !== 'done');
   els.welfareCard.innerHTML = `
     <p class="label">안부확인 · 결석·미수령</p>
     <p class="display-m">${open.length ? `확인이 필요한 분<br>${open.length}명` : '오늘 확인할 분이<br>없어요'}</p>
     <ul class="welfare-list">${list.map(c => {
       const p = personById(prog, c.personId), due = checkDue(c);
-      return `<li><span class="chip ${due.cls}">${STAGE[c.stage]} · ${due.text}</span><span class="w-name">${p.no}번 ${esc(mask(p.name))} 님</span><span class="w-note">${esc(c.note)}</span></li>`;
+      return `<li><span class="chip ${due.cls}">${STAGE[c.stage]} · ${due.text}</span><a class="w-name card-link" href="welfare-check.html#case-${c.id}">${p.no}번 ${esc(mask(p.name))} 님</a><span class="w-note">${esc(c.note)}</span></li>`;
     }).join('')}</ul>
-    <a class="card-link" href="#">안부확인 바로가기 →</a>`;
+    <a class="card-link" href="welfare-check.html">안부확인 바로가기 →</a>`;
 }
 
 function renderSummary() {
@@ -795,6 +565,10 @@ function renderCheck() {
   renderSubNotice();
   renderWelfareCard();
   renderBadges();
+}
+
+function put(p, d, rec) {
+  if (putRecord(p, d, rec).firstConfirmedEdit) toast('확정된 날을 고쳤어요. 고친 내용은 기록으로 남아요');
 }
 
 // 한 줄만 다시 그리고 포커스를 지켜요
@@ -827,14 +601,14 @@ els.list.addEventListener('click', e => {
     if (b.dataset.how) next.how = b.dataset.how;
     if (next.s === 'A') next.r = (cur && cur.s === 'A' && cur.r) || '미확인';
   }
-  putRecord(p, d, next);
+  put(p, d, next);
   refreshRow(li, p, `button[data-set="${b.dataset.set}"]${b.dataset.how ? `[data-how="${b.dataset.how}"]` : ''}`);
 });
 els.list.addEventListener('change', e => {
   const s = e.target.closest('select[data-reason]');
   if (!s) return;
   const li = s.closest('li'), p = personById(state.program, Number(li.dataset.id));
-  putRecord(p, state.date, { ...getRecord(p, state.date), r: s.value });
+  put(p, state.date, { ...getRecord(p, state.date), r: s.value });
   refreshRow(li, p, 'select[data-reason]');
 });
 
@@ -856,7 +630,7 @@ $('#quickForm').addEventListener('submit', e => {
   if (!m.length) { toast('찾는 분이 없어요'); return; }
   if (m.length > 1) { toast(`${m.length}명이 찾아졌어요. 명단에서 골라 주세요`); return; }
   const p = m[0], word = choices(prog, d)[0].text;
-  putRecord(p, d, { s: 'P' });
+  put(p, d, { s: 'P' });
   state.query = ''; els.q.value = '';
   renderList(); renderSummary();
   els.q.focus();
@@ -865,7 +639,7 @@ $('#quickForm').addEventListener('submit', e => {
 
 els.extraCard.addEventListener('input', e => {
   if (e.target.id !== 'paidInput') return;
-  extras.set(dkey(state.program, state.date), Math.max(0, parseInt(e.target.value, 10) || 0));
+  setExtra(state.program, state.date, Math.max(0, parseInt(e.target.value, 10) || 0));
   renderMealCard();
 });
 els.subNotice.addEventListener('click', e => {
@@ -883,11 +657,7 @@ els.confirmBtn.addEventListener('click', async () => {
         : `${d.getMonth() + 1}월 ${d.getDate()}일 식수는 ${n.meals}식이에요. 확정 뒤에 고친 내용은 기록으로 남아요.`,
     '확정하기');
   if (!ok) return;
-  for (const p of activePeople(prog, d)) {
-    if (!getRecord(p, d)) records.set(rkey(p, d), PROGRAMS[prog].delivery ? { s: 'A', r: '미확인', how: 'away' } : { s: 'A', r: '미확인' });
-  }
-  confirmed.add(dkey(prog, d));
-  syncAutoChecks(prog);
+  confirmDay(prog, d);
   renderCheck();
   toast(`식수를 확정했어요 · ${dayCounts(prog, d).meals}식`);
 });
@@ -974,7 +744,7 @@ els.bookGrid.addEventListener('click', e => {
   const next = !cur ? { s: 'P' } : cur.s === 'P'
     ? (PROGRAMS[p.prog].delivery ? { s: 'A', r: '미확인', how: 'away' } : { s: 'A', r: '미확인' })
     : null;
-  putRecord(p, d, next);
+  put(p, d, next);
   renderBook(); renderBadges();
   els.bookGrid.querySelector(`.cell-btn[data-pid="${p.id}"][data-day="${b.dataset.day}"]`)?.focus();
 });
@@ -1101,7 +871,7 @@ $('#bellBtn').addEventListener('click', () => {
 });
 
 renderProgramSwitch();
-setTab('check');
+setTab(location.hash === '#book' ? 'book' : 'check');
 })();
 </script>
 </body>

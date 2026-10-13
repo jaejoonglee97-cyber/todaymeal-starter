@@ -1,0 +1,409 @@
+/* 오늘한끼 출석·식수 공통 데이터
+   - 출석 체크(attendance.html)와 안부확인·상담(welfare-check.html)이 같이 씁니다.
+   - 지금은 가짜 데이터예요. 화면을 오가도 이어지도록 이 탭의 sessionStorage에만 잠깐 두고, 탭을 닫으면 사라져요.
+   - 저장소가 정해지면 이 파일의 '보관'(load/save)과 기록 함수만 바꾸면 돼요. 실제 이용자 정보는 브라우저 저장소에 두지 않아요. */
+(function () {
+'use strict';
+
+/* ───────── 날짜 ───────── */
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const sameDay = (a, b) => ymd(a) === ymd(b);
+const dayDiff = (a, b) => Math.round((parseYmd(ymd(a)) - parseYmd(ymd(b))) / 86400000); // a - b (일)
+const md = d => `${d.getMonth() + 1}/${d.getDate()}`;
+const mdw = d => `${md(d)}(${WEEK[d.getDay()]})`;
+
+// ?date=2026-10-13 으로 '오늘'을 바꿔 볼 수 있어요
+const TODAY = (() => {
+  const q = new URLSearchParams(location.search).get('date');
+  if (q && /^\d{4}-\d{2}-\d{2}$/.test(q)) return parseYmd(q);
+  const n = new Date();
+  return new Date(n.getFullYear(), n.getMonth(), n.getDate());
+})();
+function nowStamp() { const n = new Date(); return `${ymd(TODAY)}T${pad(n.getHours())}:${pad(n.getMinutes())}`; }
+
+/* ───────── 운영 달력 ─────────
+   경로식당: 지침상 주 6일. 식당은 월~금 열고, 토요일과 명절·공휴일에는 대체식이 나가요.
+   도시락:   지침상 주 7일. 월~금 배달, 주말과 공휴일에는 대체식이 나가요.
+   밑반찬:   주 2회(화·금), 감조정 불가라 공휴일에도 나가요. */
+const HOLIDAYS = {
+  '2026-01-01': '신정', '2026-02-16': '설날 연휴', '2026-02-17': '설날', '2026-02-18': '설날 연휴',
+  '2026-03-01': '삼일절', '2026-03-02': '대체공휴일', '2026-05-05': '어린이날', '2026-05-24': '부처님오신날',
+  '2026-05-25': '대체공휴일', '2026-06-03': '지방선거일', '2026-06-06': '현충일', '2026-08-15': '광복절',
+  '2026-08-17': '대체공휴일', '2026-09-24': '추석 연휴', '2026-09-25': '추석', '2026-09-26': '추석 연휴',
+  '2026-10-03': '개천절', '2026-10-05': '대체공휴일', '2026-10-09': '한글날', '2026-12-25': '성탄절',
+  '2027-01-01': '신정',
+};
+// 특식 연 7회. 날짜는 기관이 정해요 (가짜 설정값)
+const SPECIAL_DAYS = {
+  '2026-02-13': '설날 특식', '2026-05-08': '어버이날 특식', '2026-05-22': '석가탄신일 특식',
+  '2026-07-15': '복날 특식', '2026-09-23': '추석 특식', '2026-10-02': '노인의날 특식', '2026-12-24': '성탄절 특식',
+};
+const PROGRAMS = {
+  dining:   { name: '경로식당', delivery: false, workDays: [1, 2, 3, 4, 5], subDays: [6],    holidayToSub: true },
+  lunchbox: { name: '도시락',   delivery: true,  workDays: [1, 2, 3, 4, 5], subDays: [0, 6], holidayToSub: true },
+  sidedish: { name: '밑반찬',   delivery: true,  workDays: [2, 5],          subDays: [],     holidayToSub: false },
+};
+
+// 'meal' 일반식 | 'special' 특식 | 'sub' 대체식 | 'off' 급식 없음
+function dayType(prog, d) {
+  const p = PROGRAMS[prog], dow = d.getDay(), key = ymd(d);
+  const work = p.workDays.includes(dow), sub = p.subDays.includes(dow);
+  if (p.holidayToSub && HOLIDAYS[key]) return (work || sub) ? 'sub' : 'off';
+  if (work) return SPECIAL_DAYS[key] ? 'special' : 'meal';
+  return sub ? 'sub' : 'off';
+}
+const isWorkType = t => t === 'meal' || t === 'special';
+
+// 오늘까지는 체크할 수 있고, 오늘 바로 뒤에 이어지는 대체식일은 미리 나눠 드릴 수 있어서 체크할 수 있어요
+function isCheckable(prog, d) {
+  if (dayType(prog, d) === 'off') return false;
+  if (dayDiff(d, TODAY) <= 0) return true;
+  for (let c = addDays(TODAY, 1); dayDiff(c, d) <= 0; c = addDays(c, 1)) {
+    if (isWorkType(dayType(prog, c))) return false;
+  }
+  return true;
+}
+
+function choices(prog, d) {
+  if (PROGRAMS[prog].delivery) {
+    return [{ set: 'P', text: '전달완료' }, { set: 'A', how: 'away', text: '부재' }, { set: 'A', how: 'refuse', text: '거부' }];
+  }
+  if (dayType(prog, d) === 'sub') return [{ set: 'P', text: '수령' }, { set: 'A', text: '미수령' }];
+  return [{ set: 'P', text: '출석' }, { set: 'A', text: '결석' }];
+}
+// 결석·미수령 기록을 부르는 말
+function missWord(prog, d, rec) {
+  if (PROGRAMS[prog].delivery) return rec && rec.how === 'refuse' ? '거부' : '부재';
+  return dayType(prog, d) === 'sub' ? '미수령' : '결석';
+}
+
+/* ───────── 가짜 이용자 ───────── */
+function mulberry32(a) {
+  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+const rand = mulberry32(20261013);
+const pick = arr => arr[Math.floor(rand() * arr.length)];
+function weighted(list) { let r = rand() * list.reduce((s, x) => s + x[1], 0); for (const [v, w] of list) { if ((r -= w) < 0) return v; } return list[0][0]; }
+
+const SURNAMES = ['김', '김', '김', '이', '이', '박', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황', '안', '송', '홍'];
+const FEMALE = ['순자', '영자', '정자', '옥자', '춘자', '명자', '숙자', '경자', '옥순', '말순', '복순', '금순', '정순', '영희', '덕순', '길자', '화자', '귀남', '분례', '점순', '순덕', '양순', '봉순', '막례', '순례', '갑순'];
+const MALE = ['영수', '영철', '정호', '상철', '병철', '종수', '만수', '길수', '춘식', '봉수', '용길', '재덕', '석구', '동식', '판수', '복남'];
+const REASONS = ['미확인', '사전연락', '병원진료', '입원', '건강악화', '연락두절', '기타'];
+const KNOWN_REASONS = ['사전연락', '병원진료', '입원', '건강악화', '기타'];
+const NEEDS_CHECK = new Set(['미확인', '연락두절']); // 사유를 모르면 안부확인이 필요해요
+
+const people = { dining: [], lunchbox: [], sidedish: [] };
+let nextPersonId = 1;
+function makePeople(prog, count, ageMin, ageMax) {
+  const used = new Set();
+  for (let i = 0; i < count; i++) {
+    let name, female;
+    do { female = rand() < 0.72; name = pick(SURNAMES) + pick(female ? FEMALE : MALE); } while (used.has(name));
+    used.add(name);
+    const r = rand();
+    people[prog].push({
+      id: nextPersonId++, prog, no: i + 1, name, sex: female ? '여' : '남',
+      age: ageMin + Math.floor(rand() * (ageMax - ageMin + 1)),
+      cls: r < 0.6 ? '수급자' : r < 0.85 ? '차상위' : '기타',
+      fund: rand() < 0.85 ? '시·구' : '자부담',
+      start: addDays(TODAY, -(70 + Math.floor(rand() * 600))), end: null, plan: null,
+    });
+  }
+}
+makePeople('dining', 50, 66, 93);
+makePeople('lunchbox', 18, 70, 95);
+makePeople('sidedish', 24, 70, 94);
+
+// 보여 주기용 사례
+const D = people.dining;
+D[7].start = addDays(TODAY, -6);                                                      // 신규 이용자
+D[20].end = addDays(TODAY, -4); D[20].endReason = '시설입소';                           // 이번 달 종료
+D[33].name = D[4].name; D[33].age = D[4].age + 5;                                        // 동명이인
+D[11].plan = { from: addDays(TODAY, -5), to: addDays(TODAY, 6), reason: '입원' };         // 사전 결석
+
+// 가짜 연락처: 가운데 번호를 0000으로 둬서 실제 번호와 섞이지 않게 해요
+function contactOf(p) {
+  const n = (p.id * 7919) % 9000 + 1000, g = (p.id * 104729) % 9000 + 1000;
+  return {
+    phone: `010-0000-${n}`,
+    guardian: p.id % 5 === 0 ? null : { rel: ['딸', '아들', '며느리', '조카'][p.id % 4], phone: `010-0000-${g}` },
+    area: '○○동',
+  };
+}
+
+const isActive = (p, d) => dayDiff(d, p.start) >= 0 && (!p.end || dayDiff(d, p.end) <= 0);
+const inPlan = (p, d) => p.plan && dayDiff(d, p.plan.from) >= 0 && dayDiff(d, p.plan.to) <= 0;
+const activePeople = (prog, d) => people[prog].filter(p => isActive(p, d));
+const personById = (prog, id) => people[prog].find(p => p.id === id);
+
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const choseong = s => [...s].map(ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c <= 11171 ? CHO[Math.floor(c / 588)] : ch; }).join('');
+function matchPerson(p, q) {
+  if (!q) return true;
+  if (/^\d+$/.test(q)) return String(p.no) === q;
+  if (/^[ㄱ-ㅎ]+$/.test(q)) return choseong(p.name).includes(q);
+  return p.name.includes(q);
+}
+
+/* ───────── 출석 기록 ───────── */
+const records = new Map();   // 수령부 한 칸 = 한 기록 { s: 'P'|'A', r: 사유, how: 'away'|'refuse' }
+const confirmed = new Set(); // 식수 확정한 날
+const extras = new Map();    // 명부 외 유료 식수 (경로식당)
+const auditLog = [];         // 확정 뒤 고친 기록
+const editedConfirmed = new Set();
+const rkey = (p, d) => `${p.prog}|${p.id}|${ymd(d)}`;
+const dkey = (prog, d) => `${prog}|${ymd(d)}`;
+const getRecord = (p, d) => records.get(rkey(p, d)) || null;
+const isConfirmed = (prog, d) => confirmed.has(dkey(prog, d));
+const getExtra = (prog, d) => extras.get(dkey(prog, d)) || 0;
+function setExtra(prog, d, n) { extras.set(dkey(prog, d), n); save(); }
+
+// 기록을 바꿔요. 확정한 날을 처음 고치면 firstConfirmedEdit 가 true 예요.
+function putRecord(p, d, rec) {
+  const k = dkey(p.prog, d);
+  let firstConfirmedEdit = false;
+  if (confirmed.has(k)) {
+    auditLog.push({ at: nowStamp(), person: p.id, date: ymd(d), before: getRecord(p, d), after: rec });
+    if (!editedConfirmed.has(k)) { editedConfirmed.add(k); firstConfirmedEdit = true; }
+  }
+  if (rec) records.set(rkey(p, d), rec); else records.delete(rkey(p, d));
+  syncAutoChecks(p.prog);
+  save();
+  return { firstConfirmedEdit };
+}
+
+// 식수 확정: 아직 체크하지 않은 분은 결석·부재(사유 미확인)로 기록해요
+function confirmDay(prog, d) {
+  for (const p of activePeople(prog, d)) {
+    if (!getRecord(p, d)) records.set(rkey(p, d), PROGRAMS[prog].delivery ? { s: 'A', r: '미확인', how: 'away' } : { s: 'A', r: '미확인' });
+  }
+  confirmed.add(dkey(prog, d));
+  syncAutoChecks(prog);
+  save();
+}
+
+function dayCounts(prog, d) {
+  const c = { P: 0, A: 0, N: 0, fund: { '시·구': 0, '자부담': 0 }, paid: getExtra(prog, d) };
+  if (dayType(prog, d) === 'off') return { ...c, meals: 0 };
+  for (const p of activePeople(prog, d)) {
+    const r = getRecord(p, d);
+    if (!r) c.N++;
+    else if (r.s === 'P') { c.P++; c.fund[p.fund]++; }
+    else c.A++;
+  }
+  return { ...c, meals: c.P + c.paid };
+}
+
+/* ───────── 안부확인·상담 ─────────
+   당일 전화 → 익일까지 방문 → 동주민센터·자치구 연락 (운영지침 급식운영관리 1항)
+   check  { id, prog, personId, since, stage, stageAt, absences[], note, auto, log[], doneAt, result }
+   note   { id, prog, personId, at, method, content, follow, by } — 상담 내용은 담당자·관리자만 봐요 */
+const STAGE = { call: '전화', visit: '방문', agency: '기관', done: '확인' };
+const STAGE_ORDER = { agency: 1, visit: 2, call: 3, done: 4 };
+const checks = [];
+const notes = [];
+let nextCheckId = 100, nextNoteId = 100;
+const openCheckFor = (prog, pid) => checks.find(c => c.prog === prog && c.personId === pid && c.stage !== 'done');
+
+// 오늘 결석·미수령인데 사유를 모르면 '전화' 단계 안부확인을 만들어요
+function syncAutoChecks(prog) {
+  if (dayType(prog, TODAY) === 'off') return;
+  const t = ymd(TODAY);
+  for (const p of activePeople(prog, TODAY)) {
+    const rec = getRecord(p, TODAY);
+    const needs = !!rec && rec.s === 'A' && rec.how !== 'refuse' && NEEDS_CHECK.has(rec.r);
+    const open = openCheckFor(prog, p.id);
+    if (needs && !open) {
+      checks.push({ id: nextCheckId++, prog, personId: p.id, since: t, stage: 'call', stageAt: t, absences: [t], auto: true, log: [],
+        note: rec.how === 'away' ? '배달 때 부재 · 전화 확인 필요' : `오늘 ${missWord(prog, TODAY, rec)} · 전화 확인 필요` });
+    } else if (needs && open && !open.absences.includes(t)) {
+      open.absences.push(t);
+    } else if (!needs && open) {
+      if (!(rec && rec.s === 'A')) open.absences = open.absences.filter(x => x !== t);
+      if (open.auto && open.stage === 'call' && open.since === t && open.log.length === 0) checks.splice(checks.indexOf(open), 1);
+    }
+  }
+}
+
+// 기한: 전화는 당일, 방문은 전화 다음 날까지, 기관 연락은 며칠째인지 보여 줘요
+function checkDue(c) {
+  if (c.stage === 'done') return { text: '완료', cls: 'chip-ok', left: Infinity };
+  if (c.stage === 'agency') { const n = dayDiff(TODAY, parseYmd(c.since)); return { text: `${n}일째`, cls: 'chip-danger', left: -Infinity }; }
+  const due = c.stage === 'call' ? parseYmd(c.stageAt) : addDays(parseYmd(c.stageAt), 1);
+  const left = dayDiff(due, TODAY);
+  if (left < 0) return { text: `${-left}일 지남`, cls: 'chip-danger', left, due };
+  if (c.stage === 'call') return { text: left === 0 ? '오늘' : `D-${left}`, cls: 'chip-warn', left, due };
+  return { text: `D-${left}`, cls: 'chip-warn', left, due };
+}
+
+// 단계 결과를 기록하고 다음 단계로 넘겨요. next: 'done' | 'visit' | 'agency' | 'stay'
+function recordCheck(id, f) {
+  const c = checks.find(x => x.id === id);
+  if (!c || c.stage === 'done') return null;
+  const t = ymd(TODAY);
+  c.log.push({ at: nowStamp(), stage: c.stage, result: f.resultText, text: f.memo || '', place: f.place || '', by: '담당자' });
+  if (f.next === 'done') {
+    c.stage = 'done'; c.doneAt = t; c.result = f.resultText;
+    c.note = f.reason ? `${f.resultText} · ${f.reason}` : f.resultText;
+    if (f.reason) applyReason(c, f.reason);
+  } else if (f.next === 'visit') {
+    c.stage = 'visit'; c.stageAt = t; c.note = '전화 미연결 · 방문 필요';
+  } else if (f.next === 'agency') {
+    c.stage = 'agency'; c.stageAt = t; c.note = '방문했으나 부재 · 기관 연락 필요';
+  } else {
+    c.note = `${f.place} 연락 · 회신 대기`;
+  }
+  save();
+  return c;
+}
+// 확인한 사유를 결석·미수령 기록에 채워요 (수령부·급식일지의 미수령 사유로 쓰여요)
+function applyReason(c, reason) {
+  const p = personById(c.prog, c.personId);
+  for (const s of c.absences) {
+    const d = parseYmd(s), rec = getRecord(p, d);
+    if (rec && rec.s === 'A' && NEEDS_CHECK.has(rec.r)) records.set(rkey(p, d), { ...rec, r: reason });
+  }
+}
+
+function addNote(n) {
+  const note = { id: nextNoteId++, at: nowStamp(), by: '담당자', ...n };
+  notes.push(note);
+  save();
+  return note;
+}
+
+// 한 분의 지난 30일 결석·안부확인·상담을 최근 것부터
+function timelineOf(prog, pid) {
+  const p = personById(prog, pid), ev = [];
+  for (let i = 30; i >= 0; i--) {
+    const d = addDays(TODAY, -i), rec = getRecord(p, d);
+    if (rec && rec.s === 'A') ev.push({ at: `${ymd(d)}T00:00`, kind: 'absence', label: missWord(prog, d, rec), text: rec.r });
+  }
+  for (const c of checks.filter(x => x.prog === prog && x.personId === pid)) {
+    for (const l of c.log) ev.push({ at: l.at, kind: l.stage, label: STAGE[l.stage], text: [l.place, l.result, l.text].filter(Boolean).join(' · ') });
+  }
+  for (const n of notes.filter(x => x.prog === prog && x.personId === pid)) {
+    ev.push({ at: n.at, kind: 'note', label: `상담 · ${n.method}`, text: n.content, follow: n.follow });
+  }
+  return ev.sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/* ───────── 보관 (가짜 데이터: 이 탭의 sessionStorage) ───────── */
+const STORE_KEY = `oneulhanggi-attendance-demo-v1|${ymd(TODAY)}`;
+function save() {
+  try {
+    sessionStorage.setItem(STORE_KEY, JSON.stringify({
+      records: [...records], confirmed: [...confirmed], extras: [...extras],
+      checks, notes, auditLog, nextCheckId, nextNoteId,
+    }));
+  } catch (e) { /* 저장이 막혀 있어도 화면은 그대로 써요 */ }
+}
+function load() {
+  try {
+    const raw = sessionStorage.getItem(STORE_KEY);
+    if (!raw) return false;
+    const s = JSON.parse(raw);
+    s.records.forEach(([k, v]) => records.set(k, v));
+    s.confirmed.forEach(k => confirmed.add(k));
+    s.extras.forEach(([k, v]) => extras.set(k, v));
+    checks.push(...s.checks); notes.push(...s.notes); auditLog.push(...s.auditLog);
+    nextCheckId = s.nextCheckId; nextNoteId = s.nextNoteId;
+    return true;
+  } catch (e) {
+    records.clear(); confirmed.clear(); extras.clear(); checks.length = 0; notes.length = 0; auditLog.length = 0;
+    return false;
+  }
+}
+function reset() {
+  try { sessionStorage.removeItem(STORE_KEY); } catch (e) { /* 무시 */ }
+}
+
+/* ───────── 처음 가짜 데이터 만들기 ───────── */
+function fakeRecord(p, d, t) {
+  if (inPlan(p, d)) return { s: 'A', r: p.plan.reason };
+  if (rand() < (t === 'sub' ? 0.87 : 0.91)) return { s: 'P' };
+  const rec = { s: 'A', r: weighted([['사전연락', 40], ['병원진료', 25], ['건강악화', 10], ['연락두절', 8], ['기타', 17]]) };
+  if (PROGRAMS[p.prog].delivery) rec.how = rand() < 0.85 ? 'away' : 'refuse';
+  return rec;
+}
+function workDayBefore(prog, d, n) {
+  let c = d, k = 0;
+  while (k < n) { c = addDays(c, -1); if (isWorkType(dayType(prog, c))) k++; }
+  return c;
+}
+function generate() {
+  const genFrom = new Date(TODAY.getFullYear(), TODAY.getMonth() - 1, 1);
+  for (let d = genFrom; dayDiff(d, TODAY) < 0; d = addDays(d, 1)) {
+    for (const prog of Object.keys(PROGRAMS)) {
+      const t = dayType(prog, d);
+      if (t === 'off') continue;
+      confirmed.add(dkey(prog, d));
+      if (prog === 'dining' && isWorkType(t)) extras.set(dkey(prog, d), 2 + Math.floor(rand() * 6));
+      for (const p of activePeople(prog, d)) records.set(rkey(p, d), fakeRecord(p, d, t));
+    }
+  }
+  // 오늘은 일부만 체크한 상태
+  for (const prog of Object.keys(PROGRAMS)) {
+    const t = dayType(prog, TODAY);
+    if (t === 'off') continue;
+    if (prog === 'dining' && isWorkType(t)) extras.set(dkey(prog, TODAY), 0);
+    for (const p of activePeople(prog, TODAY)) {
+      if (inPlan(p, TODAY)) { records.set(rkey(p, TODAY), { s: 'A', r: p.plan.reason }); continue; }
+      if (rand() < 0.25) continue;
+      if (rand() < 0.94) records.set(rkey(p, TODAY), { s: 'P' });
+      else records.set(rkey(p, TODAY), PROGRAMS[prog].delivery ? { s: 'A', r: '미확인', how: 'away' } : { s: 'A', r: '미확인' });
+    }
+  }
+
+  // 안부확인 사례: 방문 단계 1명, 기관 연락 1명, 완료 1명
+  const d1 = workDayBefore('dining', TODAY, 1), d2 = workDayBefore('dining', TODAY, 2);
+  const s1 = ymd(d1), s2 = ymd(d2), visitDay = addDays(d2, 1);
+  const a = D[2], b = D[15], c = D[25];
+  records.set(rkey(a, d1), { s: 'A', r: '연락두절' });
+  records.delete(rkey(a, TODAY));
+  checks.push({ id: 1, prog: 'dining', personId: a.id, since: s1, stage: 'visit', stageAt: s1, absences: [s1],
+    note: `${dayDiff(TODAY, d1) === 1 ? '어제' : mdw(d1)} 결석 · 전화 미연결`,
+    log: [{ at: `${s1}T14:10`, stage: 'call', result: '받지 않으세요', text: '두 번 걸었지만 받지 않으셨어요.', place: '', by: '담당자' }] });
+
+  const bAbs = [];
+  for (let d = d2; dayDiff(d, TODAY) <= 0; d = addDays(d, 1)) {
+    if (dayType('dining', d) !== 'off' && isActive(b, d)) { records.set(rkey(b, d), { s: 'A', r: '연락두절' }); bAbs.push(ymd(d)); }
+  }
+  checks.push({ id: 2, prog: 'dining', personId: b.id, since: s2, stage: 'agency', stageAt: ymd(visitDay), absences: bAbs,
+    note: '방문했으나 부재 · 동주민센터 연락',
+    log: [
+      { at: `${s2}T13:40`, stage: 'call', result: '받지 않으세요', text: '', place: '', by: '담당자' },
+      { at: `${ymd(visitDay)}T10:30`, stage: 'visit', result: '안 계세요 · 확인하지 못했어요', text: '문을 두드렸지만 인기척이 없었어요. 이웃 말로는 며칠 못 봤대요.', place: '', by: '담당자' },
+      { at: `${ymd(visitDay)}T15:20`, stage: 'agency', result: '연락했어요 · 회신을 기다려요', text: '안부 확인을 요청했어요.', place: '동주민센터', by: '담당자' },
+    ] });
+
+  records.set(rkey(c, d1), { s: 'A', r: '병원진료' });
+  checks.push({ id: 3, prog: 'dining', personId: c.id, since: s1, stage: 'done', stageAt: s1, doneAt: s1, absences: [s1],
+    result: '통화했어요 · 별일 없어요', note: '통화했어요 · 별일 없어요 · 병원진료',
+    log: [{ at: `${s1}T13:55`, stage: 'call', result: '통화했어요 · 별일 없어요', text: '무릎 진료로 병원에 다녀오셨대요.', place: '', by: '담당자' }] });
+  notes.push({ id: 1, prog: 'dining', personId: c.id, at: `${s1}T14:05`, method: '전화', by: '담당자',
+    content: '무릎 통증으로 정형외과 진료를 받으셨어요. 다음 주 수요일에도 진료가 있어서 그날은 못 오신대요.',
+    follow: '다음 주 수요일 사전 결석 등록' });
+  notes.push({ id: 2, prog: 'dining', personId: a.id, at: `${ymd(addDays(TODAY, -20))}T11:00`, method: '내방', by: '담당자',
+    content: '계단을 내려오기가 점점 힘들다고 하셨어요. 아직은 식당에 오시겠대요.',
+    follow: '다음 달 도시락 전환 여부 다시 여쭤보기' });
+
+  const lb = people.lunchbox[3];
+  if (dayType('lunchbox', TODAY) !== 'off') records.set(rkey(lb, TODAY), { s: 'A', r: '미확인', how: 'away' });
+  Object.keys(PROGRAMS).forEach(syncAutoChecks);
+}
+
+if (!load()) { generate(); save(); }
+
+window.MD = {
+  WEEK, pad, ymd, parseYmd, addDays, sameDay, dayDiff, md, mdw, TODAY,
+  HOLIDAYS, SPECIAL_DAYS, PROGRAMS, dayType, isWorkType, isCheckable, choices, missWord,
+  REASONS, KNOWN_REASONS, NEEDS_CHECK, people, isActive, inPlan, activePeople, personById, contactOf, matchPerson,
+  getRecord, putRecord, isConfirmed, confirmDay, getExtra, setExtra, dayCounts,
+  STAGE, STAGE_ORDER, checks, notes, openCheckFor, checkDue, recordCheck, addNote, timelineOf, reset,
+};
+})();
