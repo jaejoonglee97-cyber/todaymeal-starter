@@ -1,0 +1,77 @@
+<!-- gas/build.py가 common.css로 만든 파일입니다. 직접 고치지 말고 common.css를 고친 뒤 다시 만드세요. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* 오늘한끼 공통 CSS — 원본: 오늘한끼 디자인 시스템 「협업 개발 가이드」. 디자인 담당만 수정합니다. */
+
+
+:root {
+  /* 색 */
+  --cream-50: #FFFBF4;   --cream-100: #FFF4E4;  --surface: #FFFFFF;  --line: #EFE3D2;
+  --ink: #1E1A17;        --ink-soft: #4A423B;   --ink-muted: #6B625A;
+  --brand: #C42A22;      --brand-deep: #B8261F;
+  --yellow: #F5C33B;     --purple: #7E2BAA;     --green: #8CC63F;
+  --success-bg: #E4F3E6; --success-fg: #1E6B3C;
+  --warn-bg: #FFF3C4;    --warn-fg: #7A5B00;
+  --danger-bg: #FDE1DF;  --danger-fg: #A8221B;
+  --tint-orange: #FDECD8; --tint-violet: #F3E3F5;
+
+  /* 글꼴 */
+  --font-display: "Black Han Sans", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+
+  /* 간격 */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 56px;
+
+  /* 모서리 */
+  --radius-sm: 10px; --radius-md: 14px; --radius-lg: 22px; --radius-xl: 30px; --radius-pill: 999px;
+
+  /* 그림자 */
+  --shadow-card: 0 12px 28px rgba(120, 80, 20, 0.10);
+  --shadow-pop: 0 14px 28px rgba(30, 26, 23, 0.18);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--cream-50); color: var(--ink); font: 400 15px/1.5 var(--font-sans); }
+.container { max-width: 1240px; margin: 0 auto; padding: 0 var(--space-6); }
+
+/* 제목 */
+.display-xl { font: 400 58px/64px var(--font-display); }
+.display-l  { font: 400 34px/40px var(--font-display); }
+.display-m  { font: 400 27px/32px var(--font-display); }
+.title      { font: 700 24px/32px var(--font-sans); }
+
+/* 버튼 (누르는 영역 44px 이상) */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: 44px; padding: 0 20px; border: 0; border-radius: var(--radius-sm);
+  font: 700 15px/1 var(--font-sans); cursor: pointer; text-decoration: none; }
+.btn-primary { background: var(--brand); color: #fff; }       /* 화면당 1개 */
+.btn-dark    { background: var(--ink); color: #fff; }
+.btn-line    { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.btn-pill    { border-radius: var(--radius-pill); }
+
+/* 카드 */
+.card       { background: var(--surface); border-radius: var(--radius-lg); padding: var(--space-5); box-shadow: var(--shadow-card); }
+.card-hero  { border-radius: var(--radius-xl); padding: 40px; }
+.card-purple { background: var(--purple); color: #fff; border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); }
+.card-yellow { background: var(--yellow); color: var(--ink); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); }
+.card-red    { background: var(--brand);  color: #fff; border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); }
+.card-green  { background: var(--green);  color: var(--ink); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); }
+
+/* 상태 칩: 색 + 글자 함께 */
+.chip { display: inline-block; padding: 4px 10px; border-radius: 8px; font: 700 12px/16px var(--font-sans); }
+.chip-ok     { background: var(--success-bg); color: var(--success-fg); }  /* 적합·완료 */
+.chip-warn   { background: var(--warn-bg);    color: var(--warn-fg); }     /* 확인 필요·미흡 */
+.chip-danger { background: var(--danger-bg);  color: var(--danger-fg); }   /* 부적합·미수령·결석 */
+.chip-none   { background: var(--cream-100);  color: var(--ink-soft); }    /* 해당 없음·대기 */
+
+/* 입력 */
+.field { display: flex; flex-direction: column; gap: 6px; font: 700 13px/18px var(--font-sans); }
+.input { min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius-md);
+  background: var(--surface); font: 400 15px var(--font-sans); color: var(--ink); }
+.input:focus, .btn:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+
+/* 반응형 격자: 폭이 좁아지면 자동으로 세로 쌓임 */
+.grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-4); }
+.table-wrap { overflow-x: auto; }
+</style>
