@@ -1,25 +1,24 @@
-/* 예산·보고 화면 — 보조금 신청서·정산서, 발주 금액·정산, 구청 보고양식, 분기(3개월) 엑셀 저장.
- * 지금은 가짜 데이터를 브라우저(localStorage)에 저장합니다.
+/* 예산·보고 화면 모듈 — 보조금 신청서·정산서, 발주 금액·정산, 구청 보고양식, 분기(3개월) 엑셀 저장.
+ *
+ * 기관마다 다른 것(기관 이름, 사업·재원 목록, 엑셀 양식)은 이 파일에 쓰지 않고
+ * orgs/<기관>.js 의 modules.budget 설정에서 읽습니다. (MODULES.md 참고)
+ *
+ * 지금은 가짜 데이터를 브라우저(localStorage)에 기관별로 저장합니다.
  * 나중에 Google 스프레드시트 등으로 옮길 때는 loadState / saveState만 고치면 됩니다.
  */
 (function () {
   "use strict";
 
-  /* ===== 기준 정보 (지침 용어 → 영문 약속어) ===== */
-  var FUNDS = [
-    { key: "city", name: "시보조금" },
-    { key: "district", name: "구보조금" },
-    { key: "self", name: "자부담" }
-  ];
-  var PROGRAMS = [
-    { key: "dining", name: "경로식당" },
-    { key: "lunchbox", name: "도시락" },
-    { key: "sidedish", name: "밑반찬" }
-  ];
-  var ORG_NAME = "○○노인복지관";
-  var STORAGE_KEY = "todaymeal.budget.v2";
+  /* ===== 기관 설정 ===== */
+  var ORG = TodayMeal.org();
+  var CFG = TodayMeal.module("budget");
+  var PROGRAMS = ORG.programs || [];
+  var FUNDS = ORG.funds || [];
+  var FORMS = CFG.forms || {};
+  var FORM_ORDER = (CFG.formOrder || Object.keys(FORMS)).filter(function (k) { return FORMS[k]; });
+  var STORAGE_KEY = "todaymeal.budget.v3." + ORG.id;
 
-  /* ===== 예시 데이터 (가짜) ===== */
+  /* ===== 예시 데이터 (가짜) — 기관에 없는 사업·재원 자료는 화면에서 빠집니다 ===== */
   function seed() {
     var b = function (apply, grant) { return { apply: apply, grant: grant }; };
     return {
@@ -69,11 +68,12 @@
   function pct(a, b) { return b > 0 ? Math.round((a / b) * 1000) / 10 : 0; }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function has(v) { return v !== null && v !== undefined && v !== ""; }
-  function nameOf(list, key) { for (var i = 0; i < list.length; i++) if (list[i].key === key) return list[i].name; return key || ""; }
+  function find(list, key) { for (var i = 0; i < list.length; i++) if (list[i].key === key) return list[i]; return null; }
   function uid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function todayIso() { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
   function chip(cls, text) { return '<span class="chip ' + cls + '">' + h(text) + "</span>"; }
   function sumBy(list, f) { return list.reduce(function (s, x) { return s + (Number(f(x)) || 0); }, 0); }
+  function known(o) { return find(PROGRAMS, o.program) && find(FUNDS, o.fund); }
 
   /* ===== 기간 (3개월 단위) ===== */
   var period = (function () {
@@ -94,200 +94,157 @@
   }
   function inRange(date, r) { return !!date && date >= r.start && date <= r.end; }
   function ytd(date, r) { return !!date && date >= period.year + "-01-01" && date <= r.end; }
+  // 양식 글 안의 {기관명} 등에 들어갈 값
+  function vars() {
+    var r = cur();
+    return { "기관명": ORG.name, "연도": period.year, "분기": period.quarter, "기간": r.label + "(" + r.months + ")",
+      "시작일": r.start, "종료일": r.end, "작성일": todayIso() };
+  }
 
-  /* ===== 계산 ===== */
+  /* ===== 양식이 쓰는 자료 (source) ===== */
   function budgetOf(program, fund, kind) {
     var y = state.budgets[String(period.year)] || {};
     var c = y[program] && y[program][fund];
     return (c && c[kind]) || 0;
   }
-  function paidOrders(test) { return state.orders.filter(function (o) { return has(o.paidAmount) && test(o.paidDate); }); }
-  function paidInQuarter() { var r = cur(); return paidOrders(function (d) { return inRange(d, r); }); }
-  function paidToDate() { var r = cur(); return paidOrders(function (d) { return ytd(d, r); }); }
-  function byPaidDate(a, b) { return (a.paidDate || "").localeCompare(b.paidDate || "") || a.date.localeCompare(b.date); }
-
-  // 정산 기준 금액 = 검수 금액(없으면 발주 금액)
   function settlement(o) {
+    // 정산 기준 = 검수 금액(없으면 발주 금액)
     var base = has(o.inspectedAmount) ? Number(o.inspectedAmount) : Number(o.amount);
-    if (!has(o.paidAmount)) return { base: base, diff: null, text: "미정산" };
+    if (!has(o.paidAmount)) return { diff: "", status: "미정산" };
     var diff = base - Number(o.paidAmount);
-    return { base: base, diff: diff, text: diff === 0 ? "정산 완료" : "차액 확인" };
+    return { diff: diff, status: diff === 0 ? "정산 완료" : "차액 확인" };
   }
-  // 발주·정산 표에 보일 발주: 발주일이나 지급일이 분기 안
-  function quarterOrders() {
-    var r = cur();
-    return state.orders.filter(function (o) { return inRange(o.date, r) || inRange(o.paidDate, r); })
-      .sort(function (a, b) { return a.date.localeCompare(b.date); });
+  function orderRow(o) {
+    var s = settlement(o);
+    return {
+      id: o.id, no: o.no, date: o.date, program: o.program, fund: o.fund,
+      programName: find(PROGRAMS, o.program).name, fundName: find(FUNDS, o.fund).name,
+      vendor: o.vendor, items: o.items, amount: Number(o.amount),
+      inspectedAmount: has(o.inspectedAmount) ? Number(o.inspectedAmount) : "",
+      paidAmount: has(o.paidAmount) ? Number(o.paidAmount) : "", paidDate: o.paidDate || "",
+      diff: s.diff, status: s.status, note: o.note || ""
+    };
   }
-
-  /* ===== 보고서 (화면 표와 엑셀이 같은 행을 씀) =====
-   * 구청 양식 지침을 받으면 여기의 열 이름·순서만 고치면 됩니다.
-   * 칸 값 { v: 값, b: true } 는 굵은 글씨(합계 줄)입니다.
-   */
-  var B = function (v) { return { v: v, b: true }; };
-  var REPORTS = {
-    application: {
-      title: function () { return period.year + "년 보조금 신청서"; },
-      sheet: "보조금신청서",
-      build: function () {
-        var rows = [["사업", "재원", "신청액", "교부 결정액", "차이(신청-교부)"]];
-        var T = { a: 0, g: 0 };
-        PROGRAMS.forEach(function (p) {
-          var P = { a: 0, g: 0 };
-          FUNDS.forEach(function (f) {
-            var a = budgetOf(p.key, f.key, "apply"), g = budgetOf(p.key, f.key, "grant");
-            rows.push([p.name, f.name, a, g, a - g]);
-            P.a += a; P.g += g;
-          });
-          rows.push([B(p.name + " 소계"), "", B(P.a), B(P.g), B(P.a - P.g)]);
-          T.a += P.a; T.g += P.g;
-        });
-        rows.push([B("총계"), "", B(T.a), B(T.g), B(T.a - T.g)]);
-        return { rows: rows, cols: [16, 12, 16, 16, 16] };
-      }
-    },
-    settlement: {
-      title: function () { return cur().label + " 보조금 정산서"; },
-      sheet: "보조금정산서",
-      build: function () {
-        var q = paidInQuarter(), y = paidToDate();
-        var amt = function (list, p, f) { return sumBy(list.filter(function (o) { return o.program === p && o.fund === f; }), function (o) { return o.paidAmount; }); };
-        var rows = [["재원", "사업", "교부액", "분기 집행액", "누계 집행액", "잔액", "집행률(%)"]];
-        var T = { b: 0, q: 0, y: 0 };
+  var SOURCES = {
+    budgetRows: function () {
+      var r = cur();
+      var paid = state.orders.filter(function (o) { return known(o) && has(o.paidAmount); });
+      var spent = function (p, f, test) {
+        return sumBy(paid.filter(function (o) { return o.program === p && o.fund === f && test(o.paidDate); }), function (o) { return o.paidAmount; });
+      };
+      var rows = [];
+      PROGRAMS.forEach(function (p) {
         FUNDS.forEach(function (f) {
-          var F = { b: 0, q: 0, y: 0 };
-          PROGRAMS.forEach(function (p) {
-            var b = budgetOf(p.key, f.key, "grant"), qa = amt(q, p.key, f.key), ya = amt(y, p.key, f.key);
-            rows.push([f.name, p.name, b, qa, ya, b - ya, pct(ya, b)]);
-            F.b += b; F.q += qa; F.y += ya;
-          });
-          rows.push([B(f.name + " 소계"), "", B(F.b), B(F.q), B(F.y), B(F.b - F.y), B(pct(F.y, F.b))]);
-          T.b += F.b; T.q += F.q; T.y += F.y;
+          var apply = budgetOf(p.key, f.key, "apply"), grant = budgetOf(p.key, f.key, "grant");
+          var q = spent(p.key, f.key, function (d) { return inRange(d, r); });
+          var y = spent(p.key, f.key, function (d) { return ytd(d, r); });
+          rows.push({ program: p.key, fund: f.key, programName: p.name, fundName: f.name,
+            apply: apply, grant: grant, diff: apply - grant, quarterSpent: q, ytdSpent: y, balance: grant - y, rate: pct(y, grant) });
         });
-        rows.push([B("총계"), "", B(T.b), B(T.q), B(T.y), B(T.b - T.y), B(pct(T.y, T.b))]);
-        return { rows: rows, cols: [16, 12, 16, 16, 16, 16, 11] };
-      }
+      });
+      return rows;
     },
-    orders: {
-      title: function () { return cur().label + " 발주 금액·정산"; },
-      sheet: "발주정산",
-      build: function () {
-        var rows = [["발주번호", "발주일", "사업", "재원", "업체", "품목", "발주 금액", "검수 금액", "정산(지급) 금액", "지급일(통장 출금일)", "차액", "상태", "비고"]];
-        var list = quarterOrders();
-        list.forEach(function (o) {
-          var s = settlement(o);
-          rows.push([o.no, o.date, nameOf(PROGRAMS, o.program), nameOf(FUNDS, o.fund), o.vendor, o.items, Number(o.amount),
-            has(o.inspectedAmount) ? Number(o.inspectedAmount) : "", has(o.paidAmount) ? Number(o.paidAmount) : "",
-            o.paidDate || "", s.diff === null ? "" : s.diff, s.text, o.note || ""]);
-        });
-        if (list.length) {
-          rows.push([B("합계 " + list.length + "건"), "", "", "", "", "", B(sumBy(list, function (o) { return o.amount; })),
-            B(sumBy(list, function (o) { return o.inspectedAmount; })), B(sumBy(list, function (o) { return o.paidAmount; })), "", "", "", ""]);
-        }
-        return { rows: rows, cols: [16, 12, 10, 10, 14, 26, 14, 14, 16, 18, 12, 10, 26], count: list.length, list: list };
-      }
+    orders: function () {
+      var r = cur();
+      return state.orders.filter(function (o) { return known(o) && (inRange(o.date, r) || inRange(o.paidDate, r)); })
+        .sort(function (a, b) { return a.date.localeCompare(b.date); }).map(orderRow);
     },
-    district: {
-      title: function () { return cur().label + " 구청 보고 (" + cur().months + " 지출 내역)"; },
-      sheet: "구청보고",
-      build: function () {
-        var list = paidInQuarter().sort(byPaidDate);
-        var rows = [["번호", "지급일(통장 출금일)", "사업", "재원", "발주번호", "지급대상", "내역", "발주 금액", "검수 금액", "지급 금액", "비고"]];
-        list.forEach(function (o, i) {
-          rows.push([i + 1, o.paidDate, nameOf(PROGRAMS, o.program), nameOf(FUNDS, o.fund), o.no, o.vendor, o.items,
-            Number(o.amount), has(o.inspectedAmount) ? Number(o.inspectedAmount) : "", Number(o.paidAmount), o.note || ""]);
-        });
-        if (list.length) {
-          rows.push([B("합계"), "", "", "", "", "", "", "", "", B(sumBy(list, function (o) { return o.paidAmount; })), ""]);
-          rows.push([]);
-          rows.push([B("사업·재원별 합계"), "", B("사업"), B("재원"), "", "", "", "", "", B("지급 금액"), ""]);
-          PROGRAMS.forEach(function (p) {
-            FUNDS.forEach(function (f) {
-              var s = sumBy(list.filter(function (o) { return o.program === p.key && o.fund === f.key; }), function (o) { return o.paidAmount; });
-              if (s) rows.push(["", "", p.name, f.name, "", "", "", "", "", s, ""]);
-            });
-          });
-        }
-        return { rows: rows, cols: [8, 18, 10, 10, 16, 14, 28, 14, 14, 14, 26], count: list.length };
-      }
+    payments: function () {
+      var r = cur();
+      return state.orders.filter(function (o) { return known(o) && has(o.paidAmount) && inRange(o.paidDate, r); })
+        .sort(function (a, b) { return a.paidDate.localeCompare(b.paidDate) || a.date.localeCompare(b.date); }).map(orderRow);
     }
   };
-  var REPORT_ORDER = ["application", "settlement", "orders", "district"];
+
+  function buildForm(key) {
+    var form = FORMS[key];
+    var src = SOURCES[form.source];
+    if (!src) throw new Error("양식 '" + form.name + "'의 source '" + form.source + "' 를 찾을 수 없어요.");
+    return ReportEngine.build(form, src(), {
+      vars: vars(),
+      groupOrder: {
+        programName: PROGRAMS.map(function (p) { return p.name; }),
+        fundName: FUNDS.map(function (f) { return f.name; })
+      }
+    });
+  }
 
   /* ===== 엑셀 ===== */
-  function sheetFor(key) {
-    var rep = REPORTS[key], b = rep.build();
-    var head = b.rows[0].map(function (c) { return { v: c, b: true }; });
-    var rows = [[B(rep.title())], ["기관: " + ORG_NAME, "", "작성일: " + todayIso()], [], head].concat(b.rows.slice(1));
-    return { name: rep.sheet, rows: rows, cols: b.cols, header: 0 };
+  function fileName(key) {
+    var f = FORMS[key];
+    return TodayMeal.fill(f.file || "{기관명}_" + (f.sheet || f.name) + "_{연도}년_{분기}분기", vars()) + ".xlsx";
   }
-  function stamp(key) { return key === "application" ? period.year + "년" : period.year + "년_" + period.quarter + "분기"; }
   function exportAll() {
-    XlsxLite.download("오늘한끼_예산보고_" + stamp() + ".xlsx", REPORT_ORDER.map(sheetFor));
+    XlsxLite.download(TodayMeal.fill(CFG.allFile || "{기관명}_예산보고_{연도}년_{분기}분기", vars()) + ".xlsx",
+      FORM_ORDER.map(function (k) { return buildForm(k).sheet; }));
   }
-  function exportOne(key) {
-    XlsxLite.download("오늘한끼_" + REPORTS[key].sheet + "_" + stamp(key) + ".xlsx", [sheetFor(key)]);
+  function exportOne(key) { XlsxLite.download(fileName(key), [buildForm(key).sheet]); }
+
+  /* ===== 화면: 탭·패널 만들기 (양식 수만큼) ===== */
+  var ACTIONS = {
+    budgetRows: "<button type='button' class='btn btn-line' data-action='edit-budget'>신청액·교부액 입력</button>",
+    orders: "<button type='button' class='btn btn-line' data-action='add-order'>발주 기록 +</button>"
+  };
+  function buildShell() {
+    $("#tabs").innerHTML = FORM_ORDER.map(function (k, i) {
+      return "<button type='button' role='tab' class='tab' id='tab-" + k + "' aria-controls='panel-" + k + "' aria-selected='" + (i === 0) + "'" + (i ? " tabindex='-1'" : "") + ">" + h(FORMS[k].name) + "</button>";
+    }).join("");
+    $("#panels").innerHTML = FORM_ORDER.map(function (k, i) {
+      var f = FORMS[k];
+      // 같은 자료를 쓰는 양식이 여러 개면 입력 버튼은 처음 것에만
+      var first = FORM_ORDER.filter(function (x) { return FORMS[x].source === f.source; })[0] === k;
+      return "<section class='tab-panel' id='panel-" + k + "' role='tabpanel' aria-labelledby='tab-" + k + "'" + (i ? " hidden" : "") + ">" +
+        "<div class='panel-head'><div><h2 class='title' id='title-" + k + "'></h2><p class='panel-desc'>" + h(f.desc || "") + "</p></div>" +
+        "<div class='panel-actions'>" + (first && ACTIONS[f.source] ? ACTIONS[f.source] : "") +
+        "<button type='button' class='btn btn-dark' data-export='" + k + "'>" + h(f.name) + " 엑셀 받기</button></div></div>" +
+        "<div class='card table-card'><p class='form-info' id='info-" + k + "'></p>" +
+        "<div class='table-wrap'><table class='data-table' id='table-" + k + "'></table></div>" +
+        "<p class='form-info' id='foot-" + k + "'></p></div></section>";
+    }).join("");
   }
 
-  /* ===== 화면 그리기 ===== */
-  // 보고서 행을 화면 표로 그림. format[열번호]: "won" | "pct" | function(값, 행번호)
-  function drawTable(key, opts) {
-    var b = REPORTS[key].build(), rows = b.rows, fmt = opts.format || {};
-    var val = function (c) { return c && typeof c === "object" ? c.v : c; };
-    var isBold = function (row) { return row.some(function (c) { return c && typeof c === "object" && c.b; }); };
-    var numCol = function (i) { return fmt[i] === "won" || fmt[i] === "pct"; };
-    var cols = rows[0].length + (opts.extraHead ? 1 : 0);
-    var html = "<thead><tr>" + rows[0].map(function (c, i) {
-      return "<th" + (numCol(i) ? " class='num'" : "") + ">" + h(c) + "</th>";
-    }).join("") + (opts.extraHead ? "<th>" + opts.extraHead + "</th>" : "") + "</tr></thead><tbody>";
-    if (b.count === 0) html += "<tr><td colspan='" + cols + "' class='empty'>" + h(opts.empty) + "</td></tr>";
-    rows.slice(1).forEach(function (row, ri) {
-      if (!row.length) { html += "<tr class='gap'><td colspan='" + cols + "'></td></tr>"; return; }
-      html += "<tr" + (isBold(row) ? " class='total'" : "") + ">";
-      for (var i = 0; i < rows[0].length; i++) {
-        var v = val(row[i]), f = fmt[i], out;
-        if (typeof f === "function") out = f(v, ri);
-        else if (f === "won" && typeof v === "number") out = won(v);
-        else if (f === "pct" && typeof v === "number") out = v + "%";
-        else out = h(v);
-        html += "<td" + (numCol(i) ? " class='num'" : "") + ">" + out + "</td>";
-      }
-      if (opts.extraHead) html += "<td>" + opts.extra(ri) + "</td>";
+  var STATUS = { "정산 완료": "chip-ok", "차액 확인": "chip-warn", "미정산": "chip-none" };
+  function cellHtml(c, kind, field) {
+    var v = c.v;
+    if (kind === "data" && field === "status" && STATUS[v]) return chip(STATUS[v], v);
+    if (kind === "data" && v === "" && field === "inspectedAmount") return chip("chip-warn", "검수 전");
+    if (kind === "data" && v === "" && field === "paidAmount") return chip("chip-none", "지급 전");
+    if (typeof v === "number" && c.type === "won") return won(v);
+    if (typeof v === "number" && c.type === "pct") return v + "%";
+    return h(v);
+  }
+
+  function renderForm(key) {
+    var f = FORMS[key], out = buildForm(key), view = out.view, cols = f.columns;
+    var editable = f.source === "orders";
+    var numCls = function (t) { return ReportEngine.isNumType(t) && t !== "no" ? " class='num'" : ""; };
+    var html = "<thead><tr>" + view.headers.map(function (c) { return "<th" + numCls(c.type) + ">" + h(c.v) + "</th>"; }).join("") +
+      (editable ? "<th><span class='visually-hidden'>관리</span></th>" : "") + "</tr></thead><tbody>";
+    var dataCount = view.body.filter(function (b) { return b.kind === "data"; }).length;
+    if (!dataCount) html += "<tr><td colspan='" + (cols.length + (editable ? 1 : 0)) + "' class='empty'>" + cur().label + "에 해당하는 자료가 없어요.</td></tr>";
+    view.body.forEach(function (b) {
+      html += "<tr" + (b.kind === "data" ? "" : " class='total'") + ">";
+      b.cells.forEach(function (c, i) {
+        if (b.kind !== "data" && i > 0 && i < b.span) return;
+        var span = b.kind !== "data" && i === 0 && b.span > 1 ? " colspan='" + b.span + "'" : "";
+        html += "<td" + span + numCls(c.type) + ">" + cellHtml(c, b.kind, cols[i].field) + "</td>";
+      });
+      if (editable) html += "<td>" + (b.kind === "data" ? "<button type='button' class='btn btn-line' data-edit-order='" + h(b.row.id) + "'>수정</button>" : "") + "</td>";
       html += "</tr>";
     });
     $("#table-" + key).innerHTML = html + "</tbody>";
-    $("#title-" + key).textContent = REPORTS[key].title();
-    return b;
+    $("#title-" + key).textContent = view.title;
+    $("#info-" + key).textContent = view.info.join(" · ");
+    var foot = [];
+    if (view.sign) foot.push("엑셀에는 결재란(" + view.sign.join("·") + ")이 붙어요.");
+    if (view.footer.length) foot.push("끝맺음: " + view.footer.join(" / "));
+    $("#foot-" + key).textContent = foot.join(" ");
+    $("#foot-" + key).hidden = !foot.length;
   }
+  function renderAll() { FORM_ORDER.forEach(renderForm); }
 
-  function renderAll() {
-    var r = cur();
-    drawTable("application", { format: { 2: "won", 3: "won", 4: "won" } });
-
-    $("#desc-settlement").textContent = "교부 결정액 기준이에요. 집행액은 발주·정산의 지급 금액을 통장 출금일로 셈하고, 누계는 1월부터 " + r.months.split("~")[1] + "까지예요.";
-    drawTable("settlement", { format: { 2: "won", 3: "won", 4: "won", 5: "won", 6: "pct" } });
-
-    var orders = quarterOrders();
-    var STATUS = { "정산 완료": "chip-ok", "차액 확인": "chip-warn", "미정산": "chip-none" };
-    var wonOr = function (empty) { return function (v, ri) { return v === "" ? (ri < orders.length ? empty : "") : won(v); }; };
-    drawTable("orders", {
-      format: {
-        6: "won", 7: wonOr(chip("chip-warn", "검수 전")), 8: wonOr(chip("chip-none", "지급 전")), 10: wonOr("-"),
-        11: function (v) { return STATUS[v] ? chip(STATUS[v], v) : h(v); }
-      },
-      empty: r.label + "에 기록된 발주가 없어요.",
-      extraHead: "<span class='visually-hidden'>관리</span>",
-      extra: function (ri) { return ri < orders.length ? "<button type='button' class='btn btn-line' data-edit-order='" + h(orders[ri].id) + "'>수정</button>" : ""; }
-    });
-    // 숫자 열 오른쪽 정렬 (함수로 그린 열)
-    $$("#table-orders tr").forEach(function (tr) { [7, 8, 10].forEach(function (i) { if (tr.children[i]) tr.children[i].classList.add("num"); }); });
-
-    drawTable("district", { format: { 7: "won", 8: "won", 9: "won" }, empty: r.label + "에 지급한 내역이 없어요." });
-  }
-
-  /* ===== 탭 ===== */
   function selectTab(key, focus) {
-    REPORT_ORDER.forEach(function (k) {
+    FORM_ORDER.forEach(function (k) {
       var t = $("#tab-" + k), on = k === key;
       t.setAttribute("aria-selected", on);
       t.tabIndex = on ? 0 : -1;
@@ -376,8 +333,8 @@
           return "<td><label class='field'><span class='visually-hidden'>" + h(p.name + " " + f.name + " " + text) + "</span>" +
             "<input class='input' type='number' min='0' step='1' inputmode='numeric' id='b-" + p.key + "-" + f.key + "-" + kind + "' value='" + budgetOf(p.key, f.key, kind) + "'></label></td>";
         };
-        html += "<tr>" + (i === 0 ? "<td rowspan='" + FUNDS.length + "' class='card-title nowrap'>" + h(p.name) + "</td>" : "") +
-          "<td class='nowrap'>" + h(f.name) + "</td>" + cell("apply", "신청액") + cell("grant", "교부 결정액") + "</tr>";
+        html += "<tr>" + (i === 0 ? "<td rowspan='" + FUNDS.length + "' class='card-title'>" + h(p.name) + "</td>" : "") +
+          "<td>" + h(f.name) + "</td>" + cell("apply", "신청액") + cell("grant", "교부 결정액") + "</tr>";
       });
     });
     $("#budget-input-table").innerHTML = html + "</tbody>";
@@ -401,6 +358,16 @@
 
   /* ===== 시작 ===== */
   function init() {
+    $("#org-name").textContent = ORG.name;
+
+    // 기관 고르기 (등록된 기관이 둘 이상일 때만 보임)
+    var orgs = TodayMeal.list();
+    $("#org-field").hidden = orgs.length < 2;
+    $("#sel-org").innerHTML = orgs.map(function (o) {
+      return "<option value='" + h(o.id) + "'" + (o.id === ORG.id ? " selected" : "") + ">" + h(o.name) + "</option>";
+    }).join("");
+    $("#sel-org").addEventListener("change", function () { TodayMeal.setOrg(this.value); location.reload(); });
+
     var years = {};
     years[new Date().getFullYear()] = 1;
     years[period.year] = 1;
@@ -413,30 +380,31 @@
     $("#sel-quarter").addEventListener("change", function () { period.quarter = Number(this.value); renderAll(); });
     $("#period-form").addEventListener("submit", function (e) { e.preventDefault(); });
 
-    REPORT_ORDER.forEach(function (k, i) {
+    buildShell();
+    FORM_ORDER.forEach(function (k, i) {
       var t = $("#tab-" + k);
       t.addEventListener("click", function () { selectTab(k); });
       t.addEventListener("keydown", function (e) {
-        var n = null, L = REPORT_ORDER.length;
-        if (e.key === "ArrowRight") n = REPORT_ORDER[(i + 1) % L];
-        if (e.key === "ArrowLeft") n = REPORT_ORDER[(i - 1 + L) % L];
-        if (e.key === "Home") n = REPORT_ORDER[0];
-        if (e.key === "End") n = REPORT_ORDER[L - 1];
+        var n = null, L = FORM_ORDER.length;
+        if (e.key === "ArrowRight") n = FORM_ORDER[(i + 1) % L];
+        if (e.key === "ArrowLeft") n = FORM_ORDER[(i - 1 + L) % L];
+        if (e.key === "Home") n = FORM_ORDER[0];
+        if (e.key === "End") n = FORM_ORDER[L - 1];
         if (n) { e.preventDefault(); selectTab(n, true); }
       });
     });
 
     document.addEventListener("click", function (e) {
-      var t = e.target.closest("[data-edit-order],[data-export],[data-close]");
+      var t = e.target.closest("[data-edit-order],[data-export],[data-close],[data-action]");
       if (!t) return;
       if (t.hasAttribute("data-edit-order")) openOrder(t.getAttribute("data-edit-order"));
       else if (t.hasAttribute("data-export")) exportOne(t.getAttribute("data-export"));
       else if (t.hasAttribute("data-close")) t.closest("dialog").close();
+      else if (t.getAttribute("data-action") === "add-order") openOrder(null);
+      else if (t.getAttribute("data-action") === "edit-budget") openBudget();
     });
 
     $("#btn-export-all").addEventListener("click", exportAll);
-    $("#btn-add-order").addEventListener("click", function () { openOrder(null); });
-    $("#btn-edit-budget").addEventListener("click", openBudget);
     $("#form-order").addEventListener("submit", saveOrder);
     $("#form-budget").addEventListener("submit", saveBudget);
 
