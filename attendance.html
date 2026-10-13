@@ -1,0 +1,1108 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>출석·식수 · 오늘한끼</title>
+<link rel="stylesheet" href="common.css">
+<style>
+/* 출석·식수 화면 배치.
+   색·글꼴·모서리·그림자는 common.css 변수만 씁니다.
+   .card-title / .label / .caption 은 DESIGN.md 글꼴 표 값 그대로이며 common.css에 클래스가 없어 여기 둡니다. (디자인 시스템 추가 요청)
+   맨 아래 @media print 는 운영지침 별첨6 「급식 수령부」 인쇄 서식이라 화면 규칙과 따로 둡니다. (디자인 시스템 추가 요청) */
+
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip-link { position: absolute; left: var(--space-4); top: -100px; z-index: 100; padding: var(--space-2) var(--space-4); background: var(--surface); color: var(--ink); border-radius: var(--radius-sm); }
+.skip-link:focus { top: var(--space-2); }
+.ic { width: 24px; height: 24px; flex: none; }
+.ic-sm { width: 18px; height: 18px; flex: none; }
+
+.card-title { margin: 0; font: 700 17px/24px var(--font-sans); }
+.label { margin: 0; font: 700 13px/18px var(--font-sans); }
+.caption { font: 600 12px/16px var(--font-sans); }
+
+/* ── 상단 메뉴 ── */
+.site-header { background: var(--cream-100); }
+.header-inner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); padding-top: var(--space-4); padding-bottom: var(--space-3); }
+.logo { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; color: var(--ink); text-decoration: none; font: 700 17px/24px var(--font-sans); }
+.logo-mark { width: 28px; height: 28px; }
+.logo-mark .ring-out { fill: var(--brand); }
+.logo-mark .ring-in { fill: none; stroke: var(--surface); stroke-width: 2.5; }
+.main-nav ul { display: flex; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.main-nav a { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); color: var(--ink-soft); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.main-nav a[aria-current="page"] { color: var(--ink); font-weight: 700; }
+.main-nav a[aria-current="page"]::after { content: ""; position: absolute; left: var(--space-3); right: var(--space-3); bottom: 2px; height: 3px; border-radius: var(--radius-pill); background: var(--brand); }
+.main-nav a:focus-visible, .icon-btn:focus-visible, .logo:focus-visible, .card-link:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; border-radius: var(--radius-sm); }
+.nav-badge { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); padding: 0 6px; border-radius: var(--radius-pill); background: var(--brand); color: var(--surface); font: 700 12px/16px var(--font-sans); white-space: nowrap; }
+.header-tools { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
+.header-search { position: relative; }
+.header-search .input { width: 200px; padding-left: 40px; border-radius: var(--radius-pill); }
+.header-search .search-ic { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--ink-soft); display: flex; pointer-events: none; }
+.icon-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink); cursor: pointer; }
+.dot-badge { position: absolute; top: 2px; right: 2px; min-width: 18px; padding: 0 4px; border-radius: var(--radius-pill); background: var(--brand); color: var(--surface); font: 700 12px/18px var(--font-sans); text-align: center; }
+
+@media (max-width: 960px) {
+  .main-nav { order: 3; width: 100%; overflow-x: auto; }
+  .main-nav ul { padding-top: var(--space-3); }
+}
+@media (max-width: 640px) {
+  .header-search { display: none; }
+}
+
+/* ── 제목·사업·탭 ── */
+.page { padding-top: var(--space-6); padding-bottom: var(--space-7); }
+.page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
+.page-title { margin: var(--space-3) 0 0; }
+.segmented { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.btn-line[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.seg-count { font-weight: 600; }
+.tabs { display: flex; gap: var(--space-5); margin-top: var(--space-6); border-bottom: 1px solid var(--line); }
+.tab { min-height: 48px; margin-bottom: -1px; padding: 0 var(--space-1); border: 0; border-bottom: 3px solid transparent; background: none; color: var(--ink-soft); font: 700 17px/24px var(--font-sans); cursor: pointer; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--brand); }
+.tab:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+
+/* ── 출석 체크 ── */
+.day-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-5) 0 var(--space-4); }
+.date-nav { display: flex; align-items: center; gap: var(--space-2); }
+.btn.icon-only { width: 44px; padding: 0; }
+.day-info { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.day-row .btn-primary { margin-left: auto; }
+.btn:disabled { cursor: not-allowed; opacity: .55; }
+
+.check-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--space-5); align-items: start; }
+.check-side { display: flex; flex-direction: column; gap: var(--space-4); }
+.side-card { padding: var(--space-5); }
+.check-bar { display: flex; flex-direction: column; gap: var(--space-4); }
+.quick { display: flex; gap: var(--space-2); }
+.quick .input { flex: 1; min-width: 0; }
+.filters { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.person-list { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.person-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.row-no { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-pill); background: var(--tint-orange); font-weight: 700; }
+.row-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; font: 700 17px/24px var(--font-sans); }
+.row-meta { margin: 0; color: var(--ink-soft); }
+.row-actions { display: flex; gap: var(--space-2); }
+.state-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-width: 76px; min-height: 44px; padding: 0 var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink-soft); font: 700 15px/1 var(--font-sans); cursor: pointer; }
+.state-btn[aria-pressed="true"][data-tone="ok"] { background: var(--success-bg); border-color: var(--success-fg); color: var(--success-fg); }
+.state-btn[aria-pressed="true"][data-tone="danger"] { background: var(--danger-bg); border-color: var(--danger-fg); color: var(--danger-fg); }
+.state-btn:focus-visible, .cell-btn:focus-visible, .reason-select:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.state-btn:disabled { cursor: not-allowed; opacity: .55; }
+.row-reason { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.reason-label { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--ink-soft); font-weight: 600; }
+.reason-select { min-height: 44px; }
+.empty { padding: var(--space-6) var(--space-5); border-radius: var(--radius-lg); background: var(--surface); text-align: center; }
+.empty p { margin: 0 0 var(--space-4); }
+
+.meal-num { margin: var(--space-2) 0; }
+.meal-num .unit { font-size: 27px; margin-left: 2px; }
+.meal-line { margin: 0 0 var(--space-1); }
+.meal-card .chip { margin-top: var(--space-3); }
+.extra-fields { display: grid; grid-template-columns: 1fr; gap: var(--space-3); margin-top: var(--space-3); }
+.extra-fields .input { width: 100%; }
+.side-card > p { margin: var(--space-2) 0 0; }
+.notice-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.welfare-card .display-m { margin: var(--space-2) 0 var(--space-4); }
+.welfare-list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
+.welfare-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.w-name { font-weight: 700; }
+.w-note { flex-basis: 100%; }
+.card-link { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font-weight: 700; text-decoration: none; }
+
+/* ── 급식 수령부 ── */
+.book-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-5) 0 var(--space-2); }
+.month-label { margin: 0 var(--space-2); }
+.book-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-left: auto; }
+.hint { margin: 0 0 var(--space-4); color: var(--ink-soft); }
+.book-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-4); margin-bottom: var(--space-5); }
+.book-stats .card p { margin: 0; }
+.book-stats .title { margin-top: var(--space-1); }
+.book-options { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); margin-bottom: var(--space-3); }
+.inline-field { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 700; }
+.check-label { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; font-weight: 600; cursor: pointer; }
+.check-label input { width: 20px; height: 20px; accent-color: var(--ink); }
+.legend { margin: 0; color: var(--ink-soft); }
+.book-wrap { border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); }
+.book-grid { border-collapse: separate; border-spacing: 0; }
+.book-grid th, .book-grid td { min-width: 44px; height: 44px; padding: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: center; }
+.book-grid thead th { background: var(--cream-100); font-weight: 700; vertical-align: middle; }
+.book-grid .d-num { display: block; }
+.book-grid .d-sub { display: block; color: var(--ink-soft); font: 600 12px/16px var(--font-sans); }
+.book-grid thead th.today { border-bottom: 3px solid var(--brand); }
+.book-grid .col-no { position: sticky; left: 0; z-index: 1; min-width: 52px; background: var(--surface); }
+.book-grid .col-name { position: sticky; left: 52px; z-index: 1; min-width: 96px; padding: 0 var(--space-3); background: var(--surface); text-align: left; font-weight: 700; white-space: nowrap; }
+.book-grid thead .col-no, .book-grid thead .col-name, .book-grid tfoot .col-no, .book-grid tfoot .col-name { background: var(--cream-100); z-index: 2; }
+.book-grid td.off { background: var(--cream-100); }
+.book-grid tfoot td, .book-grid tfoot th { background: var(--cream-100); font-weight: 700; }
+.book-grid .total { font-weight: 700; }
+.cell-btn { width: 100%; height: 44px; padding: 0; border: 0; background: transparent; color: var(--ink); font: 700 17px/1 var(--font-sans); cursor: pointer; }
+.cell-btn.is-a { color: var(--danger-fg); }
+
+/* ── 확인 창·알림 ── */
+.dlg { width: calc(100% - 32px); max-width: 440px; padding: var(--space-5); border: 0; border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-card); }
+.dlg::backdrop { background: color-mix(in srgb, var(--ink) 45%, transparent); }
+.dlg p { margin: var(--space-3) 0 var(--space-5); }
+.dlg-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.toast { position: fixed; left: 50%; bottom: var(--space-5); z-index: 50; max-width: calc(100% - 32px); padding: var(--space-3) var(--space-5); border-radius: var(--radius-md); background: var(--ink); color: var(--surface); font-weight: 700; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .2s; }
+.toast.show { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+
+/* ── 휴대폰 폭 ── */
+@media (max-width: 960px) {
+  .check-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .container { padding-left: var(--space-4); padding-right: var(--space-4); }
+  .day-row .btn-primary, .book-actions .btn-primary { width: 100%; min-height: 52px; margin-left: 0; }
+  .book-actions { width: 100%; margin-left: 0; }
+  .book-actions .btn { flex: 1; }
+  .person-row { grid-template-columns: 44px minmax(0, 1fr); }
+  .row-actions, .row-reason { grid-column: 1 / -1; }
+  .state-btn { flex: 1; min-height: 52px; }
+  .date-nav .input { min-width: 0; flex: 1; }
+  .date-nav { width: 100%; }
+}
+
+/* ── 인쇄: 운영지침 별첨6 「급식 수령부」 ── */
+#printSheet { display: none; }
+@media print {
+  @page { size: A4 portrait; margin: 12mm 10mm; }
+  body { background: var(--surface); }
+  body > :not(#printSheet) { display: none !important; }
+  #printSheet { display: block; color: var(--ink); }
+  .ps-page { break-after: page; }
+  .ps-page:last-child { break-after: auto; }
+  .ps-title { margin: 0 0 5mm; text-align: center; font: 700 18pt/1.2 var(--font-sans); text-decoration: underline; text-underline-offset: 3pt; }
+  .ps-top { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 2mm; }
+  .ps-meta { margin: 0; font: 400 9pt/1.2 var(--font-sans); }
+  .ps-legend { border-collapse: collapse; font: 400 7.5pt/1 var(--font-sans); }
+  .ps-legend td { position: relative; width: 9mm; height: 4.2mm; padding: 0; border: 0.6pt solid var(--ink); text-align: center; }
+  .ps-legend td:first-child { width: 12mm; }
+  .ps-table { width: 100%; border-collapse: collapse; table-layout: fixed; font: 400 8pt/1 var(--font-sans); }
+  .ps-table th, .ps-table td { position: relative; height: 5.5mm; padding: 0; overflow: hidden; border: 0.6pt solid var(--ink); text-align: center; white-space: nowrap; }
+  .ps-table th { font-weight: 400; }
+  .ps-table .ps-name { font-weight: 700; }
+  .ps-table .c-no { width: 8mm; }
+  .ps-table .c-name { width: 17mm; }
+  .ps-table .c-total { width: 8mm; }
+  .ps-x { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .ps-x line { stroke: var(--ink); stroke-width: 0.8; }
+  .ps-pageno { margin: 3mm 0 0; text-align: center; font: 400 8pt/1 var(--font-sans); }
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="logo" href="#">
+      <svg class="logo-mark" viewBox="0 0 28 28" aria-hidden="true"><circle class="ring-out" cx="14" cy="14" r="13"/><circle class="ring-in" cx="14" cy="14" r="6.5"/></svg>
+      <span>오늘한끼</span>
+    </a>
+    <nav class="main-nav" aria-label="주 메뉴">
+      <ul>
+        <li><a href="#">홈</a></li>
+        <li><a href="#">이용자</a></li>
+        <li><a href="attendance.html" aria-current="page">출석·식수<span class="nav-badge" id="navBadge" hidden></span></a></li>
+        <li><a href="#">식단·일지</a></li>
+        <li><a href="#">검수·위생</a></li>
+        <li><a href="#">배달</a></li>
+        <li><a href="#">예산·보고</a></li>
+      </ul>
+    </nav>
+    <div class="header-tools">
+      <form class="header-search" role="search" id="headerSearch">
+        <label for="headerQ" class="sr-only">이용자 검색</label>
+        <span class="search-ic"><span data-icon="search"></span></span>
+        <input id="headerQ" class="input" type="search" placeholder="이용자 검색" autocomplete="off">
+      </form>
+      <button type="button" class="icon-btn" id="bellBtn" aria-label="알림"><span data-icon="bell"></span><span class="dot-badge" id="bellBadge" aria-hidden="true" hidden></span></button>
+      <button type="button" class="btn btn-dark">담당자</button>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="container page">
+  <div class="page-head">
+    <div>
+      <span class="chip chip-warn">가짜 데이터로 보는 화면이에요 · 새로고침하면 처음으로 돌아가요</span>
+      <h1 class="title page-title">출석·식수</h1>
+    </div>
+    <div class="segmented" role="group" aria-label="사업 고르기" id="programSwitch"></div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="보기 고르기">
+    <button type="button" class="tab" role="tab" id="tab-check" aria-controls="panel-check" aria-selected="true">출석 체크</button>
+    <button type="button" class="tab" role="tab" id="tab-book" aria-controls="panel-book" aria-selected="false" tabindex="-1">급식 수령부</button>
+  </div>
+
+  <!-- 출석 체크 -->
+  <section id="panel-check" role="tabpanel" aria-labelledby="tab-check">
+    <div class="day-row">
+      <div class="date-nav">
+        <button type="button" class="btn btn-line icon-only" id="prevDay" aria-label="이전 급식일"><span data-icon="left"></span></button>
+        <label class="sr-only" for="dateInput">날짜</label>
+        <input type="date" class="input" id="dateInput">
+        <button type="button" class="btn btn-line icon-only" id="nextDay" aria-label="다음 급식일"><span data-icon="right"></span></button>
+        <button type="button" class="btn btn-line" id="todayBtn">오늘</button>
+      </div>
+      <div class="day-info" id="dayInfo"></div>
+      <button type="button" class="btn btn-primary" id="confirmBtn">식수 확정하기</button>
+    </div>
+
+    <div class="check-layout">
+      <div class="check-main">
+        <div class="card check-bar">
+          <form class="quick" id="quickForm">
+            <label for="q" class="sr-only">이름, 순번, 초성으로 찾기. Enter를 누르면 출석 체크</label>
+            <input id="q" class="input" type="search" placeholder="이름·순번·초성으로 찾기" autocomplete="off">
+            <button type="submit" class="btn btn-dark" id="quickBtn">출석 체크</button>
+          </form>
+          <div class="filters" role="group" aria-label="명단 거르기" id="filters"></div>
+        </div>
+        <ul class="person-list" id="personList" aria-label="이용자 명단"></ul>
+      </div>
+
+      <aside class="check-side" aria-label="이날 요약">
+        <div class="card-yellow side-card meal-card" id="mealCard"></div>
+        <div class="card side-card" id="extraCard" hidden></div>
+        <div class="card side-card" id="subNotice" hidden></div>
+        <div class="card-purple side-card welfare-card" id="welfareCard"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 급식 수령부 -->
+  <section id="panel-book" role="tabpanel" aria-labelledby="tab-book" hidden>
+    <div class="book-head">
+      <div class="date-nav">
+        <button type="button" class="btn btn-line icon-only" id="prevMonth" aria-label="이전 달"><span data-icon="left"></span></button>
+        <h2 class="title month-label" id="monthLabel"></h2>
+        <button type="button" class="btn btn-line icon-only" id="nextMonth" aria-label="다음 달"><span data-icon="right"></span></button>
+      </div>
+      <div class="book-actions">
+        <button type="button" class="btn btn-line" id="csvBtn"><span data-icon="download"></span>엑셀 내려받기</button>
+        <button type="button" class="btn btn-primary" id="printBtn"><span data-icon="printer"></span>수령부 인쇄하기</button>
+      </div>
+    </div>
+    <p class="hint">운영지침 별첨6 「급식 수령부」 양식 그대로 인쇄해요. 인쇄 창에서 ‘PDF로 저장’을 고르면 파일로 보낼 수 있어요.</p>
+    <div class="book-stats" id="bookStats"></div>
+    <div class="book-options">
+      <label class="inline-field">명부
+        <select class="input" id="fundSel">
+          <option value="all">전체</option>
+          <option value="시·구">시·구 지원</option>
+          <option value="자부담">자부담</option>
+        </select>
+      </label>
+      <label class="check-label"><input type="checkbox" id="totalChk">인쇄할 때 합계 넣기</label>
+      <p class="legend">○ 수령 · ／ 미수령 · 대 대체식일 · 특 특식일 · 음영은 급식 없는 날</p>
+    </div>
+    <div class="table-wrap book-wrap">
+      <table class="book-grid" id="bookGrid"></table>
+    </div>
+  </section>
+</main>
+
+<div id="printSheet"></div>
+
+<dialog class="dlg" id="dlg" aria-labelledby="dlgTitle" aria-describedby="dlgBody">
+  <form method="dialog">
+    <h2 class="card-title" id="dlgTitle"></h2>
+    <p id="dlgBody"></p>
+    <div class="dlg-actions">
+      <button class="btn btn-line" value="cancel">취소</button>
+      <button class="btn btn-dark" value="ok" id="dlgOk">확인</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ───────── 아이콘 (24px 선 아이콘) ───────── */
+const ICON = {
+  left: '<path d="M15 18l-6-6 6-6"/>',
+  right: '<path d="M9 18l6-6-6-6"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  check: '<path d="M20 6L9 17l-5-5"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>',
+  printer: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/>',
+};
+const icon = (name, cls = 'ic') =>
+  `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
+document.querySelectorAll('[data-icon]').forEach(el => { el.outerHTML = icon(el.dataset.icon); });
+
+/* ───────── 날짜 ───────── */
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const sameDay = (a, b) => ymd(a) === ymd(b);
+const dayDiff = (a, b) => Math.round((parseYmd(ymd(a)) - parseYmd(ymd(b))) / 86400000); // a - b (일)
+const md = d => `${d.getMonth() + 1}/${d.getDate()}`;
+const mdw = d => `${md(d)}(${WEEK[d.getDay()]})`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const mask = name => name[0] + '○'.repeat(name.length - 1);
+
+// ?date=2026-10-13 으로 '오늘'을 바꿔 볼 수 있어요
+const TODAY = (() => {
+  const q = new URLSearchParams(location.search).get('date');
+  if (q && /^\d{4}-\d{2}-\d{2}$/.test(q)) return parseYmd(q);
+  const n = new Date();
+  return new Date(n.getFullYear(), n.getMonth(), n.getDate());
+})();
+
+/* ───────── 운영 달력 ─────────
+   경로식당: 지침상 주 6일. 식당은 월~금 열고, 토요일과 명절·공휴일에는 대체식이 나가요.
+   도시락:   지침상 주 7일. 월~금 배달, 주말과 공휴일에는 대체식이 나가요.
+   밑반찬:   주 2회(화·금), 감조정 불가라 공휴일에도 나가요. */
+const HOLIDAYS = {
+  '2026-01-01': '신정', '2026-02-16': '설날 연휴', '2026-02-17': '설날', '2026-02-18': '설날 연휴',
+  '2026-03-01': '삼일절', '2026-03-02': '대체공휴일', '2026-05-05': '어린이날', '2026-05-24': '부처님오신날',
+  '2026-05-25': '대체공휴일', '2026-06-03': '지방선거일', '2026-06-06': '현충일', '2026-08-15': '광복절',
+  '2026-08-17': '대체공휴일', '2026-09-24': '추석 연휴', '2026-09-25': '추석', '2026-09-26': '추석 연휴',
+  '2026-10-03': '개천절', '2026-10-05': '대체공휴일', '2026-10-09': '한글날', '2026-12-25': '성탄절',
+  '2027-01-01': '신정',
+};
+// 특식 연 7회. 날짜는 기관이 정해요 (가짜 설정값)
+const SPECIAL_DAYS = {
+  '2026-02-13': '설날 특식', '2026-05-08': '어버이날 특식', '2026-05-22': '석가탄신일 특식',
+  '2026-07-15': '복날 특식', '2026-09-23': '추석 특식', '2026-10-02': '노인의날 특식', '2026-12-24': '성탄절 특식',
+};
+const PROGRAMS = {
+  dining:   { name: '경로식당', delivery: false, workDays: [1, 2, 3, 4, 5], subDays: [6],    holidayToSub: true },
+  lunchbox: { name: '도시락',   delivery: true,  workDays: [1, 2, 3, 4, 5], subDays: [0, 6], holidayToSub: true },
+  sidedish: { name: '밑반찬',   delivery: true,  workDays: [2, 5],          subDays: [],     holidayToSub: false },
+};
+
+// 'meal' 일반식 | 'special' 특식 | 'sub' 대체식 | 'off' 급식 없음
+function dayType(prog, d) {
+  const p = PROGRAMS[prog], dow = d.getDay(), key = ymd(d);
+  const work = p.workDays.includes(dow), sub = p.subDays.includes(dow);
+  if (p.holidayToSub && HOLIDAYS[key]) return (work || sub) ? 'sub' : 'off';
+  if (work) return SPECIAL_DAYS[key] ? 'special' : 'meal';
+  return sub ? 'sub' : 'off';
+}
+const isWorkType = t => t === 'meal' || t === 'special';
+
+// 오늘까지는 체크할 수 있고, 오늘 바로 뒤에 이어지는 대체식일은 미리 나눠 드릴 수 있어서 체크할 수 있어요
+function isCheckable(prog, d) {
+  if (dayType(prog, d) === 'off') return false;
+  if (dayDiff(d, TODAY) <= 0) return true;
+  for (let c = addDays(TODAY, 1); dayDiff(c, d) <= 0; c = addDays(c, 1)) {
+    if (isWorkType(dayType(prog, c))) return false;
+  }
+  return true;
+}
+
+function choices(prog, d) {
+  if (PROGRAMS[prog].delivery) {
+    return [{ set: 'P', text: '전달완료' }, { set: 'A', how: 'away', text: '부재' }, { set: 'A', how: 'refuse', text: '거부' }];
+  }
+  if (dayType(prog, d) === 'sub') return [{ set: 'P', text: '수령' }, { set: 'A', text: '미수령' }];
+  return [{ set: 'P', text: '출석' }, { set: 'A', text: '결석' }];
+}
+
+/* ───────── 데이터 ─────────
+   지금은 가짜 데이터를 메모리에만 둬요. 저장소가 정해지면 이 부분(people, records, confirmed, extras, checks)과
+   getRecord / putRecord 만 바꾸면 돼요. */
+function mulberry32(a) {
+  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+const rand = mulberry32(20261013);
+const pick = arr => arr[Math.floor(rand() * arr.length)];
+function weighted(list) { let r = rand() * list.reduce((s, x) => s + x[1], 0); for (const [v, w] of list) { if ((r -= w) < 0) return v; } return list[0][0]; }
+
+const SURNAMES = ['김', '김', '김', '이', '이', '박', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황', '안', '송', '홍'];
+const FEMALE = ['순자', '영자', '정자', '옥자', '춘자', '명자', '숙자', '경자', '옥순', '말순', '복순', '금순', '정순', '영희', '덕순', '길자', '화자', '귀남', '분례', '점순', '순덕', '양순', '봉순', '막례', '순례', '갑순'];
+const MALE = ['영수', '영철', '정호', '상철', '병철', '종수', '만수', '길수', '춘식', '봉수', '용길', '재덕', '석구', '동식', '판수', '복남'];
+const REASONS = ['미확인', '사전연락', '병원진료', '입원', '건강악화', '연락두절', '기타'];
+const NEEDS_CHECK = new Set(['미확인', '연락두절']); // 사유를 모르면 안부확인이 필요해요
+
+const people = { dining: [], lunchbox: [], sidedish: [] };
+let nextId = 1;
+function makePeople(prog, count, ageMin, ageMax) {
+  const used = new Set();
+  for (let i = 0; i < count; i++) {
+    let name, female;
+    do { female = rand() < 0.72; name = pick(SURNAMES) + pick(female ? FEMALE : MALE); } while (used.has(name));
+    used.add(name);
+    const r = rand();
+    people[prog].push({
+      id: nextId++, prog, no: i + 1, name, sex: female ? '여' : '남',
+      age: ageMin + Math.floor(rand() * (ageMax - ageMin + 1)),
+      cls: r < 0.6 ? '수급자' : r < 0.85 ? '차상위' : '기타',
+      fund: rand() < 0.85 ? '시·구' : '자부담',
+      start: addDays(TODAY, -(70 + Math.floor(rand() * 600))), end: null, plan: null,
+    });
+  }
+}
+makePeople('dining', 50, 66, 93);
+makePeople('lunchbox', 18, 70, 95);
+makePeople('sidedish', 24, 70, 94);
+
+// 보여 주기용 사례
+const D = people.dining;
+D[7].start = addDays(TODAY, -6);                                                      // 신규 이용자
+D[20].end = addDays(TODAY, -4); D[20].endReason = '시설입소';                           // 이번 달 종료
+D[33].name = D[4].name; D[33].age = D[4].age + 5;                                        // 동명이인
+D[11].plan = { from: addDays(TODAY, -5), to: addDays(TODAY, 6), reason: '입원' };         // 사전 결석
+
+const isActive = (p, d) => dayDiff(d, p.start) >= 0 && (!p.end || dayDiff(d, p.end) <= 0);
+const inPlan = (p, d) => p.plan && dayDiff(d, p.plan.from) >= 0 && dayDiff(d, p.plan.to) <= 0;
+const activePeople = (prog, d) => people[prog].filter(p => isActive(p, d));
+const personById = (prog, id) => people[prog].find(p => p.id === id);
+
+const records = new Map();   // 수령부 한 칸 = 한 기록 { s: 'P'|'A', r: 사유, how: 'away'|'refuse' }
+const confirmed = new Set(); // 식수 확정한 날
+const extras = new Map();    // 명부 외 유료 식수 (경로식당)
+const checks = [];           // 안부확인
+const auditLog = [];         // 확정 뒤 고친 기록
+const editedConfirmed = new Set();
+const rkey = (p, d) => `${p.prog}|${p.id}|${ymd(d)}`;
+const dkey = (prog, d) => `${prog}|${ymd(d)}`;
+const getRecord = (p, d) => records.get(rkey(p, d)) || null;
+function putRecord(p, d, rec) {
+  const k = dkey(p.prog, d);
+  if (confirmed.has(k)) {
+    auditLog.push({ at: new Date(), person: p.id, date: ymd(d), before: getRecord(p, d), after: rec });
+    if (!editedConfirmed.has(k)) { editedConfirmed.add(k); toast('확정된 날을 고쳤어요. 고친 내용은 기록으로 남아요'); }
+  }
+  if (rec) records.set(rkey(p, d), rec); else records.delete(rkey(p, d));
+  syncAutoChecks(p.prog);
+}
+
+function fakeRecord(p, d, t) {
+  if (inPlan(p, d)) return { s: 'A', r: p.plan.reason };
+  if (rand() < (t === 'sub' ? 0.87 : 0.91)) return { s: 'P' };
+  const rec = { s: 'A', r: weighted([['사전연락', 40], ['병원진료', 25], ['건강악화', 10], ['연락두절', 8], ['기타', 17]]) };
+  if (PROGRAMS[p.prog].delivery) rec.how = rand() < 0.85 ? 'away' : 'refuse';
+  return rec;
+}
+const genFrom = new Date(TODAY.getFullYear(), TODAY.getMonth() - 1, 1);
+for (let d = genFrom; dayDiff(d, TODAY) < 0; d = addDays(d, 1)) {
+  for (const prog of Object.keys(PROGRAMS)) {
+    const t = dayType(prog, d);
+    if (t === 'off') continue;
+    confirmed.add(dkey(prog, d));
+    if (prog === 'dining' && isWorkType(t)) extras.set(dkey(prog, d), 2 + Math.floor(rand() * 6));
+    for (const p of activePeople(prog, d)) records.set(rkey(p, d), fakeRecord(p, d, t));
+  }
+}
+// 오늘은 일부만 체크한 상태
+for (const prog of Object.keys(PROGRAMS)) {
+  const t = dayType(prog, TODAY);
+  if (t === 'off') continue;
+  if (prog === 'dining' && isWorkType(t)) extras.set(dkey(prog, TODAY), 0);
+  for (const p of activePeople(prog, TODAY)) {
+    if (inPlan(p, TODAY)) { records.set(rkey(p, TODAY), { s: 'A', r: p.plan.reason }); continue; }
+    if (rand() < 0.25) continue;
+    if (rand() < 0.94) records.set(rkey(p, TODAY), { s: 'P' });
+    else records.set(rkey(p, TODAY), PROGRAMS[prog].delivery ? { s: 'A', r: '미확인', how: 'away' } : { s: 'A', r: '미확인' });
+  }
+}
+
+/* 안부확인: 당일 전화 → 익일까지 방문 → 동주민센터·자치구 연락 (운영지침 급식운영관리 1항) */
+const STAGE = { call: '전화', visit: '방문', agency: '기관', done: '확인' };
+const STAGE_ORDER = { agency: 0, visit: 1, call: 2, done: 3 };
+function workDayBefore(prog, d, n) {
+  let c = d, k = 0;
+  while (k < n) { c = addDays(c, -1); if (isWorkType(dayType(prog, c))) k++; }
+  return c;
+}
+(function seedChecks() {
+  const d1 = workDayBefore('dining', TODAY, 1);
+  const d2 = workDayBefore('dining', TODAY, 2);
+  const a = D[2], b = D[15], c = D[25];
+  records.set(rkey(a, d1), { s: 'A', r: '연락두절' });
+  records.delete(rkey(a, TODAY));
+  checks.push({ id: 1, prog: 'dining', personId: a.id, since: d1, stage: 'visit', note: `${dayDiff(TODAY, d1) === 1 ? '어제' : mdw(d1)} 결석 · 전화 미연결` });
+  for (let d = d2; dayDiff(d, TODAY) <= 0; d = addDays(d, 1)) {
+    if (dayType('dining', d) !== 'off' && isActive(b, d)) records.set(rkey(b, d), { s: 'A', r: '연락두절' });
+  }
+  checks.push({ id: 2, prog: 'dining', personId: b.id, since: d2, stage: 'agency', note: '방문했으나 부재 · 동주민센터 연락' });
+  records.set(rkey(c, d1), { s: 'A', r: '병원진료' });
+  checks.push({ id: 3, prog: 'dining', personId: c.id, since: d1, stage: 'done', note: '병원 진료로 결석 예고' });
+  const lb = people.lunchbox[3];
+  if (dayType('lunchbox', TODAY) !== 'off') records.set(rkey(lb, TODAY), { s: 'A', r: '미확인', how: 'away' });
+})();
+let checkId = 100;
+const openCheckFor = (prog, pid) => checks.find(c => c.prog === prog && c.personId === pid && c.stage !== 'done');
+// 오늘 결석·미수령인데 사유를 모르면 '전화' 단계 안부확인을 만들어요
+function syncAutoChecks(prog) {
+  if (dayType(prog, TODAY) === 'off') return;
+  for (const p of activePeople(prog, TODAY)) {
+    const rec = getRecord(p, TODAY);
+    const needs = !!rec && rec.s === 'A' && rec.how !== 'refuse' && NEEDS_CHECK.has(rec.r);
+    const open = openCheckFor(prog, p.id);
+    if (needs && !open) {
+      checks.push({ id: checkId++, prog, personId: p.id, since: TODAY, stage: 'call', auto: true,
+        note: rec.how === 'away' ? '배달 때 부재 · 전화 확인 필요' : '오늘 결석 · 전화 확인 필요' });
+    } else if (!needs && open && open.auto && open.stage === 'call' && sameDay(open.since, TODAY)) {
+      checks.splice(checks.indexOf(open), 1);
+    }
+  }
+}
+Object.keys(PROGRAMS).forEach(syncAutoChecks);
+
+function checkDue(c) {
+  const days = dayDiff(TODAY, c.since);
+  if (c.stage === 'done') return { text: '완료', cls: 'chip-ok' };
+  if (c.stage === 'call') return days === 0 ? { text: '오늘', cls: 'chip-warn' } : { text: `${days}일 지남`, cls: 'chip-danger' };
+  if (c.stage === 'visit') { const left = 1 - days; return left >= 0 ? { text: `D-${left}`, cls: 'chip-warn' } : { text: `${-left}일 지남`, cls: 'chip-danger' }; }
+  return { text: `${days}일째`, cls: 'chip-danger' };
+}
+
+/* ───────── 집계 ───────── */
+function dayCounts(prog, d) {
+  const c = { P: 0, A: 0, N: 0, fund: { '시·구': 0, '자부담': 0 }, paid: extras.get(dkey(prog, d)) || 0 };
+  if (dayType(prog, d) === 'off') return { ...c, meals: 0 };
+  for (const p of activePeople(prog, d)) {
+    const r = getRecord(p, d);
+    if (!r) c.N++;
+    else if (r.s === 'P') { c.P++; c.fund[p.fund]++; }
+    else c.A++;
+  }
+  return { ...c, meals: c.P + c.paid };
+}
+
+/* ───────── 화면 상태 ───────── */
+const state = {
+  tab: 'check', program: 'dining', date: TODAY, filter: 'all', query: '',
+  bookY: TODAY.getFullYear(), bookM: TODAY.getMonth(), bookFund: 'all', printTotals: false,
+};
+const $ = s => document.querySelector(s);
+const els = {
+  programSwitch: $('#programSwitch'), dateInput: $('#dateInput'), dayInfo: $('#dayInfo'), confirmBtn: $('#confirmBtn'),
+  q: $('#q'), filters: $('#filters'), list: $('#personList'), mealCard: $('#mealCard'), extraCard: $('#extraCard'),
+  subNotice: $('#subNotice'), welfareCard: $('#welfareCard'), monthLabel: $('#monthLabel'), bookStats: $('#bookStats'),
+  bookGrid: $('#bookGrid'), printSheet: $('#printSheet'), toast: $('#toast'),
+};
+
+let toastTimer;
+function toast(msg) {
+  els.toast.textContent = msg;
+  els.toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2600);
+}
+function ask(title, body, okText) {
+  const dlg = $('#dlg');
+  $('#dlgTitle').textContent = title; $('#dlgBody').textContent = body; $('#dlgOk').textContent = okText;
+  dlg.returnValue = '';
+  dlg.showModal();
+  return new Promise(res => dlg.addEventListener('close', () => res(dlg.returnValue === 'ok'), { once: true }));
+}
+
+/* ───────── 공통: 사업 고르기·배지 ───────── */
+function renderProgramSwitch() {
+  els.programSwitch.innerHTML = Object.entries(PROGRAMS).map(([k, p]) =>
+    `<button type="button" class="btn btn-line btn-pill" data-program="${k}" aria-pressed="${state.program === k}">${p.name} <span class="seg-count">${activePeople(k, TODAY).length}명</span></button>`).join('');
+}
+function renderBadges() {
+  const open = checks.filter(c => c.stage !== 'done').length;
+  const nav = $('#navBadge'), bell = $('#bellBadge');
+  nav.hidden = bell.hidden = open === 0;
+  nav.innerHTML = `<span class="sr-only">, 안부확인 필요 </span>결석 ${open}`;
+  bell.textContent = open;
+  $('#bellBtn').setAttribute('aria-label', open ? `알림 ${open}건` : '알림');
+}
+
+/* ───────── 출석 체크 ───────── */
+function statusChip(prog, d, rec) {
+  if (!rec) return { cls: 'chip-none', text: '미체크' };
+  const c = choices(prog, d);
+  if (rec.s === 'P') return { cls: 'chip-ok', text: c[0].text };
+  if (rec.how === 'refuse') return { cls: 'chip-danger', text: '거부' };
+  return { cls: 'chip-danger', text: c[1].text };
+}
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const choseong = s => [...s].map(ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c <= 11171 ? CHO[Math.floor(c / 588)] : ch; }).join('');
+function matchQuery(p, q) {
+  if (!q) return true;
+  if (/^\d+$/.test(q)) return String(p.no) === q;
+  if (/^[ㄱ-ㅎ]+$/.test(q)) return choseong(p.name).includes(q);
+  return p.name.includes(q);
+}
+function filteredPeople() {
+  const d = state.date, q = state.query.trim();
+  return activePeople(state.program, d).filter(p => {
+    const r = getRecord(p, d);
+    if (state.filter === 'none' && r) return false;
+    if (state.filter === 'P' && !(r && r.s === 'P')) return false;
+    if (state.filter === 'A' && !(r && r.s === 'A')) return false;
+    return matchQuery(p, q);
+  });
+}
+
+function rowHtml(p) {
+  const d = state.date, rec = getRecord(p, d), st = statusChip(p.prog, d, rec);
+  const can = isCheckable(p.prog, d), opts = choices(p.prog, d);
+  const btns = opts.map(o => {
+    const pressed = !!rec && rec.s === o.set && (!o.how || rec.how === o.how);
+    return `<button type="button" class="state-btn" data-set="${o.set}"${o.how ? ` data-how="${o.how}"` : ''} data-tone="${o.set === 'P' ? 'ok' : 'danger'}" aria-pressed="${pressed}"${can ? '' : ' disabled'}>${pressed ? icon('check', 'ic-sm') : ''}${o.text}</button>`;
+  }).join('');
+  const tags = [];
+  if (inPlan(p, d)) tags.push(`<span class="chip chip-none">${p.plan.reason} ${md(p.plan.from)}~${md(p.plan.to)}</span>`);
+  const since = dayDiff(d, p.start);
+  if (since >= 0 && since < 14) tags.push('<span class="chip chip-none">신규</span>');
+  let reason = '';
+  if (rec && rec.s === 'A' && rec.how !== 'refuse') {
+    const opt = REASONS.map(r => `<option${r === rec.r ? ' selected' : ''}>${r}</option>`).join('');
+    reason = `<div class="row-reason">
+      <label class="reason-label">사유 <select class="input reason-select" data-reason${can ? '' : ' disabled'}>${opt}</select></label>
+      ${NEEDS_CHECK.has(rec.r) ? '<span class="chip chip-warn">안부확인 필요</span>' : ''}
+    </div>`;
+  }
+  return `<li class="person-row" data-id="${p.id}">
+    <span class="row-no" aria-hidden="true">${p.no}</span>
+    <div class="row-info">
+      <p class="row-name"><span class="sr-only">${p.no}번</span>${esc(p.name)} <span class="chip ${st.cls}">${st.text}</span>${tags.join('')}</p>
+      <p class="row-meta">${p.age}세 · ${p.cls} · ${p.fund}</p>
+    </div>
+    <div class="row-actions" role="group" aria-label="${p.no}번 ${esc(p.name)} 님 기록">${btns}</div>
+    ${reason}
+  </li>`;
+}
+
+function renderList() {
+  const d = state.date, prog = state.program;
+  if (dayType(prog, d) === 'off') {
+    els.list.innerHTML = `<li class="empty"><p>이날은 ${PROGRAMS[prog].name} 급식이 없어요.</p><button type="button" class="btn btn-line" data-goto-next>다음 급식일로 가기</button></li>`;
+    return;
+  }
+  const rows = filteredPeople();
+  els.list.innerHTML = rows.length ? rows.map(rowHtml).join('') : '<li class="empty"><p>조건에 맞는 분이 없어요.</p></li>';
+}
+
+function renderFilters() {
+  const c = choices(state.program, state.date), n = dayCounts(state.program, state.date);
+  const aText = PROGRAMS[state.program].delivery ? '부재·거부' : c[1].text;
+  const items = [['all', '전체', n.P + n.A + n.N], ['none', '미체크', n.N], ['P', c[0].text, n.P], ['A', aText, n.A]];
+  els.filters.innerHTML = items.map(([k, t, v]) =>
+    `<button type="button" class="btn btn-line btn-pill" data-filter="${k}" aria-pressed="${state.filter === k}">${t} <span class="seg-count">${v}명</span></button>`).join('');
+}
+function updateFilterCounts() {
+  const n = dayCounts(state.program, state.date);
+  const map = { all: n.P + n.A + n.N, none: n.N, P: n.P, A: n.A };
+  els.filters.querySelectorAll('[data-filter]').forEach(b => { b.querySelector('.seg-count').textContent = `${map[b.dataset.filter]}명`; });
+}
+
+function renderDayInfo() {
+  const prog = state.program, d = state.date, t = dayType(prog, d), p = PROGRAMS[prog], key = ymd(d);
+  const chips = [];
+  if (t === 'off') chips.push(['chip-none', '급식이 없는 날이에요']);
+  else if (t === 'sub') chips.push(['chip-warn', `대체식이 나가는 날이에요 · ${HOLIDAYS[key] || WEEK[d.getDay()] + '요일'}${p.delivery ? '' : ', 식당은 쉬어요'}`]);
+  else if (t === 'special') chips.push(['chip-none', `특식일이에요 · ${SPECIAL_DAYS[key]}`]);
+  else chips.push(['chip-none', p.delivery ? '배달하는 날이에요' : '식당 여는 날이에요']);
+  if (t !== 'off' && !isCheckable(prog, d)) chips.push(['chip-none', '아직 오지 않은 날이에요']);
+  if (confirmed.has(dkey(prog, d))) chips.push(['chip-ok', '식수 확정됨']);
+  els.dayInfo.innerHTML = chips.map(([c, txt]) => `<span class="chip ${c}">${txt}</span>`).join('');
+  els.dateInput.value = ymd(d);
+
+  const btn = els.confirmBtn, done = confirmed.has(dkey(prog, d));
+  btn.hidden = t === 'off';
+  btn.disabled = done || !isCheckable(prog, d);
+  btn.innerHTML = done ? `${icon('check', 'ic-sm')}식수 확정됨` : '식수 확정하기';
+  $('#quickBtn').textContent = `${choices(prog, d)[0].text} 체크`;
+}
+
+function renderMealCard() {
+  const prog = state.program, d = state.date, t = dayType(prog, d), n = dayCounts(prog, d), c = choices(prog, d);
+  const what = t === 'sub' ? '대체식' : PROGRAMS[prog].delivery ? '배달' : '식수';
+  const done = confirmed.has(dkey(prog, d));
+  const fundLine = `시·구 ${n.fund['시·구']}명 · 자부담 ${n.fund['자부담']}명${prog === 'dining' && isWorkType(t) ? ` · 유료 ${n.paid}명` : ''}`;
+  const aText = PROGRAMS[prog].delivery ? '부재·거부' : c[1].text;
+  els.mealCard.innerHTML = `
+    <p class="label">${d.getMonth() + 1}월 ${d.getDate()}일 ${what}</p>
+    <p class="display-l meal-num">${n.meals}<span class="unit">식</span></p>
+    ${t === 'off' ? '<p class="meal-line">급식이 없는 날이에요.</p>' : `
+    <p class="meal-line">${fundLine}</p>
+    <p class="meal-line">${c[0].text} ${n.P}명 · ${aText} ${n.A}명 · 미체크 ${n.N}명</p>
+    <span class="chip ${done ? 'chip-ok' : 'chip-none'}">${done ? '확정됨' : '확정 전'}</span>`}`;
+}
+
+function renderExtraCard() {
+  const prog = state.program, d = state.date, show = prog === 'dining' && isWorkType(dayType(prog, d));
+  els.extraCard.hidden = !show;
+  if (!show) return;
+  const can = isCheckable(prog, d);
+  els.extraCard.innerHTML = `
+    <h2 class="card-title">명부 외 식수</h2>
+    <p>시·구 지원·자부담 명부에 없는 유료 이용 인원이에요. 따로 집계해요.</p>
+    <div class="extra-fields">
+      <label class="field" for="paidInput">유료 인원
+        <input class="input" id="paidInput" type="number" min="0" inputmode="numeric" value="${extras.get(dkey(prog, d)) || 0}"${can ? '' : ' disabled'}>
+      </label>
+    </div>`;
+}
+
+function upcomingSubDays(prog, from) {
+  const out = [];
+  for (let c = addDays(from, 1); out.length < 5; c = addDays(c, 1)) {
+    const t = dayType(prog, c);
+    if (isWorkType(t)) break;
+    if (t === 'sub') out.push(c);
+  }
+  return out;
+}
+function renderSubNotice() {
+  const prog = state.program, d = state.date;
+  const days = sameDay(d, TODAY) && isWorkType(dayType(prog, d)) ? upcomingSubDays(prog, d) : [];
+  els.subNotice.hidden = days.length === 0;
+  if (!days.length) return;
+  els.subNotice.innerHTML = `
+    <h2 class="card-title">다음 대체식이 나가요</h2>
+    <p>${days.map(mdw).join(', ')}. 나눠 드린 날과 상관없이 대체식일 칸에 수령으로 기록해요.</p>
+    <div class="notice-actions">${days.map(x => `<button type="button" class="btn btn-line" data-goto="${ymd(x)}">${mdw(x)} 체크하기</button>`).join('')}</div>`;
+}
+
+function renderWelfareCard() {
+  const prog = state.program;
+  const list = checks.filter(c => c.prog === prog).sort((a, b) => STAGE_ORDER[a.stage] - STAGE_ORDER[b.stage] || a.since - b.since);
+  const open = list.filter(c => c.stage !== 'done');
+  els.welfareCard.innerHTML = `
+    <p class="label">안부확인 · 결석·미수령</p>
+    <p class="display-m">${open.length ? `확인이 필요한 분<br>${open.length}명` : '오늘 확인할 분이<br>없어요'}</p>
+    <ul class="welfare-list">${list.map(c => {
+      const p = personById(prog, c.personId), due = checkDue(c);
+      return `<li><span class="chip ${due.cls}">${STAGE[c.stage]} · ${due.text}</span><span class="w-name">${p.no}번 ${esc(mask(p.name))} 님</span><span class="w-note">${esc(c.note)}</span></li>`;
+    }).join('')}</ul>
+    <a class="card-link" href="#">안부확인 바로가기 →</a>`;
+}
+
+function renderSummary() {
+  updateFilterCounts();
+  renderDayInfo();
+  renderMealCard();
+  renderWelfareCard();
+  renderBadges();
+}
+function renderCheck() {
+  renderDayInfo();
+  renderFilters();
+  renderList();
+  renderMealCard();
+  renderExtraCard();
+  renderSubNotice();
+  renderWelfareCard();
+  renderBadges();
+}
+
+// 한 줄만 다시 그리고 포커스를 지켜요
+function refreshRow(li, p, focusSel) {
+  if (filteredPeople().some(x => x.id === p.id)) {
+    const t = document.createElement('template');
+    t.innerHTML = rowHtml(p).trim();
+    const nu = t.content.firstElementChild;
+    li.replaceWith(nu);
+    (nu.querySelector(focusSel) || nu.querySelector('button'))?.focus();
+  } else {
+    const next = li.nextElementSibling;
+    li.remove();
+    if (!els.list.children.length) renderList();
+    (next?.querySelector('button') || els.q).focus();
+  }
+  renderSummary();
+}
+
+els.list.addEventListener('click', e => {
+  const goto = e.target.closest('[data-goto-next]');
+  if (goto) { gotoServiceDay(1); return; }
+  const b = e.target.closest('button[data-set]');
+  if (!b || b.disabled) return;
+  const li = b.closest('li'), p = personById(state.program, Number(li.dataset.id)), d = state.date;
+  const cur = getRecord(p, d);
+  let next = null;
+  if (b.getAttribute('aria-pressed') !== 'true') {
+    next = { s: b.dataset.set };
+    if (b.dataset.how) next.how = b.dataset.how;
+    if (next.s === 'A') next.r = (cur && cur.s === 'A' && cur.r) || '미확인';
+  }
+  putRecord(p, d, next);
+  refreshRow(li, p, `button[data-set="${b.dataset.set}"]${b.dataset.how ? `[data-how="${b.dataset.how}"]` : ''}`);
+});
+els.list.addEventListener('change', e => {
+  const s = e.target.closest('select[data-reason]');
+  if (!s) return;
+  const li = s.closest('li'), p = personById(state.program, Number(li.dataset.id));
+  putRecord(p, state.date, { ...getRecord(p, state.date), r: s.value });
+  refreshRow(li, p, 'select[data-reason]');
+});
+
+els.filters.addEventListener('click', e => {
+  const b = e.target.closest('[data-filter]');
+  if (!b) return;
+  state.filter = b.dataset.filter;
+  renderFilters(); renderList();
+  els.filters.querySelector(`[data-filter="${state.filter}"]`).focus();
+});
+
+els.q.addEventListener('input', () => { state.query = els.q.value; renderList(); });
+$('#quickForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const q = state.query.trim(), d = state.date, prog = state.program;
+  if (!q) { toast('이름이나 순번을 입력해 주세요'); return; }
+  if (!isCheckable(prog, d)) { toast('이날은 체크할 수 없어요'); return; }
+  const m = activePeople(prog, d).filter(p => matchQuery(p, q));
+  if (!m.length) { toast('찾는 분이 없어요'); return; }
+  if (m.length > 1) { toast(`${m.length}명이 찾아졌어요. 명단에서 골라 주세요`); return; }
+  const p = m[0], word = choices(prog, d)[0].text;
+  putRecord(p, d, { s: 'P' });
+  state.query = ''; els.q.value = '';
+  renderList(); renderSummary();
+  els.q.focus();
+  toast(`${p.no}번 ${p.name} 님 ${word} 체크했어요`);
+});
+
+els.extraCard.addEventListener('input', e => {
+  if (e.target.id !== 'paidInput') return;
+  extras.set(dkey(state.program, state.date), Math.max(0, parseInt(e.target.value, 10) || 0));
+  renderMealCard();
+});
+els.subNotice.addEventListener('click', e => {
+  const b = e.target.closest('[data-goto]');
+  if (!b) return;
+  setDate(parseYmd(b.dataset.goto));
+  $('#prevDay').focus();
+});
+
+els.confirmBtn.addEventListener('click', async () => {
+  const prog = state.program, d = state.date, n = dayCounts(prog, d), c = choices(prog, d);
+  const missWord = PROGRAMS[prog].delivery ? '부재' : c[1].text;
+  const ok = await ask('식수를 확정할까요?',
+    n.N ? `아직 체크하지 않은 ${n.N}명은 ${missWord}(으)로 기록되고 안부확인이 생겨요. 확정 뒤에 고친 내용은 기록으로 남아요.`
+        : `${d.getMonth() + 1}월 ${d.getDate()}일 식수는 ${n.meals}식이에요. 확정 뒤에 고친 내용은 기록으로 남아요.`,
+    '확정하기');
+  if (!ok) return;
+  for (const p of activePeople(prog, d)) {
+    if (!getRecord(p, d)) records.set(rkey(p, d), PROGRAMS[prog].delivery ? { s: 'A', r: '미확인', how: 'away' } : { s: 'A', r: '미확인' });
+  }
+  confirmed.add(dkey(prog, d));
+  syncAutoChecks(prog);
+  renderCheck();
+  toast(`식수를 확정했어요 · ${dayCounts(prog, d).meals}식`);
+});
+
+function setDate(d) { state.date = d; renderCheck(); }
+function gotoServiceDay(dir) {
+  let c = state.date;
+  for (let i = 0; i < 31; i++) { c = addDays(c, dir); if (dayType(state.program, c) !== 'off') { setDate(c); return; } }
+}
+$('#prevDay').addEventListener('click', () => gotoServiceDay(-1));
+$('#nextDay').addEventListener('click', () => gotoServiceDay(1));
+$('#todayBtn').addEventListener('click', () => setDate(TODAY));
+els.dateInput.addEventListener('change', () => { if (els.dateInput.value) setDate(parseYmd(els.dateInput.value)); });
+
+/* ───────── 급식 수령부 ───────── */
+function bookPeople() {
+  const first = new Date(state.bookY, state.bookM, 1), last = new Date(state.bookY, state.bookM + 1, 0);
+  return people[state.program]
+    .filter(p => dayDiff(last, p.start) >= 0 && (!p.end || dayDiff(p.end, first) >= 0))
+    .filter(p => state.bookFund === 'all' || p.fund === state.bookFund);
+}
+const cellMark = rec => rec ? (rec.s === 'P' ? '○' : '／') : '';
+const cellWord = rec => rec ? (rec.s === 'P' ? '수령' : '미수령') : '기록 없음';
+
+function renderBook() {
+  const prog = state.program, y = state.bookY, m = state.bookM;
+  const days = new Date(y, m + 1, 0).getDate(), rows = bookPeople();
+  els.monthLabel.textContent = `${y}년 ${m + 1}월`;
+
+  // 이번 달 집계 (오늘까지)
+  let work = 0, sub = 0, meals = 0;
+  for (let i = 1; i <= days; i++) {
+    const d = new Date(y, m, i);
+    if (dayDiff(d, TODAY) > 0) break;
+    const t = dayType(prog, d);
+    if (t === 'off') continue;
+    if (t === 'sub') sub++; else work++;
+    meals += dayCounts(prog, d).meals;
+  }
+  const svc = work + sub, workWord = PROGRAMS[prog].delivery ? '배달' : '식당';
+  els.bookStats.innerHTML = `
+    <div class="card"><p class="label">${m + 1}월 식수 (오늘까지)</p><p class="title">${meals.toLocaleString()}식</p></div>
+    <div class="card"><p class="label">급식일</p><p class="title">${svc}일</p><p>${workWord} ${work}일 · 대체식 ${sub}일</p></div>
+    <div class="card"><p class="label">하루 평균</p><p class="title">${svc ? Math.round(meals / svc) : 0}식</p></div>`;
+
+  let head = '<thead><tr><th scope="col" class="col-no">순번</th><th scope="col" class="col-name">성명</th>';
+  const foot = new Array(days + 1).fill(0);
+  for (let i = 1; i <= days; i++) {
+    const d = new Date(y, m, i), t = dayType(prog, d);
+    const mark = t === 'sub' ? '대' : t === 'special' ? '특' : '';
+    const typeWord = t === 'sub' ? '대체식일' : t === 'special' ? '특식일' : t === 'off' ? '급식 없는 날' : '';
+    head += `<th scope="col" class="${sameDay(d, TODAY) ? 'today' : ''}" aria-label="${i}일 ${WEEK[d.getDay()]}요일 ${typeWord}"><span class="d-num">${i}</span><span class="d-sub">${WEEK[d.getDay()]}${mark ? '·' + mark : ''}</span></th>`;
+  }
+  head += '<th scope="col">계</th></tr></thead>';
+
+  let body = '<tbody>';
+  for (const p of rows) {
+    let total = 0;
+    body += `<tr><td class="col-no">${p.no}</td><th scope="row" class="col-name">${esc(p.name)}</th>`;
+    for (let i = 1; i <= days; i++) {
+      const d = new Date(y, m, i), t = dayType(prog, d);
+      if (t === 'off' || !isActive(p, d)) { body += '<td class="off"></td>'; continue; }
+      const rec = getRecord(p, d);
+      if (rec && rec.s === 'P') { total++; foot[i]++; }
+      body += isCheckable(prog, d)
+        ? `<td><button type="button" class="cell-btn${rec && rec.s === 'A' ? ' is-a' : ''}" data-pid="${p.id}" data-day="${i}" aria-label="${esc(p.name)} ${m + 1}월 ${i}일 ${cellWord(rec)}">${cellMark(rec)}</button></td>`
+        : `<td>${cellMark(rec)}</td>`;
+    }
+    body += `<td class="total">${total}</td></tr>`;
+  }
+  body += '</tbody>';
+  let tf = '<tfoot><tr><td class="col-no"></td><th scope="row" class="col-name">계</th>';
+  for (let i = 1; i <= days; i++) tf += `<td>${dayType(prog, new Date(y, m, i)) === 'off' ? '' : foot[i] || ''}</td>`;
+  tf += `<td>${foot.reduce((s, v) => s + v, 0)}</td></tr></tfoot>`;
+
+  els.bookGrid.innerHTML = `<caption class="sr-only">${y}년 ${m + 1}월 ${PROGRAMS[prog].name} 급식 수령부</caption>${head}${body}${tf}`;
+}
+
+els.bookGrid.addEventListener('click', e => {
+  const b = e.target.closest('.cell-btn');
+  if (!b) return;
+  const p = personById(state.program, Number(b.dataset.pid)), d = new Date(state.bookY, state.bookM, Number(b.dataset.day));
+  const cur = getRecord(p, d);
+  const next = !cur ? { s: 'P' } : cur.s === 'P'
+    ? (PROGRAMS[p.prog].delivery ? { s: 'A', r: '미확인', how: 'away' } : { s: 'A', r: '미확인' })
+    : null;
+  putRecord(p, d, next);
+  renderBook(); renderBadges();
+  els.bookGrid.querySelector(`.cell-btn[data-pid="${p.id}"][data-day="${b.dataset.day}"]`)?.focus();
+});
+$('#prevMonth').addEventListener('click', () => { const d = new Date(state.bookY, state.bookM - 1, 1); state.bookY = d.getFullYear(); state.bookM = d.getMonth(); renderBook(); });
+$('#nextMonth').addEventListener('click', () => { const d = new Date(state.bookY, state.bookM + 1, 1); state.bookY = d.getFullYear(); state.bookM = d.getMonth(); renderBook(); });
+$('#fundSel').addEventListener('change', e => { state.bookFund = e.target.value; renderBook(); });
+$('#totalChk').addEventListener('change', e => { state.printTotals = e.target.checked; });
+
+/* 인쇄: 운영지침 별첨6 「급식 수령부」 — 순번·성명·1~31일, 쪽당 42명, 수령 ○ / 미수령 사선 */
+const SLASH = '<svg class="ps-x" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="10" x2="10" y2="0" vector-effect="non-scaling-stroke"/></svg>';
+function buildPrintSheet() {
+  const prog = state.program, y = state.bookY, m = state.bookM, days = new Date(y, m + 1, 0).getDate();
+  const rows = bookPeople(), PER = 42, pages = Math.max(1, Math.ceil(rows.length / PER));
+  const fundText = state.bookFund === 'all' ? '' : ` · ${state.bookFund === '시·구' ? '시·구 지원' : '자부담'}`;
+  const withTotal = state.printTotals;
+  const totals = new Array(32).fill(0);
+  let html = '';
+  for (let pg = 0; pg < pages; pg++) {
+    let cols = '<col class="c-no"><col class="c-name">' + '<col>'.repeat(31) + (withTotal ? '<col class="c-total">' : '');
+    let thead = '<tr><th>순번</th><th>성명</th>';
+    for (let i = 1; i <= 31; i++) thead += `<th>${i}</th>`;
+    thead += (withTotal ? '<th>계</th>' : '') + '</tr>';
+    let tbody = '';
+    for (let r = 0; r < PER; r++) {
+      const p = rows[pg * PER + r];
+      let tds = '', sum = 0;
+      for (let i = 1; i <= 31; i++) {
+        let cell = '';
+        if (p && i <= days) {
+          const d = new Date(y, m, i);
+          if (dayType(prog, d) !== 'off' && isActive(p, d)) {
+            const rec = getRecord(p, d);
+            if (rec && rec.s === 'P') { cell = '○'; sum++; totals[i]++; }
+            else if (rec) cell = SLASH;
+          }
+        }
+        tds += `<td>${cell}</td>`;
+      }
+      tbody += `<tr><td>${pg * PER + r + 1}</td><td class="ps-name">${p ? esc(p.name) : ''}</td>${tds}${withTotal ? `<td>${p ? sum : ''}</td>` : ''}</tr>`;
+    }
+    let tfoot = '';
+    if (withTotal && pg === pages - 1) {
+      tfoot = '<tfoot><tr><td></td><td>계</td>';
+      for (let i = 1; i <= 31; i++) tfoot += `<td>${i <= days && totals[i] ? totals[i] : ''}</td>`;
+      tfoot += `<td>${totals.reduce((s, v) => s + v, 0)}</td></tr></tfoot>`;
+    }
+    html += `<section class="ps-page">
+      <h1 class="ps-title">급식 수령부</h1>
+      <div class="ps-top">
+        <p class="ps-meta">(${PROGRAMS[prog].name}${fundText}) ${y}년 ${m + 1}월</p>
+        <table class="ps-legend"><tr><td>수령</td><td>○</td></tr><tr><td>미수령</td><td>${SLASH}</td></tr></table>
+      </div>
+      <table class="ps-table"><colgroup>${cols}</colgroup><thead>${thead}</thead><tbody>${tbody}</tbody>${tfoot}</table>
+      ${pages > 1 ? `<p class="ps-pageno">${pg + 1} / ${pages}</p>` : ''}
+    </section>`;
+  }
+  els.printSheet.innerHTML = html;
+}
+window.addEventListener('beforeprint', buildPrintSheet);
+$('#printBtn').addEventListener('click', () => { buildPrintSheet(); window.print(); });
+
+function csvCell(v) { const s = String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }
+$('#csvBtn').addEventListener('click', () => {
+  const prog = state.program, y = state.bookY, m = state.bookM, days = new Date(y, m + 1, 0).getDate();
+  const lines = [[`급식 수령부 (${PROGRAMS[prog].name}) ${y}년 ${m + 1}월`], ['순번', '성명', ...Array.from({ length: days }, (_, i) => String(i + 1)), '계']];
+  bookPeople().forEach((p, idx) => {
+    let sum = 0;
+    const cells = Array.from({ length: days }, (_, i) => {
+      const d = new Date(y, m, i + 1);
+      if (dayType(prog, d) === 'off' || !isActive(p, d)) return '';
+      const rec = getRecord(p, d);
+      if (rec && rec.s === 'P') sum++;
+      return cellMark(rec);
+    });
+    lines.push([state.bookFund === 'all' ? p.no : idx + 1, p.name, ...cells, sum]);
+  });
+  const csv = '﻿' + lines.map(r => r.map(csvCell).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `급식수령부_${PROGRAMS[prog].name}_${y}-${pad(m + 1)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('엑셀에서 열 수 있는 파일(CSV)로 내려받았어요');
+});
+
+/* ───────── 탭·사업·상단 ───────── */
+function setTab(tab) {
+  state.tab = tab;
+  for (const t of ['check', 'book']) {
+    const btn = $(`#tab-${t}`), on = t === tab;
+    btn.setAttribute('aria-selected', on);
+    btn.tabIndex = on ? 0 : -1;
+    $(`#panel-${t}`).hidden = !on;
+  }
+  if (tab === 'check') renderCheck(); else renderBook();
+}
+document.querySelector('.tabs').addEventListener('click', e => {
+  const b = e.target.closest('[role="tab"]');
+  if (b) setTab(b.id.replace('tab-', ''));
+});
+document.querySelector('.tabs').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  const next = state.tab === 'check' ? 'book' : 'check';
+  setTab(next);
+  $(`#tab-${next}`).focus();
+});
+els.programSwitch.addEventListener('click', e => {
+  const b = e.target.closest('[data-program]');
+  if (!b) return;
+  state.program = b.dataset.program; state.filter = 'all';
+  renderProgramSwitch();
+  els.programSwitch.querySelector(`[data-program="${state.program}"]`).focus();
+  if (state.tab === 'check') renderCheck(); else renderBook();
+});
+$('#headerSearch').addEventListener('submit', e => {
+  e.preventDefault();
+  state.query = $('#headerQ').value; els.q.value = state.query; state.filter = 'all';
+  setTab('check');
+  els.q.focus();
+});
+$('#bellBtn').addEventListener('click', () => {
+  if (state.tab !== 'check') setTab('check');
+  els.welfareCard.scrollIntoView({ block: 'center' });
+});
+
+renderProgramSwitch();
+setTab('check');
+})();
+</script>
+</body>
+</html>
