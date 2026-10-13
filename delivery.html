@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>배달 관리 - 오늘한끼</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  /* 배치 전용 스타일. 색·글꼴·모서리·그림자는 common.css 변수만 사용합니다. */
+  /* card-title, caption-text는 DESIGN.md 글꼴 표에는 있으나 common.css에 클래스가
+     아직 없어 같은 값으로 임시 정의했습니다. (디자인 시스템 추가 요청) */
+  .card-title { font: 700 17px/24px var(--font-sans); margin: 0; }
+  .caption-text { font: 600 12px/16px var(--font-sans); }
+
+  .service-nav { background: var(--cream-100); border-bottom: 1px solid var(--line); }
+  .service-nav .container { display: flex; align-items: center; gap: var(--space-6); min-height: 64px; flex-wrap: wrap; padding-top: var(--space-3); padding-bottom: var(--space-3); }
+  .service-nav .logo { font: 700 20px/1 var(--font-sans); color: var(--ink); text-decoration: none; }
+  .service-nav .menu { display: flex; gap: var(--space-5); list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
+  .service-nav .menu a { color: var(--ink-soft); text-decoration: none; font: 700 14px/1 var(--font-sans); padding: 10px 2px; border-bottom: 3px solid transparent; display: inline-block; }
+  .service-nav .menu a.active { color: var(--brand); border-bottom-color: var(--brand); }
+
+  .page-head { padding: var(--space-6) 0 var(--space-4); display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: var(--space-3); }
+  .reveal-row { display: flex; justify-content: flex-end; margin-bottom: var(--space-4); }
+
+  .sub-tabs { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-5); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .section-gap { margin-bottom: var(--space-4); }
+
+  .name-toggle { background: none; border: 0; padding: 0; font: inherit; color: var(--brand); cursor: pointer; text-decoration: underline; min-height: 44px; }
+
+  .delivery-row { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4) 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .delivery-row:first-of-type { border-top: 0; }
+  .delivery-row .info { flex: 1; min-width: 200px; }
+  .delivery-row .addr { color: var(--ink-muted); font-size: 13px; }
+  .delivery-row .note { color: var(--brand-deep); font-size: 13px; margin-top: 2px; }
+  .check-label { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; cursor: pointer; }
+  .check-label input[type=checkbox] { width: 22px; height: 22px; }
+
+  .driver-block { margin-bottom: var(--space-5); }
+  .driver-block-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding-bottom: var(--space-3); }
+
+  .form-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+
+  .list-plain { margin: 0; padding-left: 20px; }
+  .list-plain li { margin-bottom: 4px; }
+
+  @media (max-width: 600px) {
+    .page-head { align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<header class="service-nav">
+  <div class="container">
+    <a class="logo" href="#">오늘한끼</a>
+    <ul class="menu">
+      <li><a href="#">홈</a></li>
+      <li><a href="#">이용자</a></li>
+      <li><a href="#">출석·식수</a></li>
+      <li><a href="#">식단·일지</a></li>
+      <li><a href="#">검수·위생</a></li>
+      <li><a href="#" class="active" aria-current="page">배달</a></li>
+      <li><a href="#">예산·보고</a></li>
+    </ul>
+  </div>
+</header>
+
+<main class="container">
+
+  <div class="page-head">
+    <div>
+      <h1 class="display-m">배달 관리</h1>
+      <p class="caption-text" id="todayLabel" style="color:var(--ink-muted);margin:4px 0 0;"></p>
+    </div>
+  </div>
+
+  <div class="reveal-row">
+    <button type="button" class="btn btn-line" id="revealToggle">이름 전체 보기</button>
+  </div>
+
+  <nav class="sub-tabs" aria-label="배달 관리 화면 전환">
+    <button type="button" class="btn btn-dark tab-btn" data-tab="dashboard">대시보드</button>
+    <button type="button" class="btn btn-line tab-btn" data-tab="recipients">대상자 관리</button>
+    <button type="button" class="btn btn-line tab-btn" data-tab="drivers">배달원 관리</button>
+    <button type="button" class="btn btn-line tab-btn" data-tab="assignment">배달 배정·현황</button>
+  </nav>
+
+  <!-- 대시보드 -->
+  <section class="tab-panel active" id="tab-dashboard">
+    <div class="grid-auto section-gap" id="statGrid"></div>
+
+    <div class="card section-gap">
+      <h2 class="card-title">배달원별 오늘 진행 상황</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>배달원</th><th>담당 구역</th><th>진행</th></tr></thead>
+          <tbody id="dashDriverBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">미배정 대상자</h2>
+      <div id="dashUnassigned" style="margin-top:var(--space-3);"></div>
+    </div>
+  </section>
+
+  <!-- 대상자 관리 -->
+  <section class="tab-panel" id="tab-recipients">
+    <div class="card section-gap">
+      <h2 class="card-title" id="recipientFormTitle">대상자 등록</h2>
+      <form id="recipientForm" style="margin-top:var(--space-4);">
+        <input type="hidden" id="recipientId">
+        <div class="grid-auto section-gap">
+          <div class="field">
+            <label for="rName">이름 *</label>
+            <input class="input" type="text" id="rName" required>
+          </div>
+          <div class="field">
+            <label for="rArea">구역(동/마을) *</label>
+            <input class="input" type="text" id="rArea" placeholder="예: 행복동" required>
+          </div>
+          <div class="field">
+            <label for="rAddress">주소 *</label>
+            <input class="input" type="text" id="rAddress" placeholder="상세 주소" required>
+          </div>
+          <div class="field">
+            <label for="rPhone">연락처</label>
+            <input class="input" type="text" id="rPhone" placeholder="010-0000-0000">
+          </div>
+          <div class="field">
+            <label for="rDriver">담당 배달원</label>
+            <select class="input" id="rDriver"><option value="">미배정</option></select>
+          </div>
+        </div>
+        <div class="field section-gap">
+          <label for="rNote">특이사항 (알레르기, 출입 방법, 반려동물 등)</label>
+          <textarea class="input" id="rNote" style="min-height:70px;" placeholder="예: 대문 비밀번호 1234, 계단 3층, 개 조심"></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">대상자 저장</button>
+          <button type="button" class="btn btn-line" id="recipientFormCancel" style="display:none;">취소</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">대상자 목록 <span class="caption-text" id="recipientCountSub" style="color:var(--ink-muted);font-weight:400;"></span></h2>
+      <div class="grid-auto section-gap" style="margin-top:var(--space-4);">
+        <div class="field">
+          <label for="recipientSearch">검색</label>
+          <input class="input" type="text" id="recipientSearch" placeholder="이름, 구역, 주소로 검색">
+        </div>
+        <div class="field">
+          <label for="recipientFilterDriver">배달원</label>
+          <select class="input" id="recipientFilterDriver"><option value="">전체 배달원</option></select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>이름</th><th>구역</th><th>주소</th><th>연락처</th><th>배정 상태</th><th>특이사항</th><th></th></tr>
+          </thead>
+          <tbody id="recipientTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 배달원 관리 -->
+  <section class="tab-panel" id="tab-drivers">
+    <div class="card section-gap">
+      <h2 class="card-title" id="driverFormTitle">배달원 등록</h2>
+      <form id="driverForm" style="margin-top:var(--space-4);">
+        <input type="hidden" id="driverId">
+        <div class="grid-auto section-gap">
+          <div class="field">
+            <label for="dName">이름 *</label>
+            <input class="input" type="text" id="dName" required>
+          </div>
+          <div class="field">
+            <label for="dPhone">연락처</label>
+            <input class="input" type="text" id="dPhone" placeholder="010-0000-0000">
+          </div>
+          <div class="field">
+            <label for="dArea">담당 구역</label>
+            <input class="input" type="text" id="dArea" placeholder="예: 행복동, 사랑동 (쉼표로 구분)">
+          </div>
+          <div class="field">
+            <label for="dVehicle">이동수단</label>
+            <input class="input" type="text" id="dVehicle" placeholder="예: 다마스, 도보, 자전거">
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">배달원 저장</button>
+          <button type="button" class="btn btn-line" id="driverFormCancel" style="display:none;">취소</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">배달원 목록 <span class="caption-text" id="driverCountSub" style="color:var(--ink-muted);font-weight:400;"></span></h2>
+      <div class="table-wrap" style="margin-top:var(--space-4);">
+        <table>
+          <thead>
+            <tr><th>이름</th><th>연락처</th><th>담당 구역</th><th>이동수단</th><th>배정 인원</th><th></th></tr>
+          </thead>
+          <tbody id="driverTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 배달 배정 및 현황 -->
+  <section class="tab-panel" id="tab-assignment">
+    <div class="card">
+      <div class="driver-block-head">
+        <h2 class="card-title">배달 배정 현황</h2>
+        <button type="button" class="btn btn-primary" id="autoAssignBtn">구역 기준 자동 배정하기</button>
+      </div>
+      <div id="assignmentBody" style="margin-top:var(--space-2);"></div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  const LS_RECIPIENTS = "smp08_delivery_recipients";
+  const LS_DRIVERS = "smp08_delivery_drivers";
+  const logKey = () => "smp08_delivery_log_" + todayStr();
+
+  let showFull = false;
+
+  function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function timeStr() {
+    const d = new Date();
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+  function load(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+  function save(key, value) {
+    localStorage.setItem(key, JSON.stringify(value));
+  }
+  function escapeHtml(str) {
+    return String(str || "").replace(/[&<>"']/g, c => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  }
+  function maskName(name) {
+    const trimmed = (name || "").trim();
+    if (!trimmed) return "";
+    return trimmed[0] + "○○ 님";
+  }
+  function displayName(name) {
+    return escapeHtml(showFull ? name + " 님" : maskName(name));
+  }
+
+  const seedDrivers = [
+    { id: uid(), name: "김배달", phone: "010-1234-5678", area: "행복동, 사랑동", vehicle: "다마스" },
+    { id: uid(), name: "이운반", phone: "010-2222-3333", area: "희망동", vehicle: "도보" }
+  ];
+  let drivers = load(LS_DRIVERS, seedDrivers);
+
+  const seedRecipients = drivers.length ? [
+    { id: uid(), name: "박말순", area: "행복동", address: "행복로 12길 3", phone: "010-0001-0001", note: "계단 3층, 초인종 고장으로 전화 후 방문", driverId: drivers[0].id },
+    { id: uid(), name: "최정자", area: "사랑동", address: "사랑로 45", phone: "", note: "큰 개 있음, 대문 밖 보관함 이용", driverId: drivers[0].id },
+    { id: uid(), name: "정영수", area: "희망동", address: "희망길 8-2", phone: "010-0003-0003", note: "", driverId: "" }
+  ] : [];
+  let recipients = load(LS_RECIPIENTS, seedRecipients);
+
+  if (!localStorage.getItem(LS_DRIVERS)) save(LS_DRIVERS, drivers);
+  if (!localStorage.getItem(LS_RECIPIENTS)) save(LS_RECIPIENTS, recipients);
+
+  let dailyLog = load(logKey(), {});
+
+  function saveRecipients() { save(LS_RECIPIENTS, recipients); }
+  function saveDrivers() { save(LS_DRIVERS, drivers); }
+  function saveLog() { save(logKey(), dailyLog); }
+
+  function driverName(id) {
+    const d = drivers.find(x => x.id === id);
+    return d ? d.name : "";
+  }
+  function assignedCount(driverId) {
+    return recipients.filter(r => r.driverId === driverId).length;
+  }
+
+  // ---------- 이름 전체 보기 토글 ----------
+  const revealToggle = document.getElementById("revealToggle");
+  revealToggle.addEventListener("click", () => {
+    showFull = !showFull;
+    revealToggle.textContent = showFull ? "이름 가리기" : "이름 전체 보기";
+    renderRecipients();
+    renderAssignment();
+    renderDashboard();
+  });
+
+  // ---------- 화면 전환 ----------
+  const tabButtons = document.querySelectorAll(".tab-btn");
+  tabButtons.forEach(btn => {
+    btn.addEventListener("click", () => {
+      tabButtons.forEach(b => { b.classList.remove("btn-dark"); b.classList.add("btn-line"); });
+      btn.classList.remove("btn-line");
+      btn.classList.add("btn-dark");
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      if (btn.dataset.tab === "dashboard") renderDashboard();
+      if (btn.dataset.tab === "assignment") renderAssignment();
+    });
+  });
+  tabButtons[0].classList.remove("btn-line");
+  tabButtons[0].classList.add("btn-dark");
+
+  // ---------- 대상자 관리 ----------
+  const recipientForm = document.getElementById("recipientForm");
+  const recipientFormCancel = document.getElementById("recipientFormCancel");
+
+  function fillDriverSelects() {
+    const selects = [document.getElementById("rDriver"), document.getElementById("recipientFilterDriver")];
+    selects.forEach(sel => {
+      const keepValue = sel.value;
+      const isFilter = sel.id === "recipientFilterDriver";
+      sel.innerHTML = isFilter ? '<option value="">전체 배달원</option>' : '<option value="">미배정</option>';
+      drivers.forEach(d => {
+        const opt = document.createElement("option");
+        opt.value = d.id;
+        opt.textContent = d.name;
+        sel.appendChild(opt);
+      });
+      sel.value = keepValue;
+    });
+  }
+
+  recipientForm.addEventListener("submit", e => {
+    e.preventDefault();
+    const id = document.getElementById("recipientId").value;
+    const data = {
+      name: document.getElementById("rName").value.trim(),
+      area: document.getElementById("rArea").value.trim(),
+      address: document.getElementById("rAddress").value.trim(),
+      phone: document.getElementById("rPhone").value.trim(),
+      driverId: document.getElementById("rDriver").value,
+      note: document.getElementById("rNote").value.trim()
+    };
+    if (!data.name || !data.area || !data.address) return;
+
+    if (id) {
+      const idx = recipients.findIndex(r => r.id === id);
+      if (idx > -1) recipients[idx] = { ...recipients[idx], ...data };
+    } else {
+      recipients.push({ id: uid(), ...data });
+    }
+    saveRecipients();
+    resetRecipientForm();
+    renderRecipients();
+    renderDashboard();
+  });
+
+  recipientFormCancel.addEventListener("click", resetRecipientForm);
+
+  function resetRecipientForm() {
+    recipientForm.reset();
+    document.getElementById("recipientId").value = "";
+    document.getElementById("recipientFormTitle").textContent = "대상자 등록";
+    recipientFormCancel.style.display = "none";
+  }
+
+  function editRecipient(id) {
+    const r = recipients.find(x => x.id === id);
+    if (!r) return;
+    document.getElementById("recipientId").value = r.id;
+    document.getElementById("rName").value = r.name;
+    document.getElementById("rArea").value = r.area;
+    document.getElementById("rAddress").value = r.address;
+    document.getElementById("rPhone").value = r.phone;
+    document.getElementById("rDriver").value = r.driverId || "";
+    document.getElementById("rNote").value = r.note;
+    document.getElementById("recipientFormTitle").textContent = "대상자 정보 수정";
+    recipientFormCancel.style.display = "inline-flex";
+    document.getElementById("tab-recipients").scrollIntoView({ behavior: "smooth" });
+  }
+
+  function deleteRecipient(id) {
+    if (!confirm("이 대상자를 삭제할까요?")) return;
+    recipients = recipients.filter(r => r.id !== id);
+    saveRecipients();
+    renderRecipients();
+    renderDashboard();
+  }
+
+  document.getElementById("recipientSearch").addEventListener("input", renderRecipients);
+  document.getElementById("recipientFilterDriver").addEventListener("change", renderRecipients);
+
+  function renderRecipients() {
+    fillDriverSelects();
+    const keyword = document.getElementById("recipientSearch").value.trim().toLowerCase();
+    const filterDriver = document.getElementById("recipientFilterDriver").value;
+    const tbody = document.getElementById("recipientTableBody");
+    tbody.innerHTML = "";
+
+    const filtered = recipients.filter(r => {
+      const matchKeyword = !keyword || [r.name, r.area, r.address].some(v => (v || "").toLowerCase().includes(keyword));
+      const matchDriver = !filterDriver || r.driverId === filterDriver;
+      return matchKeyword && matchDriver;
+    });
+
+    document.getElementById("recipientCountSub").textContent = "전체 " + recipients.length + "명 중 " + filtered.length + "명 표시";
+
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="caption-text" style="color:var(--ink-muted);padding:var(--space-4) 0;">등록된 대상자가 없습니다.</td></tr>';
+      return;
+    }
+
+    filtered.forEach(r => {
+      const chip = r.driverId
+        ? '<span class="chip chip-ok">' + escapeHtml(driverName(r.driverId)) + '</span>'
+        : '<span class="chip chip-none">미배정</span>';
+      const tr = document.createElement("tr");
+      tr.innerHTML =
+        '<td>' + displayName(r.name) + '</td>' +
+        '<td>' + escapeHtml(r.area) + '</td>' +
+        '<td>' + escapeHtml(r.address) + '</td>' +
+        '<td>' + escapeHtml(r.phone) + '</td>' +
+        '<td>' + chip + '</td>' +
+        '<td>' + escapeHtml(r.note) + '</td>' +
+        '<td style="white-space:nowrap;">' +
+          '<button type="button" class="btn btn-line" style="padding:0 12px;" data-edit="' + r.id + '">수정</button> ' +
+          '<button type="button" class="btn btn-line" style="padding:0 12px;color:var(--danger-fg);" data-del="' + r.id + '">삭제</button>' +
+        '</td>';
+      tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll("[data-edit]").forEach(b => b.addEventListener("click", () => editRecipient(b.dataset.edit)));
+    tbody.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => deleteRecipient(b.dataset.del)));
+  }
+
+  // ---------- 배달원 관리 ----------
+  const driverForm = document.getElementById("driverForm");
+  const driverFormCancel = document.getElementById("driverFormCancel");
+
+  driverForm.addEventListener("submit", e => {
+    e.preventDefault();
+    const id = document.getElementById("driverId").value;
+    const data = {
+      name: document.getElementById("dName").value.trim(),
+      phone: document.getElementById("dPhone").value.trim(),
+      area: document.getElementById("dArea").value.trim(),
+      vehicle: document.getElementById("dVehicle").value.trim()
+    };
+    if (!data.name) return;
+
+    if (id) {
+      const idx = drivers.findIndex(d => d.id === id);
+      if (idx > -1) drivers[idx] = { ...drivers[idx], ...data };
+    } else {
+      drivers.push({ id: uid(), ...data });
+    }
+    saveDrivers();
+    resetDriverForm();
+    renderDrivers();
+    renderRecipients();
+    renderDashboard();
+  });
+
+  driverFormCancel.addEventListener("click", resetDriverForm);
+
+  function resetDriverForm() {
+    driverForm.reset();
+    document.getElementById("driverId").value = "";
+    document.getElementById("driverFormTitle").textContent = "배달원 등록";
+    driverFormCancel.style.display = "none";
+  }
+
+  function editDriver(id) {
+    const d = drivers.find(x => x.id === id);
+    if (!d) return;
+    document.getElementById("driverId").value = d.id;
+    document.getElementById("dName").value = d.name;
+    document.getElementById("dPhone").value = d.phone;
+    document.getElementById("dArea").value = d.area;
+    document.getElementById("dVehicle").value = d.vehicle;
+    document.getElementById("driverFormTitle").textContent = "배달원 정보 수정";
+    driverFormCancel.style.display = "inline-flex";
+    document.getElementById("tab-drivers").scrollIntoView({ behavior: "smooth" });
+  }
+
+  function deleteDriver(id) {
+    const count = assignedCount(id);
+    if (count > 0 && !confirm("이 배달원에게 배정된 대상자가 " + count + "명 있습니다. 미배정 상태로 변경하고 삭제할까요?")) return;
+    recipients.forEach(r => { if (r.driverId === id) r.driverId = ""; });
+    drivers = drivers.filter(d => d.id !== id);
+    saveDrivers();
+    saveRecipients();
+    renderDrivers();
+    renderRecipients();
+    renderDashboard();
+  }
+
+  function renderDrivers() {
+    const tbody = document.getElementById("driverTableBody");
+    document.getElementById("driverCountSub").textContent = "총 " + drivers.length + "명";
+
+    if (!drivers.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="caption-text" style="color:var(--ink-muted);padding:var(--space-4) 0;">등록된 배달원이 없습니다.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = "";
+    drivers.forEach(d => {
+      const tr = document.createElement("tr");
+      tr.innerHTML =
+        '<td>' + escapeHtml(d.name) + '</td>' +
+        '<td>' + escapeHtml(d.phone) + '</td>' +
+        '<td>' + escapeHtml(d.area) + '</td>' +
+        '<td>' + escapeHtml(d.vehicle) + '</td>' +
+        '<td>' + assignedCount(d.id) + '명</td>' +
+        '<td style="white-space:nowrap;">' +
+          '<button type="button" class="btn btn-line" style="padding:0 12px;" data-edit="' + d.id + '">수정</button> ' +
+          '<button type="button" class="btn btn-line" style="padding:0 12px;color:var(--danger-fg);" data-del="' + d.id + '">삭제</button>' +
+        '</td>';
+      tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll("[data-edit]").forEach(b => b.addEventListener("click", () => editDriver(b.dataset.edit)));
+    tbody.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => deleteDriver(b.dataset.del)));
+  }
+
+  // ---------- 배달 배정 및 현황 ----------
+  document.getElementById("autoAssignBtn").addEventListener("click", () => {
+    let changed = 0;
+    recipients.forEach(r => {
+      if (r.driverId) return;
+      const match = drivers.find(d => (d.area || "").split(",").map(s => s.trim()).includes(r.area));
+      if (match) { r.driverId = match.id; changed++; }
+    });
+    if (changed) saveRecipients();
+    renderAssignment();
+    renderRecipients();
+    renderDashboard();
+  });
+
+  function toggleDelivered(id, checked) {
+    if (checked) {
+      dailyLog[id] = { delivered: true, time: timeStr() };
+    } else {
+      delete dailyLog[id];
+    }
+    saveLog();
+    renderAssignment();
+    renderDashboard();
+  }
+
+  function assignFromRow(recipientId, driverId) {
+    const r = recipients.find(x => x.id === recipientId);
+    if (!r) return;
+    r.driverId = driverId;
+    saveRecipients();
+    renderAssignment();
+    renderRecipients();
+    renderDashboard();
+  }
+
+  function renderAssignment() {
+    dailyLog = load(logKey(), {});
+    const body = document.getElementById("assignmentBody");
+    body.innerHTML = "";
+
+    if (!drivers.length) {
+      body.innerHTML = '<p class="caption-text" style="color:var(--ink-muted);">먼저 배달원 관리 화면에서 배달원을 등록해주세요.</p>';
+      return;
+    }
+
+    drivers.forEach(d => {
+      const list = recipients.filter(r => r.driverId === d.id);
+      const doneCount = list.filter(r => dailyLog[r.id] && dailyLog[r.id].delivered).length;
+
+      const block = document.createElement("div");
+      block.className = "driver-block";
+
+      const head = document.createElement("div");
+      head.className = "driver-block-head";
+      head.innerHTML =
+        '<div><strong>' + escapeHtml(d.name) + '</strong> <span class="caption-text" style="color:var(--ink-muted);">' +
+        escapeHtml(d.vehicle || "") + (d.vehicle ? " · " : "") + escapeHtml(d.phone || "") + '</span></div>' +
+        '<span class="chip ' + (list.length && doneCount === list.length ? "chip-ok" : "chip-none") + '">오늘 완료 ' + doneCount + ' / ' + list.length + '</span>';
+      block.appendChild(head);
+
+      if (!list.length) {
+        const empty = document.createElement("p");
+        empty.className = "caption-text";
+        empty.style.color = "var(--ink-muted)";
+        empty.textContent = "배정된 대상자가 없습니다.";
+        block.appendChild(empty);
+      }
+
+      list.forEach(r => {
+        const done = dailyLog[r.id] && dailyLog[r.id].delivered;
+        const row = document.createElement("div");
+        row.className = "delivery-row";
+        row.innerHTML =
+          '<div class="info"><div><strong>' + displayName(r.name) + '</strong></div>' +
+          '<div class="addr">' + escapeHtml(r.area) + ' · ' + escapeHtml(r.address) + '</div>' +
+          (r.note ? '<div class="note">' + escapeHtml(r.note) + '</div>' : '') + '</div>' +
+          '<span class="chip ' + (done ? "chip-ok" : "chip-none") + '">' + (done ? "완료 " + escapeHtml(dailyLog[r.id].time) : "대기") + '</span>' +
+          '<label class="check-label"><input type="checkbox" data-check="' + r.id + '" ' + (done ? "checked" : "") + '> 배달완료</label>';
+        block.appendChild(row);
+      });
+
+      body.appendChild(block);
+    });
+
+    const unassigned = recipients.filter(r => !r.driverId);
+    const unassignedBlock = document.createElement("div");
+    unassignedBlock.className = "driver-block";
+    unassignedBlock.innerHTML = '<div class="driver-block-head"><strong>미배정</strong><span class="chip chip-warn">' + unassigned.length + '명</span></div>';
+    if (!unassigned.length) {
+      unassignedBlock.innerHTML += '<p class="caption-text" style="color:var(--ink-muted);">미배정 대상자가 없습니다.</p>';
+    } else {
+      unassigned.forEach(r => {
+        const row = document.createElement("div");
+        row.className = "delivery-row";
+        const options = ['<option value="">배달원 선택</option>'].concat(
+          drivers.map(d => '<option value="' + d.id + '">' + escapeHtml(d.name) + '</option>')
+        ).join("");
+        row.innerHTML =
+          '<div class="info"><div><strong>' + displayName(r.name) + '</strong></div>' +
+          '<div class="addr">' + escapeHtml(r.area) + ' · ' + escapeHtml(r.address) + '</div></div>' +
+          '<select class="input" data-assign="' + r.id + '" style="max-width:180px;">' + options + '</select>';
+        unassignedBlock.appendChild(row);
+      });
+    }
+    body.appendChild(unassignedBlock);
+
+    body.querySelectorAll("[data-check]").forEach(cb => {
+      cb.addEventListener("change", () => toggleDelivered(cb.dataset.check, cb.checked));
+    });
+    body.querySelectorAll("[data-assign]").forEach(sel => {
+      sel.addEventListener("change", () => { if (sel.value) assignFromRow(sel.dataset.assign, sel.value); });
+    });
+  }
+
+  // ---------- 대시보드 ----------
+  function statCard(label, value, variant) {
+    const cls = variant === "yellow" ? "card-yellow" : variant === "purple" ? "card-purple" : "card";
+    const capColor = (variant === "yellow" || variant === "purple") ? "inherit" : "var(--ink-muted)";
+    return '<div class="' + cls + '">' +
+      '<p style="margin:0 0 4px;font:600 12px/16px var(--font-sans);color:' + capColor + ';">' + label + '</p>' +
+      '<p class="display-m" style="margin:0;">' + value + '</p>' +
+      '</div>';
+  }
+
+  function renderDashboard() {
+    dailyLog = load(logKey(), {});
+    const total = recipients.length;
+    const driverTotal = drivers.length;
+    const unassigned = recipients.filter(r => !r.driverId).length;
+    const deliveredToday = recipients.filter(r => dailyLog[r.id] && dailyLog[r.id].delivered).length;
+    const rate = total ? Math.round((deliveredToday / total) * 100) : 0;
+
+    document.getElementById("statGrid").innerHTML =
+      statCard("전체 대상자", total + "명") +
+      statCard("배달원", driverTotal + "명") +
+      statCard("미배정 인원", unassigned + "명", "yellow") +
+      statCard("오늘 배달 완료율", rate + "%", "purple");
+
+    document.getElementById("todayLabel").textContent = todayStr() + " 기준";
+
+    const driverBody = document.getElementById("dashDriverBody");
+    if (!drivers.length) {
+      driverBody.innerHTML = '<tr><td colspan="3" class="caption-text" style="color:var(--ink-muted);padding:var(--space-4) 0;">등록된 배달원이 없습니다.</td></tr>';
+    } else {
+      driverBody.innerHTML = drivers.map(d => {
+        const list = recipients.filter(r => r.driverId === d.id);
+        const done = list.filter(r => dailyLog[r.id] && dailyLog[r.id].delivered).length;
+        const chipClass = list.length && done === list.length ? "chip-ok" : (done > 0 ? "chip-warn" : "chip-none");
+        return '<tr><td>' + escapeHtml(d.name) + '</td><td>' + escapeHtml(d.area) + '</td>' +
+          '<td><span class="chip ' + chipClass + '">' + done + ' / ' + list.length + ' 완료</span></td></tr>';
+      }).join("");
+    }
+
+    const unassignedList = recipients.filter(r => !r.driverId);
+    const unassignedBox = document.getElementById("dashUnassigned");
+    if (!unassignedList.length) {
+      unassignedBox.innerHTML = '<p class="caption-text" style="color:var(--ink-muted);">미배정 대상자가 없습니다.</p>';
+    } else {
+      unassignedBox.innerHTML = '<ul class="list-plain">' +
+        unassignedList.map(r => '<li>' + displayName(r.name) + ' · ' + escapeHtml(r.area) + '</li>').join("") +
+        '</ul>';
+    }
+  }
+
+  // ---------- 초기화 ----------
+  fillDriverSelects();
+  renderRecipients();
+  renderDrivers();
+  renderAssignment();
+  renderDashboard();
+
+})();
+</script>
+</body>
+</html>
