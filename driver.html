@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>오늘 배달 현황 - 오늘한끼</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  /* 배치 전용 스타일. 색·글꼴·모서리·그림자는 common.css 변수만 사용합니다. */
+  .card-title { font: 700 17px/24px var(--font-sans); margin: 0; }
+  .caption-text { font: 600 12px/16px var(--font-sans); }
+
+  .top-bar { background: var(--cream-100); border-bottom: 1px solid var(--line); }
+  .top-bar .container { min-height: 64px; display: flex; align-items: center; padding-top: var(--space-3); padding-bottom: var(--space-3); }
+  .top-bar .logo { font: 700 20px/1 var(--font-sans); color: var(--ink); }
+
+  .page-head { padding: var(--space-6) 0 var(--space-4); }
+  .notice { margin-bottom: var(--space-5); }
+
+  .driver-block { margin-bottom: var(--space-5); }
+  .driver-block-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding-bottom: var(--space-3); }
+
+  .delivery-row { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4) 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .delivery-row:first-of-type { border-top: 0; }
+  .delivery-row .info { flex: 1; min-width: 200px; }
+  .delivery-row .addr { color: var(--ink-muted); font-size: 13px; }
+  .delivery-row .note { color: var(--brand-deep); font-size: 13px; margin-top: 2px; }
+  .check-label { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; cursor: pointer; }
+  .check-label input[type=checkbox] { width: 22px; height: 22px; }
+
+  .filter-row { margin-bottom: var(--space-5); max-width: 320px; }
+</style>
+</head>
+<body>
+
+<header class="top-bar">
+  <div class="container">
+    <span class="logo">오늘한끼 · 배달원용</span>
+  </div>
+</header>
+
+<main class="container">
+  <div class="page-head">
+    <h1 class="display-m">오늘 배달 현황</h1>
+    <p class="caption-text" id="todayLabel" style="color:var(--ink-muted);margin:4px 0 0;"></p>
+  </div>
+
+  <div class="card notice">
+    <p style="margin:0;">이 화면은 오늘 나에게 배정된 배달지를 확인하고, 배달을 마치면 <strong>배달완료</strong>에 체크하는 화면이에요.</p>
+    <p class="caption-text" style="color:var(--ink-muted);margin:var(--space-2) 0 0;">길찾기 출발지: 서대문노인종합복지관 (서울특별시 서대문구 독립문로8길 57)</p>
+  </div>
+
+  <div class="field filter-row">
+    <label for="driverFilter">내 배달 목록만 보기</label>
+    <select class="input" id="driverFilter"></select>
+  </div>
+
+  <div id="assignmentBody"></div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  const LS_RECIPIENTS = "smp08_delivery_recipients";
+  const LS_DRIVERS = "smp08_delivery_drivers";
+  const logKey = () => "smp08_delivery_log_" + todayStr();
+
+  function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function timeStr() {
+    const d = new Date();
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+  function load(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+  function save(key, value) {
+    localStorage.setItem(key, JSON.stringify(value));
+  }
+  function escapeHtml(str) {
+    return String(str || "").replace(/[&<>"']/g, c => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  }
+
+  const ORIGIN_ADDRESS = "서울특별시 서대문구 독립문로8길 57";
+  function mapsDirectionsUrl(destination) {
+    const params = new URLSearchParams({ api: "1", origin: ORIGIN_ADDRESS, destination: destination, travelmode: "driving" });
+    return "https://www.google.com/maps/dir/?" + params.toString();
+  }
+
+  const drivers = load(LS_DRIVERS, []);
+  const recipients = load(LS_RECIPIENTS, []);
+  let dailyLog = load(logKey(), {});
+
+  document.getElementById("todayLabel").textContent = todayStr() + " 기준";
+
+  const filterSel = document.getElementById("driverFilter");
+  filterSel.innerHTML = '<option value="">전체 배달원 보기</option>' +
+    drivers.map(d => '<option value="' + d.id + '">' + escapeHtml(d.name) + '</option>').join("");
+  filterSel.addEventListener("change", renderAssignment);
+
+  function toggleDelivered(id, checked) {
+    if (checked) {
+      dailyLog[id] = { delivered: true, time: timeStr() };
+    } else {
+      delete dailyLog[id];
+    }
+    save(logKey(), dailyLog);
+    renderAssignment();
+  }
+
+  function renderAssignment() {
+    dailyLog = load(logKey(), {});
+    const body = document.getElementById("assignmentBody");
+    body.innerHTML = "";
+
+    if (!drivers.length) {
+      body.innerHTML = '<div class="card"><p class="caption-text" style="color:var(--ink-muted);">아직 등록된 배달원이 없어요. 관리자 화면(delivery.html)에서 먼저 등록해주세요.</p></div>';
+      return;
+    }
+
+    const selected = filterSel.value;
+    const targetDrivers = selected ? drivers.filter(d => d.id === selected) : drivers;
+
+    targetDrivers.forEach(d => {
+      const list = recipients.filter(r => r.driverId === d.id);
+      const doneCount = list.filter(r => dailyLog[r.id] && dailyLog[r.id].delivered).length;
+
+      const card = document.createElement("div");
+      card.className = "card driver-block";
+
+      const head = document.createElement("div");
+      head.className = "driver-block-head";
+      head.innerHTML =
+        '<div><strong>' + escapeHtml(d.name) + '</strong> <span class="caption-text" style="color:var(--ink-muted);">' +
+        escapeHtml(d.vehicle || "") + (d.vehicle ? " · " : "") + escapeHtml(d.phone || "") + '</span></div>' +
+        '<span class="chip ' + (list.length && doneCount === list.length ? "chip-ok" : "chip-none") + '">오늘 완료 ' + doneCount + ' / ' + list.length + '</span>';
+      card.appendChild(head);
+
+      if (!list.length) {
+        const empty = document.createElement("p");
+        empty.className = "caption-text";
+        empty.style.color = "var(--ink-muted)";
+        empty.textContent = "배정된 배달지가 없습니다.";
+        card.appendChild(empty);
+      }
+
+      list.forEach(r => {
+        const done = dailyLog[r.id] && dailyLog[r.id].delivered;
+        const row = document.createElement("div");
+        row.className = "delivery-row";
+        row.innerHTML =
+          '<div class="info"><div><strong>' + escapeHtml(r.name) + ' 님</strong></div>' +
+          '<div class="addr">' + escapeHtml(r.area) + ' · ' + escapeHtml(r.address) + '</div>' +
+          (r.phone ? '<div class="addr">' + escapeHtml(r.phone) + '</div>' : '') +
+          (r.note ? '<div class="note">' + escapeHtml(r.note) + '</div>' : '') + '</div>' +
+          '<span class="chip ' + (done ? "chip-ok" : "chip-none") + '">' + (done ? "완료 " + escapeHtml(dailyLog[r.id].time) : "대기") + '</span>' +
+          '<a class="btn btn-line" style="padding:0 12px;" target="_blank" rel="noopener" href="' + mapsDirectionsUrl(r.area + " " + r.address) + '">길찾기</a>' +
+          '<label class="check-label"><input type="checkbox" data-check="' + r.id + '" ' + (done ? "checked" : "") + '> 배달완료</label>';
+        card.appendChild(row);
+      });
+
+      body.appendChild(card);
+    });
+
+    body.querySelectorAll("[data-check]").forEach(cb => {
+      cb.addEventListener("change", () => toggleDelivered(cb.dataset.check, cb.checked));
+    });
+  }
+
+  renderAssignment();
+
+})();
+</script>
+</body>
+</html>
