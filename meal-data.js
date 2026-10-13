@@ -114,6 +114,10 @@ function makePeople(prog, count, ageMin, ageMax) {
       cls: r < 0.6 ? '수급자' : r < 0.85 ? '차상위' : '기타',
       fund: rand() < 0.85 ? '시·구' : '자부담',
       start: addDays(TODAY, -(300 + Math.floor(rand() * 900))), end: null, plan: null,
+      // 사람마다 다른 출석 습관 (분석용 가짜 값): 평소 출석률, 자주 빠지는 요일
+      rate: rand() < 0.12 ? 0.55 + rand() * 0.2 : 0.88 + rand() * 0.1,
+      weakDay: rand() < 0.2 ? 1 + Math.floor(rand() * 5) : null,
+      decline: null,
     });
   }
 }
@@ -127,6 +131,7 @@ D[7].start = addDays(TODAY, -6);                                                
 D[20].end = addDays(TODAY, -4); D[20].endReason = '시설입소';                           // 이번 달 종료
 D[33].name = D[4].name; D[33].age = D[4].age + 5;                                        // 동명이인
 D[11].plan = { from: addDays(TODAY, -5), to: addDays(TODAY, 6), reason: '입원' };         // 사전 결석
+[30, 41, 55].forEach(i => { D[i].decline = addDays(TODAY, -28); D[i].rate = 0.95; });     // 최근 4주 사이 출석이 줄어든 분
 
 // 가짜 연락처: 가운데 번호를 0000으로 둬서 실제 번호와 섞이지 않게 해요
 function contactOf(p) {
@@ -296,8 +301,10 @@ function timelineOf(prog, pid) {
 }
 
 /* ───────── 보관 (가짜 데이터: 이 탭의 sessionStorage) ───────── */
-const STORE_KEY = `oneulhanggi-attendance-demo-v2|${ymd(TODAY)}`;
+const STORE_KEY = `oneulhanggi-attendance-demo-v3|${ymd(TODAY)}`;
+let version = 0;                       // 기록이 바뀔 때마다 1씩 늘어요 (집계 화면이 다시 계산할지 판단)
 function save() {
+  version++;
   try {
     sessionStorage.setItem(STORE_KEY, JSON.stringify({
       records: [...records], confirmed: [...confirmed], extras: [...extras],
@@ -326,12 +333,23 @@ function reset() {
 }
 
 /* ───────── 처음 가짜 데이터 만들기 ───────── */
-// 계절에 따라 출석이 조금씩 달라요 (겨울·한여름에 낮게)
-const SEASON = [0.86, 0.87, 0.9, 0.92, 0.93, 0.92, 0.89, 0.88, 0.92, 0.93, 0.92, 0.9];
+// 계절에 따라 출석이 조금씩 달라요 (겨울·한여름에 낮게). 평균 0.91 기준 비율
+const SEASON = [0.86, 0.87, 0.9, 0.92, 0.93, 0.92, 0.89, 0.88, 0.92, 0.93, 0.92, 0.9].map(v => v / 0.91);
+function attendChance(p, d, t) {
+  let c = p.rate * SEASON[d.getMonth()];
+  if (t === 'sub') c *= 0.93;                       // 대체식은 받으러 오시는 비율이 조금 낮아요
+  if (t === 'special') c *= 1.05;                   // 특식일엔 조금 더 오세요
+  if (p.weakDay === d.getDay()) c *= 0.7;
+  if (p.decline && dayDiff(d, p.decline) >= 0) c *= 0.55;
+  return Math.min(0.99, c);
+}
 function fakeRecord(p, d, t) {
   if (inPlan(p, d)) return { s: 'A', r: p.plan.reason };
-  if (rand() < SEASON[d.getMonth()] * (t === 'sub' ? 0.96 : 1)) return { s: 'P' };
-  const rec = { s: 'A', r: weighted([['사전연락', 40], ['병원진료', 25], ['건강악화', 10], ['연락두절', 8], ['기타', 17]]) };
+  if (rand() < attendChance(p, d, t)) return { s: 'P' };
+  const declining = p.decline && dayDiff(d, p.decline) >= 0;
+  const rec = { s: 'A', r: weighted(declining
+    ? [['건강악화', 40], ['병원진료', 30], ['연락두절', 15], ['기타', 15]]
+    : [['사전연락', 40], ['병원진료', 25], ['건강악화', 10], ['연락두절', 8], ['기타', 17]]) };
   if (PROGRAMS[p.prog].delivery) rec.how = rand() < 0.85 ? 'away' : 'refuse';
   return rec;
 }
@@ -361,7 +379,7 @@ function generate() {
     for (const p of activePeople(prog, TODAY)) {
       if (inPlan(p, TODAY)) { records.set(rkey(p, TODAY), { s: 'A', r: p.plan.reason }); continue; }
       if (rand() < 0.25) continue;
-      if (rand() < 0.94) records.set(rkey(p, TODAY), { s: 'P' });
+      if (rand() < attendChance(p, TODAY, t)) records.set(rkey(p, TODAY), { s: 'P' });
       else records.set(rkey(p, TODAY), PROGRAMS[prog].delivery ? { s: 'A', r: '미확인', how: 'away' } : { s: 'A', r: '미확인' });
     }
   }
@@ -412,5 +430,6 @@ window.MD = {
   REASONS, KNOWN_REASONS, NEEDS_CHECK, people, isActive, inPlan, activePeople, personById, contactOf, matchPerson,
   getRecord, putRecord, isConfirmed, confirmDay, getExtra, setExtra, dayCounts, SI_RATE, SPECIAL_PRICE,
   STAGE, STAGE_ORDER, checks, notes, openCheckFor, checkDue, recordCheck, addNote, timelineOf, reset,
+  dataVersion: () => version,
 };
 })();
