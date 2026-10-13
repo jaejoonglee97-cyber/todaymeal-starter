@@ -148,8 +148,17 @@
     </div>
 
     <div class="card">
-      <h2 class="card-title">대상자 목록 <span class="caption-text" id="recipientCountSub" style="color:var(--ink-muted);font-weight:400;"></span></h2>
-      <div class="grid-auto section-gap" style="margin-top:var(--space-4);">
+      <div class="driver-block-head">
+        <h2 class="card-title">대상자 목록 <span class="caption-text" id="recipientCountSub" style="color:var(--ink-muted);font-weight:400;"></span></h2>
+        <div class="form-actions">
+          <button type="button" class="btn btn-line" id="recipientTemplateBtn">엑셀 양식 내려받기</button>
+          <label class="btn btn-line" for="recipientExcelInput">엑셀로 추가</label>
+          <input type="file" id="recipientExcelInput" accept=".xlsx,.xls,.csv" style="display:none;">
+          <button type="button" class="btn btn-line" style="color:var(--danger-fg);" id="recipientClearBtn">목록 전체 삭제</button>
+        </div>
+      </div>
+      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">엑셀 첫 줄은 <strong>이름, 구역, 주소, 연락처, 특이사항</strong> 순서여야 해요. 이름·구역·주소가 비어 있는 줄은 건너뜁니다.</p>
+      <div class="grid-auto section-gap">
         <div class="field">
           <label for="recipientSearch">검색</label>
           <input class="input" type="text" id="recipientSearch" placeholder="이름, 구역, 주소로 검색">
@@ -202,8 +211,17 @@
     </div>
 
     <div class="card">
-      <h2 class="card-title">배달원 목록 <span class="caption-text" id="driverCountSub" style="color:var(--ink-muted);font-weight:400;"></span></h2>
-      <div class="table-wrap" style="margin-top:var(--space-4);">
+      <div class="driver-block-head">
+        <h2 class="card-title">배달원 목록 <span class="caption-text" id="driverCountSub" style="color:var(--ink-muted);font-weight:400;"></span></h2>
+        <div class="form-actions">
+          <button type="button" class="btn btn-line" id="driverTemplateBtn">엑셀 양식 내려받기</button>
+          <label class="btn btn-line" for="driverExcelInput">엑셀로 추가</label>
+          <input type="file" id="driverExcelInput" accept=".xlsx,.xls,.csv" style="display:none;">
+          <button type="button" class="btn btn-line" style="color:var(--danger-fg);" id="driverClearBtn">목록 전체 삭제</button>
+        </div>
+      </div>
+      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">엑셀 첫 줄은 <strong>이름, 연락처, 담당구역, 이동수단</strong> 순서여야 해요. 이름이 비어 있는 줄은 건너뜁니다.</p>
+      <div class="table-wrap">
         <table>
           <thead>
             <tr><th>이름</th><th>연락처</th><th>담당 구역</th><th>이동수단</th><th>배정 인원</th><th></th></tr>
@@ -221,12 +239,14 @@
         <h2 class="card-title">배달 배정 현황</h2>
         <button type="button" class="btn btn-primary" id="autoAssignBtn">구역 기준 자동 배정하기</button>
       </div>
+      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">길찾기 출발지: 서대문노인종합복지관 (서울특별시 서대문구 독립문로8길 57)</p>
       <div id="assignmentBody" style="margin-top:var(--space-2);"></div>
     </div>
   </section>
 
 </main>
 
+<script src="vendor/xlsx.full.min.js"></script>
 <script>
 (function () {
   "use strict";
@@ -302,6 +322,125 @@
   function assignedCount(driverId) {
     return recipients.filter(r => r.driverId === driverId).length;
   }
+
+  // ---------- 길찾기(구글 지도) ----------
+  const ORIGIN_ADDRESS = "서울특별시 서대문구 독립문로8길 57";
+  function mapsDirectionsUrl(destination) {
+    const params = new URLSearchParams({
+      api: "1",
+      origin: ORIGIN_ADDRESS,
+      destination: destination,
+      travelmode: "driving"
+    });
+    return "https://www.google.com/maps/dir/?" + params.toString();
+  }
+
+  // ---------- 엑셀 업로드 ----------
+  function downloadTemplate(headers, sampleRow, fileName) {
+    const ws = XLSX.utils.aoa_to_sheet([headers, sampleRow]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "시트1");
+    XLSX.writeFile(wb, fileName);
+  }
+
+  function readExcelRows(file, onRows) {
+    const isCsv = /\.csv$/i.test(file.name);
+    const reader = new FileReader();
+    reader.onload = e => {
+      const wb = isCsv
+        ? XLSX.read(e.target.result, { type: "string" })
+        : XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+      onRows(rows);
+    };
+    if (isCsv) reader.readAsText(file, "utf-8");
+    else reader.readAsArrayBuffer(file);
+  }
+
+  function cell(row, key) {
+    return String(row[key] ?? "").trim();
+  }
+
+  document.getElementById("recipientTemplateBtn").addEventListener("click", () => {
+    downloadTemplate(["이름", "구역", "주소", "연락처", "특이사항"], ["김철수", "행복동", "행복로 12길 3", "010-0000-0000", "계단 3층"], "대상자_양식.xlsx");
+  });
+
+  document.getElementById("recipientExcelInput").addEventListener("change", e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    readExcelRows(file, rows => {
+      let added = 0, skipped = 0;
+      rows.forEach(row => {
+        const name = cell(row, "이름");
+        const area = cell(row, "구역");
+        const address = cell(row, "주소");
+        if (!name || !area || !address) { skipped++; return; }
+        recipients.push({
+          id: uid(), name, area, address,
+          phone: cell(row, "연락처"),
+          note: cell(row, "특이사항"),
+          driverId: ""
+        });
+        added++;
+      });
+      saveRecipients();
+      renderRecipients();
+      renderDashboard();
+      alert("대상자 " + added + "명을 추가했어요." + (skipped ? " (이름·구역·주소가 없는 " + skipped + "줄은 건너뜀)" : ""));
+      e.target.value = "";
+    });
+  });
+
+  document.getElementById("recipientClearBtn").addEventListener("click", () => {
+    if (!recipients.length) return;
+    if (!confirm("대상자 목록 " + recipients.length + "건을 모두 삭제할까요? 되돌릴 수 없어요.")) return;
+    recipients = [];
+    saveRecipients();
+    renderRecipients();
+    renderDashboard();
+  });
+
+  document.getElementById("driverTemplateBtn").addEventListener("click", () => {
+    downloadTemplate(["이름", "연락처", "담당구역", "이동수단"], ["김배달", "010-0000-0000", "행복동, 사랑동", "다마스"], "배달원_양식.xlsx");
+  });
+
+  document.getElementById("driverExcelInput").addEventListener("change", e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    readExcelRows(file, rows => {
+      let added = 0, skipped = 0;
+      rows.forEach(row => {
+        const name = cell(row, "이름");
+        if (!name) { skipped++; return; }
+        drivers.push({
+          id: uid(), name,
+          phone: cell(row, "연락처"),
+          area: cell(row, "담당구역"),
+          vehicle: cell(row, "이동수단")
+        });
+        added++;
+      });
+      saveDrivers();
+      renderDrivers();
+      renderRecipients();
+      renderDashboard();
+      alert("배달원 " + added + "명을 추가했어요." + (skipped ? " (이름이 없는 " + skipped + "줄은 건너뜀)" : ""));
+      e.target.value = "";
+    });
+  });
+
+  document.getElementById("driverClearBtn").addEventListener("click", () => {
+    if (!drivers.length) return;
+    if (!confirm("배달원 목록 " + drivers.length + "건을 모두 삭제할까요? 배정된 대상자는 미배정 상태가 돼요.")) return;
+    recipients.forEach(r => { r.driverId = ""; });
+    drivers = [];
+    saveDrivers();
+    saveRecipients();
+    renderDrivers();
+    renderRecipients();
+    renderDashboard();
+  });
 
   // ---------- 이름 전체 보기 토글 ----------
   const revealToggle = document.getElementById("revealToggle");
@@ -620,6 +759,7 @@
           '<div class="addr">' + escapeHtml(r.area) + ' · ' + escapeHtml(r.address) + '</div>' +
           (r.note ? '<div class="note">' + escapeHtml(r.note) + '</div>' : '') + '</div>' +
           '<span class="chip ' + (done ? "chip-ok" : "chip-none") + '">' + (done ? "완료 " + escapeHtml(dailyLog[r.id].time) : "대기") + '</span>' +
+          '<a class="btn btn-line" style="padding:0 12px;" target="_blank" rel="noopener" href="' + mapsDirectionsUrl(r.area + " " + r.address) + '">길찾기</a>' +
           '<label class="check-label"><input type="checkbox" data-check="' + r.id + '" ' + (done ? "checked" : "") + '> 배달완료</label>';
         block.appendChild(row);
       });
