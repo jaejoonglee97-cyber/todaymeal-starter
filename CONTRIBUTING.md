@@ -14,6 +14,7 @@
 | `alswjdear-design` | alswjdear-design |
 | `toktok2-dot` | toktok2-dot (관리자) |
 | `sjzzang85` | sjzzang85 |
+| `jaejoonglee97-cyber` | jaejoonglee97-cyber |
 
 - 자기 아이디와 같은 이름의 브랜치에만 push 합니다.
 - **다른 사람의 브랜치에는 push 하지 않습니다.**
