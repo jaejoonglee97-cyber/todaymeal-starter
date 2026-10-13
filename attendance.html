@@ -57,10 +57,11 @@
 .segmented { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .btn-line[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
 .seg-count { font-weight: 600; }
-.tabs { display: flex; gap: var(--space-5); margin-top: var(--space-6); border-bottom: 1px solid var(--line); }
-.tab { min-height: 48px; margin-bottom: -1px; padding: 0 var(--space-1); border: 0; border-bottom: 3px solid transparent; background: none; color: var(--ink-soft); font: 700 17px/24px var(--font-sans); cursor: pointer; }
-.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--brand); }
-.tab:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.sub-nav { display: flex; gap: var(--space-5); margin-top: var(--space-6); overflow-x: auto; border-bottom: 1px solid var(--line); }
+.sub-nav a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 var(--space-1); border-bottom: 3px solid transparent; color: var(--ink-soft); font: 700 17px/24px var(--font-sans); text-decoration: none; white-space: nowrap; }
+.sub-nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--brand); }
+.sub-nav a:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; border-radius: var(--radius-sm); }
+.noscript-note { margin: 0 0 var(--space-4); padding: var(--space-4) var(--space-5); border-radius: var(--radius-md); background: var(--danger-bg); color: var(--danger-fg); font-weight: 700; }
 
 /* ── 출석 체크 ── */
 .day-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-5) 0 var(--space-4); }
@@ -225,6 +226,7 @@
 </header>
 
 <main id="main" class="container page">
+  <noscript><p class="noscript-note">이 미리보기에서는 화면이 움직이지 않아요. 크롬·사파리·엣지 같은 브라우저로 열거나, 공유 링크로 봐 주세요.</p></noscript>
   <div class="page-head">
     <div>
       <span class="chip chip-warn">가짜 데이터로 보는 화면이에요 · 이 탭을 닫으면 처음으로 돌아가요</span>
@@ -233,13 +235,15 @@
     <div class="segmented" role="group" aria-label="사업 고르기" id="programSwitch"></div>
   </div>
 
-  <div class="tabs" role="tablist" aria-label="보기 고르기">
-    <button type="button" class="tab" role="tab" id="tab-check" aria-controls="panel-check" aria-selected="true">출석 체크</button>
-    <button type="button" class="tab" role="tab" id="tab-book" aria-controls="panel-book" aria-selected="false" tabindex="-1">급식 수령부</button>
-  </div>
+  <nav class="sub-nav" aria-label="출석·식수 화면">
+    <a href="#check" data-tab="check" aria-current="page">출석 체크</a>
+    <a href="#book" data-tab="book">급식 수령부</a>
+    <a href="welfare-check.html">안부확인·상담</a>
+    <a href="meal-count.html">식수 집계</a>
+  </nav>
 
   <!-- 출석 체크 -->
-  <section id="panel-check" role="tabpanel" aria-labelledby="tab-check">
+  <section id="panel-check" aria-label="출석 체크">
     <div class="day-row">
       <div class="date-nav">
         <button type="button" class="btn btn-line icon-only" id="prevDay" aria-label="이전 급식일"><span data-icon="left"></span></button>
@@ -275,7 +279,7 @@
   </section>
 
   <!-- 급식 수령부 -->
-  <section id="panel-book" role="tabpanel" aria-labelledby="tab-book" hidden>
+  <section id="panel-book" aria-label="급식 수령부" hidden>
     <div class="book-head">
       <div class="date-nav">
         <button type="button" class="btn btn-line icon-only" id="prevMonth" aria-label="이전 달"><span data-icon="left"></span></button>
@@ -831,25 +835,22 @@ $('#csvBtn').addEventListener('click', () => {
 });
 
 /* ───────── 탭·사업·상단 ───────── */
+const VIEWS = ['check', 'book'];
 function setTab(tab) {
   state.tab = tab;
-  for (const t of ['check', 'book']) {
-    const btn = $(`#tab-${t}`), on = t === tab;
-    btn.setAttribute('aria-selected', on);
-    btn.tabIndex = on ? 0 : -1;
-    $(`#panel-${t}`).hidden = !on;
+  for (const t of VIEWS) {
+    $(`#panel-${t}`).hidden = t !== tab;
+    const a = document.querySelector(`.sub-nav [data-tab="${t}"]`);
+    if (t === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
   if (tab === 'check') renderCheck(); else renderBook();
 }
-document.querySelector('.tabs').addEventListener('click', e => {
-  const b = e.target.closest('[role="tab"]');
-  if (b) setTab(b.id.replace('tab-', ''));
-});
-document.querySelector('.tabs').addEventListener('keydown', e => {
-  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-  const next = state.tab === 'check' ? 'book' : 'check';
-  setTab(next);
-  $(`#tab-${next}`).focus();
+document.querySelector('.sub-nav').addEventListener('click', e => {
+  const a = e.target.closest('[data-tab]');
+  if (!a) return;
+  e.preventDefault();
+  setTab(a.dataset.tab);
+  try { history.replaceState(null, '', '#' + a.dataset.tab); } catch (err) { /* 막혀 있어도 괜찮아요 */ }
 });
 els.programSwitch.addEventListener('click', e => {
   const b = e.target.closest('[data-program]');

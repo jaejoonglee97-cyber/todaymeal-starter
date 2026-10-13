@@ -42,11 +42,14 @@ const SPECIAL_DAYS = {
   '2026-02-13': '설날 특식', '2026-05-08': '어버이날 특식', '2026-05-22': '석가탄신일 특식',
   '2026-07-15': '복날 특식', '2026-09-23': '추석 특식', '2026-10-02': '노인의날 특식', '2026-12-24': '성탄절 특식',
 };
+// plan: 계획 인원/일, yearDays: 연 계획 급식일, price: 1식 단가(원, 시 90 : 구 10) — 2026 운영계획
 const PROGRAMS = {
-  dining:   { name: '경로식당', delivery: false, workDays: [1, 2, 3, 4, 5], subDays: [6],    holidayToSub: true },
-  lunchbox: { name: '도시락',   delivery: true,  workDays: [1, 2, 3, 4, 5], subDays: [0, 6], holidayToSub: true },
-  sidedish: { name: '밑반찬',   delivery: true,  workDays: [2, 5],          subDays: [],     holidayToSub: false },
+  dining:   { name: '경로식당', delivery: false, workDays: [1, 2, 3, 4, 5], subDays: [6],    holidayToSub: true,  plan: 76, yearDays: 313, price: 4500 },
+  lunchbox: { name: '도시락',   delivery: true,  workDays: [1, 2, 3, 4, 5], subDays: [0, 6], holidayToSub: true,  plan: 18, yearDays: 365, price: 4500 },
+  sidedish: { name: '밑반찬',   delivery: true,  workDays: [2, 5],          subDays: [],     holidayToSub: false, plan: 24, yearDays: 104, price: 5000 },
 };
+const SI_RATE = 0.9;                                  // 일반식·대체식·밑반찬: 시 90 : 구 10
+const SPECIAL_PRICE = { si: 4250, gu: 250 };          // 특식 4,500원: 시 4,250 · 구 250
 
 // 'meal' 일반식 | 'special' 특식 | 'sub' 대체식 | 'off' 급식 없음
 function dayType(prog, d) {
@@ -110,11 +113,11 @@ function makePeople(prog, count, ageMin, ageMax) {
       age: ageMin + Math.floor(rand() * (ageMax - ageMin + 1)),
       cls: r < 0.6 ? '수급자' : r < 0.85 ? '차상위' : '기타',
       fund: rand() < 0.85 ? '시·구' : '자부담',
-      start: addDays(TODAY, -(70 + Math.floor(rand() * 600))), end: null, plan: null,
+      start: addDays(TODAY, -(300 + Math.floor(rand() * 900))), end: null, plan: null,
     });
   }
 }
-makePeople('dining', 50, 66, 93);
+makePeople('dining', 77, 66, 93);   // 한 분은 이번 달에 종료 → 지금 이용 76명
 makePeople('lunchbox', 18, 70, 95);
 makePeople('sidedish', 24, 70, 94);
 
@@ -293,7 +296,7 @@ function timelineOf(prog, pid) {
 }
 
 /* ───────── 보관 (가짜 데이터: 이 탭의 sessionStorage) ───────── */
-const STORE_KEY = `oneulhanggi-attendance-demo-v1|${ymd(TODAY)}`;
+const STORE_KEY = `oneulhanggi-attendance-demo-v2|${ymd(TODAY)}`;
 function save() {
   try {
     sessionStorage.setItem(STORE_KEY, JSON.stringify({
@@ -323,9 +326,11 @@ function reset() {
 }
 
 /* ───────── 처음 가짜 데이터 만들기 ───────── */
+// 계절에 따라 출석이 조금씩 달라요 (겨울·한여름에 낮게)
+const SEASON = [0.86, 0.87, 0.9, 0.92, 0.93, 0.92, 0.89, 0.88, 0.92, 0.93, 0.92, 0.9];
 function fakeRecord(p, d, t) {
   if (inPlan(p, d)) return { s: 'A', r: p.plan.reason };
-  if (rand() < (t === 'sub' ? 0.87 : 0.91)) return { s: 'P' };
+  if (rand() < SEASON[d.getMonth()] * (t === 'sub' ? 0.96 : 1)) return { s: 'P' };
   const rec = { s: 'A', r: weighted([['사전연락', 40], ['병원진료', 25], ['건강악화', 10], ['연락두절', 8], ['기타', 17]]) };
   if (PROGRAMS[p.prog].delivery) rec.how = rand() < 0.85 ? 'away' : 'refuse';
   return rec;
@@ -336,7 +341,9 @@ function workDayBefore(prog, d, n) {
   return c;
 }
 function generate() {
-  const genFrom = new Date(TODAY.getFullYear(), TODAY.getMonth() - 1, 1);
+  // 올해 1월 1일부터 (연초라 기록이 너무 짧으면 석 달 전부터) — 분기·반기·연 집계용
+  const jan1 = new Date(TODAY.getFullYear(), 0, 1), back3 = new Date(TODAY.getFullYear(), TODAY.getMonth() - 3, 1);
+  const genFrom = jan1 < back3 ? jan1 : back3;
   for (let d = genFrom; dayDiff(d, TODAY) < 0; d = addDays(d, 1)) {
     for (const prog of Object.keys(PROGRAMS)) {
       const t = dayType(prog, d);
@@ -403,7 +410,7 @@ window.MD = {
   WEEK, pad, ymd, parseYmd, addDays, sameDay, dayDiff, md, mdw, TODAY,
   HOLIDAYS, SPECIAL_DAYS, PROGRAMS, dayType, isWorkType, isCheckable, choices, missWord,
   REASONS, KNOWN_REASONS, NEEDS_CHECK, people, isActive, inPlan, activePeople, personById, contactOf, matchPerson,
-  getRecord, putRecord, isConfirmed, confirmDay, getExtra, setExtra, dayCounts,
+  getRecord, putRecord, isConfirmed, confirmDay, getExtra, setExtra, dayCounts, SI_RATE, SPECIAL_PRICE,
   STAGE, STAGE_ORDER, checks, notes, openCheckFor, checkDue, recordCheck, addNote, timelineOf, reset,
 };
 })();

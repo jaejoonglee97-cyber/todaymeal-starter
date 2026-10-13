@@ -52,6 +52,7 @@
 .sub-nav { display: flex; gap: var(--space-5); margin-top: var(--space-6); overflow-x: auto; border-bottom: 1px solid var(--line); }
 .sub-nav a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 var(--space-1); border-bottom: 3px solid transparent; color: var(--ink-soft); font: 700 17px/24px var(--font-sans); text-decoration: none; white-space: nowrap; }
 .sub-nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--brand); }
+.noscript-note { margin: 0 0 var(--space-4); padding: var(--space-4) var(--space-5); border-radius: var(--radius-md); background: var(--danger-bg); color: var(--danger-fg); font-weight: 700; }
 .lead { max-width: 65ch; margin: var(--space-5) 0; color: var(--ink-soft); }
 
 /* ── 현황 카드 ── */
@@ -178,6 +179,7 @@
 </header>
 
 <main id="main" class="container page">
+  <noscript><p class="noscript-note">이 미리보기에서는 화면이 움직이지 않아요. 크롬·사파리·엣지 같은 브라우저로 열거나, 공유 링크로 봐 주세요.</p></noscript>
   <div class="page-head">
     <div>
       <span class="chip chip-warn">가짜 데이터로 보는 화면이에요 · 이 탭을 닫으면 처음으로 돌아가요</span>
@@ -190,6 +192,7 @@
     <a href="attendance.html">출석 체크</a>
     <a href="attendance.html#book">급식 수령부</a>
     <a href="welfare-check.html" aria-current="page">안부확인·상담</a>
+    <a href="meal-count.html">식수 집계</a>
   </nav>
 
   <p class="lead">결석·미수령인데 사유를 모르는 분은 운영지침대로 당일 전화, 익일까지 방문, 그래도 확인이 안 되면 동주민센터·자치구에 연락해요. 확인한 사유는 수령부와 급식일지의 미수령 사유로 들어가요.</p>
