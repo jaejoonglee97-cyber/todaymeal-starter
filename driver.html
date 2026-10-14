@@ -63,6 +63,7 @@
   <div id="assignmentBody"></div>
 </main>
 
+<script src="delivery-shift.js"></script>
 <script>
 (function () {
   "use strict";
@@ -107,9 +108,11 @@
     lunchbox: { label: "도시락", days: [1, 2, 3, 4, 5] }
   };
   const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+  const Shift = window.DeliveryShift;
+  // 근무표에서 휴일로 정한 날은 배달이 없습니다.
   function isDeliveryToday(r) {
     const s = SERVICES[r.service];
-    return !!s && s.days.includes(new Date().getDay());
+    return !!s && s.days.includes(new Date().getDay()) && Shift.teamOn() !== "off";
   }
   function serviceTag(service) {
     const s = SERVICES[service];
@@ -118,7 +121,10 @@
   function todayServiceText() {
     const day = new Date().getDay();
     const names = Object.keys(SERVICES).filter(k => SERVICES[k].days.includes(day)).map(k => SERVICES[k].label);
-    return "오늘(" + WEEKDAYS[day] + ")은 " + (names.length ? names.join("·") + " 배달일이에요." : "배달이 없는 날이에요.");
+    const team = Shift.teamOn();
+    if (names.length && team === "off") return "오늘(" + WEEKDAYS[day] + ")은 근무표상 휴일이라 배달이 없어요.";
+    const teamText = team === "A" || team === "B" ? " " + team + "조가 출근해요." : (team === "" ? " 근무 조는 아직 미정이에요." : "");
+    return "오늘(" + WEEKDAYS[day] + ")은 " + (names.length ? names.join("·") + " 배달일이에요." : "배달이 없는 날이에요.") + teamText;
   }
 
   const drivers = load(LS_DRIVERS, []);
@@ -129,8 +135,11 @@
   document.getElementById("todayServiceLabel").textContent = todayServiceText();
 
   const filterSel = document.getElementById("driverFilter");
-  filterSel.innerHTML = '<option value="">전체 배달원 보기</option>' +
-    drivers.map(d => '<option value="' + d.id + '">' + escapeHtml(d.name) + '</option>').join("");
+  // 오늘 출근하는 조만 고를 수 있게 합니다. 근무 조가 정해지지 않은 날은 모두 보입니다.
+  const todayTeam = Shift.teamOn();
+  const onDuty = todayTeam === "A" || todayTeam === "B" ? drivers.filter(d => !d.team || d.team === todayTeam) : drivers;
+  filterSel.innerHTML = '<option value="">' + (onDuty.length === drivers.length ? "전체 배달원 보기" : "오늘 출근한 " + todayTeam + "조 전체 보기") + '</option>' +
+    onDuty.map(d => '<option value="' + d.id + '">' + escapeHtml(d.name) + (d.team ? " (" + d.team + "조)" : "") + '</option>').join("");
   filterSel.addEventListener("change", renderAssignment);
 
   function toggleDelivered(id, checked) {
@@ -154,10 +163,11 @@
     }
 
     const selected = filterSel.value;
-    const targetDrivers = selected ? drivers.filter(d => d.id === selected) : drivers;
+    const targetDrivers = selected ? onDuty.filter(d => d.id === selected) : onDuty;
 
     targetDrivers.forEach(d => {
-      const list = recipients.filter(r => r.driverId === d.id && isDeliveryToday(r));
+      // 내 대상자 + 오늘 쉬는 짝의 대상자
+      const list = recipients.filter(r => Shift.onDutyDriver(r, drivers, todayTeam) === d && isDeliveryToday(r));
       const doneCount = list.filter(r => dailyLog[r.id] && dailyLog[r.id].delivered).length;
 
       const card = document.createElement("div");

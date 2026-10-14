@@ -51,6 +51,33 @@
   .chip.service-lunchbox { background: var(--tint-orange); color: var(--ink); }
   .schedule-note { margin: 0 0 var(--space-4); }
 
+  /* 근무 조 표시(상태가 아닌 소속이라 상태 칩 색 대신 검정·흰 바탕으로 구분하고 글자를 함께 씁니다). */
+  .chip.team-A { background: var(--ink); color: var(--surface); }
+  .chip.team-B { background: var(--surface); color: var(--ink); border: 1px solid var(--ink-soft); padding: 3px 9px; }
+
+  .shift-toolbar { display: flex; align-items: flex-end; gap: var(--space-3); flex-wrap: wrap; margin: var(--space-4) 0; }
+  .shift-toolbar .field { width: 150px; }
+  .month-nav { display: flex; align-items: center; gap: var(--space-2); }
+  .month-nav .title { min-width: 160px; text-align: center; }
+  .tally { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-4); }
+  .tally .chip { font-size: 13px; padding: 6px 12px; }
+
+  .shift-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); }
+  .shift-cal .dow { text-align: center; font: 700 13px/18px var(--font-sans); color: var(--ink-soft); padding: var(--space-1) 0; }
+  .shift-day { min-height: 64px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--ink);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: var(--space-1); font: 700 15px/1.2 var(--font-sans); cursor: pointer; }
+  .shift-day small { font: 700 13px/16px var(--font-sans); }
+  .shift-day.is-A { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  .shift-day.is-B { background: var(--surface); color: var(--ink); border: 2px solid var(--ink-soft); }
+  .shift-day.is-off { background: var(--cream-100); color: var(--ink-soft); }
+  .shift-day.is-none { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bg); }
+  .shift-day.is-today { outline: 3px solid var(--brand); outline-offset: 1px; }
+  .shift-day:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+  .shift-day.weekend { background: transparent; border-style: dashed; color: var(--ink-muted); cursor: default; font-weight: 400; }
+
+  .roster-filter { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-3); }
+  .roster-select { min-height: 44px; max-width: 170px; }
+
   @media (max-width: 600px) {
     .page-head { align-items: flex-start; }
   }
@@ -90,6 +117,7 @@
     <button type="button" class="btn btn-dark tab-btn" data-tab="dashboard">대시보드</button>
     <button type="button" class="btn btn-line tab-btn" data-tab="recipients">대상자 관리</button>
     <button type="button" class="btn btn-line tab-btn" data-tab="drivers">배달원 관리</button>
+    <button type="button" class="btn btn-line tab-btn" data-tab="shift">근무 조 편성</button>
     <button type="button" class="btn btn-line tab-btn" data-tab="assignment">배달 배정·현황</button>
   </nav>
 
@@ -98,7 +126,7 @@
     <div class="grid-auto section-gap" id="statGrid"></div>
 
     <div class="card section-gap">
-      <h2 class="card-title">배달원별 오늘 진행 상황</h2>
+      <h2 class="card-title">배달원별 오늘 진행 상황 <span class="caption-text" style="color:var(--ink-muted);font-weight:400;">오늘 출근한 조만 보여요</span></h2>
       <div class="table-wrap">
         <table>
           <thead><tr><th>배달원</th><th>담당 구역</th><th>진행</th></tr></thead>
@@ -223,7 +251,20 @@
             <label for="dVehicle">이동수단</label>
             <input class="input" type="text" id="dVehicle" placeholder="예: 다마스, 도보, 자전거">
           </div>
+          <div class="field">
+            <label for="dTeam">근무 조</label>
+            <select class="input" id="dTeam">
+              <option value="">조 없음</option>
+              <option value="A">A조</option>
+              <option value="B">B조</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="dPartner">짝 배달원 (다른 조)</label>
+            <select class="input" id="dPartner"><option value="">짝 없음</option></select>
+          </div>
         </div>
+        <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-4);">내 조가 쉬는 날에는 짝 배달원이 내 대상자에게 배달해요.</p>
         <div class="form-actions">
           <button type="submit" class="btn btn-primary">배달원 저장</button>
           <button type="button" class="btn btn-line" id="driverFormCancel" style="display:none;">취소</button>
@@ -241,13 +282,68 @@
           <button type="button" class="btn btn-line" style="color:var(--danger-fg);" id="driverClearBtn">목록 전체 삭제</button>
         </div>
       </div>
-      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">엑셀 첫 줄은 <strong>이름, 연락처, 담당구역, 이동수단</strong> 순서여야 해요. 이름이 비어 있는 줄은 건너뜁니다.</p>
+      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">엑셀 첫 줄은 <strong>이름, 연락처, 담당구역, 이동수단, 조</strong> 순서여야 해요. 조에는 <strong>A</strong> 또는 <strong>B</strong>를 적어요(비워도 돼요). 이름이 비어 있는 줄은 건너뜁니다.</p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>이름</th><th>연락처</th><th>담당 구역</th><th>이동수단</th><th>배정 인원</th><th></th></tr>
+            <tr><th>이름</th><th>조</th><th>짝</th><th>연락처</th><th>담당 구역</th><th>이동수단</th><th>배정 인원</th><th></th></tr>
           </thead>
           <tbody id="driverTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 근무 조 편성 -->
+  <section class="tab-panel" id="tab-shift">
+    <div class="card section-gap">
+      <div class="driver-block-head">
+        <h2 class="card-title">A·B조 근무표</h2>
+        <div class="month-nav">
+          <button type="button" class="btn btn-line" id="shiftPrev" aria-label="이전 달">‹</button>
+          <span class="title" id="shiftMonthLabel"></span>
+          <button type="button" class="btn btn-line" id="shiftNext" aria-label="다음 달">›</button>
+        </div>
+      </div>
+      <p class="caption-text" style="color:var(--ink-muted);margin:0;">평일마다 한 조만 출근해요. 날짜를 누를 때마다 <strong>A조 → B조 → 휴일 → 미정</strong> 순서로 바뀌고 바로 저장돼요. 휴일에는 배달이 없어요.</p>
+      <div class="shift-toolbar">
+        <div class="field">
+          <label for="shiftTarget">한 조 근무일 (월)</label>
+          <input class="input" type="number" id="shiftTarget" min="1" max="23">
+        </div>
+        <div class="field">
+          <label for="shiftStart">첫 근무 조</label>
+          <select class="input" id="shiftStart">
+            <option value="A">A조부터</option>
+            <option value="B">B조부터</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary" id="shiftAutoBtn">번갈아 자동 배정하기</button>
+      </div>
+      <div class="tally" id="shiftTally"></div>
+      <div class="shift-cal" id="shiftCalendar"></div>
+      <p class="caption-text" id="shiftSavedNote" style="color:var(--ink-muted);margin:var(--space-3) 0 0;"></p>
+    </div>
+
+    <div class="card">
+      <div class="driver-block-head">
+        <h2 class="card-title">조 편성 <span class="caption-text" id="rosterCountSub" style="color:var(--ink-muted);font-weight:400;"></span></h2>
+        <div class="form-actions">
+          <button type="button" class="btn btn-line" id="rosterSplitBtn">조 없는 배달원 나누기</button>
+          <button type="button" class="btn btn-dark" id="rosterPairBtn">짝 자동 맞추기</button>
+        </div>
+      </div>
+      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">짝 자동 맞추기는 짝이 없는 A조와 B조를 같은 구역끼리 먼저 이어요. 짝이 없으면 내 조가 쉬는 날 내 대상자에게 갈 사람이 없어요.</p>
+      <div class="roster-filter" role="group" aria-label="조로 걸러 보기">
+        <button type="button" class="btn btn-dark roster-tab" data-team="">전체</button>
+        <button type="button" class="btn btn-line roster-tab" data-team="A">A조</button>
+        <button type="button" class="btn btn-line roster-tab" data-team="B">B조</button>
+        <button type="button" class="btn btn-line roster-tab" data-team="none">조 없음</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>이름</th><th>담당 구역</th><th>조</th><th>짝 배달원</th><th>담당 대상자</th></tr></thead>
+          <tbody id="rosterBody"></tbody>
         </table>
       </div>
     </div>
@@ -272,6 +368,7 @@
 </main>
 
 <script src="vendor/xlsx.full.min.js"></script>
+<script src="delivery-shift.js"></script>
 <script>
 (function () {
   "use strict";
@@ -330,9 +427,28 @@
     if (text.includes("도시락")) return "lunchbox";
     return "";
   }
+  const Shift = window.DeliveryShift;
+
+  // 근무표에서 휴일로 정한 날은 배달이 없습니다.
   function isDeliveryToday(r) {
     const s = SERVICES[r.service];
-    return !!s && s.days.includes(new Date().getDay());
+    return !!s && s.days.includes(new Date().getDay()) && Shift.teamOn() !== "off";
+  }
+  function teamTag(team) {
+    return team === "A" || team === "B"
+      ? '<span class="chip team-' + team + '">' + team + '조</span>'
+      : '<span class="chip chip-none">조 없음</span>';
+  }
+  function todayTeamText() {
+    const team = Shift.teamOn();
+    if (team === null) return "주말이라 근무 조가 없어요";
+    if (team === "off") return "근무표상 휴일이에요";
+    if (!team) return "근무 조가 아직 미정이에요";
+    return team + "조 근무 · " + Shift.otherTeam(team) + "조는 쉬는 날";
+  }
+  // 오늘 이 대상자에게 가는 배달원 (근무 조와 짝을 반영)
+  function todayDriverOf(r) {
+    return Shift.onDutyDriver(r, drivers, Shift.teamOn());
   }
   function serviceTag(service) {
     const s = SERVICES[service];
@@ -344,11 +460,12 @@
     const day = new Date().getDay();
     const names = Object.keys(SERVICES).filter(k => SERVICES[k].days.includes(day)).map(k => SERVICES[k].label);
     const dayName = WEEKDAYS[day] + "요일";
+    if (names.length && Shift.teamOn() === "off") return dayName + " · 휴일이라 배달 없음";
     return names.length ? dayName + " · " + names.join("·") + " 배달" : dayName + " · 배달 없음";
   }
 
   // ---------- 샘플 데이터 (가짜 이름·연락처) ----------
-  const SEED_VERSION = "2";
+  const SEED_VERSION = "3";
   const LS_SEED_VERSION = "smp08_delivery_seed_version";
   const SEED_AREAS = [
     ["홍제동", "홍제내길"], ["홍은동", "홍은중앙로"], ["남가좌동", "가재울로"], ["북가좌동", "수색로"], ["연희동", "연희로"],
@@ -357,7 +474,10 @@
   const SEED_DRIVER_NAMES = [
     "김민수", "이서연", "박지훈", "최유진", "정하늘", "강도윤", "조수빈", "윤지호", "장예린", "임태현",
     "한소율", "오준서", "서다은", "신우진", "권나연", "황시우", "안채원", "송민재", "류지안", "홍서준",
-    "전하은", "고건우", "문서윤", "양현우", "손지민", "배은호", "백수아", "허도현", "노윤서", "하승민"
+    "전하은", "고건우", "문서윤", "양현우", "손지민", "배은호", "백수아", "허도현", "노윤서", "하승민",
+    "남주원", "심가은", "곽재윤", "성유나", "차민호", "주하린", "우성민", "구서영", "민도경", "진아름",
+    "엄태윤", "채소연", "원지성", "천예준", "방하율", "공민서", "현재원", "함지유", "변시후", "염다인",
+    "여준혁", "추나래", "도경민", "소윤아", "석진우", "선하람", "설민규", "마서진", "길보람", "연태오"
   ];
   const SEED_VEHICLES = ["다마스", "승용차", "도보", "자전거", "오토바이"];
   const SEED_RECIPIENT_NAMES = [
@@ -378,13 +498,22 @@
   };
   const pad2 = n => String(n).padStart(2, "0");
 
-  const seedDrivers = SEED_DRIVER_NAMES.map((name, i) => ({
-    id: "seed-d" + pad2(i + 1),
-    name,
-    phone: "010-0000-01" + pad2(i + 1),
-    area: SEED_AREAS[i % SEED_AREAS.length][0],
-    vehicle: SEED_VEHICLES[i % SEED_VEHICLES.length]
-  }));
+  // 배달원 60명: 1~30번은 A조, 31~60번은 B조. n번과 n+30번이 같은 구역을 맡는 짝입니다.
+  const SEED_DRIVER_COUNT = 60;
+  const SEED_TEAM_SIZE = SEED_DRIVER_COUNT / 2;
+  const seedDrivers = SEED_DRIVER_NAMES.slice(0, SEED_DRIVER_COUNT).map((name, i) => {
+    const slot = i % SEED_TEAM_SIZE;
+    const partner = i < SEED_TEAM_SIZE ? i + SEED_TEAM_SIZE : i - SEED_TEAM_SIZE;
+    return {
+      id: "seed-d" + pad2(i + 1),
+      name,
+      phone: "010-0000-" + String(1000 + i + 1),
+      area: SEED_AREAS[slot % SEED_AREAS.length][0],
+      vehicle: SEED_VEHICLES[i % SEED_VEHICLES.length],
+      team: i < SEED_TEAM_SIZE ? "A" : "B",
+      partnerId: "seed-d" + pad2(partner + 1)
+    };
+  });
 
   // 밑반찬 12명, 도시락 18명. 마지막 3명은 미배정으로 둡니다.
   const seedRecipients = SEED_RECIPIENT_NAMES.map((name, i) => {
@@ -409,8 +538,12 @@
   function isOldSeed() {
     const oldDrivers = ["김배달", "이운반"];
     const oldRecipients = ["박말순", "최정자", "정영수"];
-    return (drivers || []).every(d => oldDrivers.includes(d.name)) &&
+    const v1 = (drivers || []).every(d => oldDrivers.includes(d.name)) &&
       (recipients || []).every(r => oldRecipients.includes(r.name));
+    // 2차 샘플(배달원 30명, 조 없음)도 샘플 그대로면 바꿉니다.
+    const v2 = (drivers || []).every(d => String(d.id).startsWith("seed-d") && !d.team) &&
+      (recipients || []).every(r => String(r.id).startsWith("seed-r"));
+    return v1 || v2;
   }
   if (localStorage.getItem(LS_SEED_VERSION) !== SEED_VERSION && (drivers === null || recipients === null || isOldSeed())) {
     drivers = seedDrivers;
@@ -434,6 +567,46 @@
   }
   function assignedCount(driverId) {
     return recipients.filter(r => r.driverId === driverId).length;
+  }
+
+  // ---------- 조·짝 ----------
+  // 짝은 서로 가리키도록 맞춥니다. 예전 짝은 풀어 줍니다.
+  function setPartner(driverId, partnerId) {
+    const d = drivers.find(x => x.id === driverId);
+    if (!d) return;
+    if (d.partnerId && d.partnerId !== partnerId) {
+      const old = drivers.find(x => x.id === d.partnerId);
+      if (old && old.partnerId === d.id) old.partnerId = "";
+    }
+    d.partnerId = partnerId || "";
+    if (partnerId) {
+      const p = drivers.find(x => x.id === partnerId);
+      if (p) {
+        if (p.partnerId && p.partnerId !== d.id) {
+          const pOld = drivers.find(x => x.id === p.partnerId);
+          if (pOld && pOld.partnerId === p.id) pOld.partnerId = "";
+        }
+        p.partnerId = d.id;
+      }
+    }
+  }
+  // 조를 바꾸면 같은 조가 된 짝은 풀어 줍니다.
+  function setTeam(driverId, team) {
+    const d = drivers.find(x => x.id === driverId);
+    if (!d) return;
+    d.team = team || "";
+    const p = drivers.find(x => x.id === d.partnerId);
+    if (p && (!d.team || p.team === d.team)) setPartner(d.id, "");
+  }
+  function partnerOptions(driver, team) {
+    const want = team ? Shift.otherTeam(team) : "";
+    return drivers.filter(x => x.id !== (driver && driver.id) && (!want || x.team === want));
+  }
+  function teamFromText(text) {
+    const t = String(text || "").toUpperCase();
+    if (t.startsWith("A")) return "A";
+    if (t.startsWith("B")) return "B";
+    return "";
   }
 
   // ---------- 길찾기(구글 지도) ----------
@@ -516,7 +689,7 @@
   });
 
   document.getElementById("driverTemplateBtn").addEventListener("click", () => {
-    downloadTemplate(["이름", "연락처", "담당구역", "이동수단"], ["김배달", "010-0000-0000", "홍제동, 홍은동", "다마스"], "배달원_양식.xlsx");
+    downloadTemplate(["이름", "연락처", "담당구역", "이동수단", "조"], ["김배달", "010-0000-0000", "홍제동, 홍은동", "다마스", "A"], "배달원_양식.xlsx");
   });
 
   document.getElementById("driverExcelInput").addEventListener("change", e => {
@@ -531,7 +704,9 @@
           id: uid(), name,
           phone: cell(row, "연락처"),
           area: cell(row, "담당구역"),
-          vehicle: cell(row, "이동수단")
+          vehicle: cell(row, "이동수단"),
+          team: teamFromText(cell(row, "조")),
+          partnerId: ""
         });
         added++;
       });
@@ -577,6 +752,7 @@
       document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
       if (btn.dataset.tab === "dashboard") renderDashboard();
       if (btn.dataset.tab === "assignment") renderAssignment();
+      if (btn.dataset.tab === "shift") { renderShift(); renderRoster(); }
     });
   });
   tabButtons[0].classList.remove("btn-line");
@@ -691,8 +867,11 @@
     }
 
     filtered.forEach(r => {
-      const chip = r.driverId
-        ? '<span class="chip chip-ok">' + escapeHtml(driverName(r.driverId)) + '</span>'
+      const own = drivers.find(d => d.id === r.driverId);
+      const partner = own && drivers.find(d => d.id === own.partnerId);
+      const chip = own
+        ? '<span class="chip chip-ok">' + escapeHtml(own.name) + (own.team ? ' · ' + own.team + '조' : '') + '</span>' +
+          (partner ? ' <span class="caption-text" style="color:var(--ink-muted);">짝 ' + escapeHtml(partner.name) + '</span>' : (own.team ? ' <span class="chip chip-warn">짝 없음</span>' : ''))
         : '<span class="chip chip-none">미배정</span>';
       const tr = document.createElement("tr");
       tr.innerHTML =
@@ -727,14 +906,21 @@
       area: document.getElementById("dArea").value.trim(),
       vehicle: document.getElementById("dVehicle").value.trim()
     };
+    const team = document.getElementById("dTeam").value;
+    const partnerId = document.getElementById("dPartner").value;
     if (!data.name) return;
 
+    let driverId = id;
     if (id) {
       const idx = drivers.findIndex(d => d.id === id);
       if (idx > -1) drivers[idx] = { ...drivers[idx], ...data };
     } else {
-      drivers.push({ id: uid(), ...data });
+      driverId = uid();
+      drivers.push({ id: driverId, ...data, team: "", partnerId: "" });
     }
+    setTeam(driverId, team);
+    const partner = drivers.find(x => x.id === partnerId);
+    setPartner(driverId, partner && team && partner.team === Shift.otherTeam(team) ? partnerId : "");
     saveDrivers();
     resetDriverForm();
     renderDrivers();
@@ -744,8 +930,22 @@
 
   driverFormCancel.addEventListener("click", resetDriverForm);
 
+  function fillPartnerSelect(driver, team, keep) {
+    const sel = document.getElementById("dPartner");
+    sel.innerHTML = '<option value="">짝 없음</option>' + (team
+      ? partnerOptions(driver, team).map(x => '<option value="' + x.id + '">' + escapeHtml(x.name) + ' (' + escapeHtml(x.area || "구역 없음") + ')</option>').join("")
+      : "");
+    sel.disabled = !team;
+    sel.value = keep || "";
+  }
+  document.getElementById("dTeam").addEventListener("change", e => {
+    const id = document.getElementById("driverId").value;
+    fillPartnerSelect(drivers.find(x => x.id === id), e.target.value, "");
+  });
+
   function resetDriverForm() {
     driverForm.reset();
+    fillPartnerSelect(null, "", "");
     document.getElementById("driverId").value = "";
     document.getElementById("driverFormTitle").textContent = "배달원 등록";
     driverFormCancel.style.display = "none";
@@ -759,6 +959,8 @@
     document.getElementById("dPhone").value = d.phone;
     document.getElementById("dArea").value = d.area;
     document.getElementById("dVehicle").value = d.vehicle;
+    document.getElementById("dTeam").value = d.team || "";
+    fillPartnerSelect(d, d.team || "", d.partnerId || "");
     document.getElementById("driverFormTitle").textContent = "배달원 정보 수정";
     driverFormCancel.style.display = "inline-flex";
     document.getElementById("tab-drivers").scrollIntoView({ behavior: "smooth" });
@@ -768,6 +970,7 @@
     const count = assignedCount(id);
     if (count > 0 && !confirm("이 배달원에게 배정된 대상자가 " + count + "명 있습니다. 미배정 상태로 변경하고 삭제할까요?")) return;
     recipients.forEach(r => { if (r.driverId === id) r.driverId = ""; });
+    drivers.forEach(d => { if (d.partnerId === id) d.partnerId = ""; });
     drivers = drivers.filter(d => d.id !== id);
     saveDrivers();
     saveRecipients();
@@ -778,10 +981,14 @@
 
   function renderDrivers() {
     const tbody = document.getElementById("driverTableBody");
-    document.getElementById("driverCountSub").textContent = "총 " + drivers.length + "명";
+    const teamA = drivers.filter(d => d.team === "A").length;
+    const teamB = drivers.filter(d => d.team === "B").length;
+    document.getElementById("driverCountSub").textContent =
+      "총 " + drivers.length + "명 (A조 " + teamA + "명 · B조 " + teamB + "명" + (drivers.length - teamA - teamB ? " · 조 없음 " + (drivers.length - teamA - teamB) + "명" : "") + ")";
+    renderRoster();
 
     if (!drivers.length) {
-      tbody.innerHTML = '<tr><td colspan="6" class="caption-text" style="color:var(--ink-muted);padding:var(--space-4) 0;">등록된 배달원이 없습니다.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="caption-text" style="color:var(--ink-muted);padding:var(--space-4) 0;">등록된 배달원이 없습니다.</td></tr>';
       return;
     }
 
@@ -790,6 +997,8 @@
       const tr = document.createElement("tr");
       tr.innerHTML =
         '<td>' + escapeHtml(d.name) + '</td>' +
+        '<td>' + teamTag(d.team) + '</td>' +
+        '<td>' + (d.partnerId && driverName(d.partnerId) ? escapeHtml(driverName(d.partnerId)) : '<span class="chip chip-warn">짝 없음</span>') + '</td>' +
         '<td>' + escapeHtml(d.phone) + '</td>' +
         '<td>' + escapeHtml(d.area) + '</td>' +
         '<td>' + escapeHtml(d.vehicle) + '</td>' +
@@ -803,6 +1012,195 @@
 
     tbody.querySelectorAll("[data-edit]").forEach(b => b.addEventListener("click", () => editDriver(b.dataset.edit)));
     tbody.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => deleteDriver(b.dataset.del)));
+  }
+
+  // ---------- 근무 조 편성: 근무표 ----------
+  const shiftView = { year: new Date().getFullYear(), month: new Date().getMonth() };
+  const shiftTargetInput = document.getElementById("shiftTarget");
+  shiftTargetInput.value = Shift.getTarget();
+
+  shiftTargetInput.addEventListener("change", () => {
+    const n = parseInt(shiftTargetInput.value, 10);
+    if (n > 0) Shift.setTarget(n);
+    shiftTargetInput.value = Shift.getTarget();
+    renderShift();
+  });
+
+  function moveMonth(step) {
+    const d = new Date(shiftView.year, shiftView.month + step, 1);
+    shiftView.year = d.getFullYear();
+    shiftView.month = d.getMonth();
+    renderShift();
+  }
+  document.getElementById("shiftPrev").addEventListener("click", () => moveMonth(-1));
+  document.getElementById("shiftNext").addEventListener("click", () => moveMonth(1));
+
+  // 휴일로 정한 날은 그대로 두고 나머지 평일을 A·B 번갈아 다시 나눕니다.
+  document.getElementById("shiftAutoBtn").addEventListener("click", () => {
+    const current = Shift.loadMonth(shiftView.year, shiftView.month).days;
+    const days = Shift.autoMonth(shiftView.year, shiftView.month, document.getElementById("shiftStart").value, Shift.getTarget(), current);
+    Shift.saveMonth(shiftView.year, shiftView.month, days);
+    renderShift();
+    renderAssignment();
+    renderDashboard();
+  });
+
+  const SHIFT_CYCLE = ["A", "B", "off", ""];
+  function cycleShiftDay(key) {
+    const days = { ...Shift.loadMonth(shiftView.year, shiftView.month).days };
+    const now = SHIFT_CYCLE.indexOf(days[key] || "");
+    days[key] = SHIFT_CYCLE[(now + 1) % SHIFT_CYCLE.length];
+    Shift.saveMonth(shiftView.year, shiftView.month, days);
+    renderShift();
+    renderAssignment();
+    renderDashboard();
+    const again = document.querySelector('[data-shift-day="' + key + '"]');
+    if (again) again.focus();
+  }
+
+  function tallyChip(label, count, target) {
+    const cls = target === undefined ? "chip-none" : (count === target ? "chip-ok" : "chip-warn");
+    const extra = target === undefined ? "" : (count === target ? " · 목표 맞음" : " · 목표 " + target + "일");
+    return '<span class="chip ' + cls + '">' + label + ' ' + count + '일' + extra + '</span>';
+  }
+
+  function renderShift() {
+    const { year, month } = shiftView;
+    const loaded = Shift.loadMonth(year, month);
+    const days = loaded.days;
+    const target = Shift.getTarget();
+    const c = Shift.countDays(days);
+    const todayKey = Shift.dateKey(new Date());
+
+    document.getElementById("shiftMonthLabel").textContent = year + "년 " + (month + 1) + "월";
+    document.getElementById("shiftTally").innerHTML =
+      tallyChip("A조", c.A, target) + tallyChip("B조", c.B, target) +
+      tallyChip("휴일", c.off) +
+      (c.none ? '<span class="chip chip-warn">미정 ' + c.none + '일 · 날짜를 눌러 정해 주세요</span>' : '<span class="chip chip-ok">미정 없음</span>');
+    document.getElementById("shiftSavedNote").textContent = loaded.saved
+      ? "이 달 근무표는 저장돼 있어요. 배달 배정·현황과 배달원용 화면이 이 근무표를 따라요."
+      : "아직 손대지 않은 달이라 A조부터 번갈아 자동으로 보여 주고 있어요. 날짜를 누르거나 자동 배정하면 저장돼요.";
+
+    const cal = document.getElementById("shiftCalendar");
+    let html = WEEKDAYS.map(w => '<div class="dow">' + w + '</div>').join("");
+    const first = new Date(year, month, 1);
+    for (let i = 0; i < first.getDay(); i++) html += "<div></div>";
+    const d = new Date(year, month, 1);
+    while (d.getMonth() === month) {
+      const key = Shift.dateKey(d);
+      const isToday = key === todayKey ? " is-today" : "";
+      if (Object.prototype.hasOwnProperty.call(days, key)) {
+        const v = days[key] || "";
+        const cls = v === "A" || v === "B" ? "is-" + v : v === "off" ? "is-off" : "is-none";
+        html += '<button type="button" class="shift-day ' + cls + isToday + '" data-shift-day="' + key + '" aria-label="' +
+          (month + 1) + '월 ' + d.getDate() + '일 ' + Shift.teamLabel(v) + ', 눌러서 바꾸기">' +
+          d.getDate() + '<small>' + Shift.teamLabel(v) + '</small></button>';
+      } else {
+        html += '<div class="shift-day weekend' + isToday + '" aria-hidden="true">' + d.getDate() + '<small>주말</small></div>';
+      }
+      d.setDate(d.getDate() + 1);
+    }
+    cal.innerHTML = html;
+    cal.querySelectorAll("[data-shift-day]").forEach(b => b.addEventListener("click", () => cycleShiftDay(b.dataset.shiftDay)));
+  }
+
+  // ---------- 근무 조 편성: 조·짝 명단 ----------
+  let rosterFilter = "";
+  document.querySelectorAll(".roster-tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      rosterFilter = btn.dataset.team;
+      document.querySelectorAll(".roster-tab").forEach(b => {
+        b.classList.toggle("btn-dark", b === btn);
+        b.classList.toggle("btn-line", b !== btn);
+      });
+      renderRoster();
+    });
+  });
+
+  // 조가 없는 배달원을 인원이 적은 조부터 하나씩 넣습니다.
+  document.getElementById("rosterSplitBtn").addEventListener("click", () => {
+    drivers.filter(d => !d.team).forEach(d => {
+      const a = drivers.filter(x => x.team === "A").length;
+      const b = drivers.filter(x => x.team === "B").length;
+      d.team = a <= b ? "A" : "B";
+    });
+    saveDrivers();
+    renderDrivers();
+    renderAssignment();
+    renderDashboard();
+  });
+
+  // 짝 없는 A조와 B조를 같은 구역끼리 먼저, 그다음 남은 순서대로 잇습니다.
+  document.getElementById("rosterPairBtn").addEventListener("click", () => {
+    const freeA = drivers.filter(d => d.team === "A" && !driverName(d.partnerId));
+    const freeB = drivers.filter(d => d.team === "B" && !driverName(d.partnerId));
+    freeA.forEach(a => {
+      if (!freeB.length) return;
+      let idx = freeB.findIndex(b => b.area && b.area === a.area);
+      if (idx < 0) idx = 0;
+      const b = freeB.splice(idx, 1)[0];
+      setPartner(a.id, b.id);
+    });
+    saveDrivers();
+    renderDrivers();
+    renderAssignment();
+    renderDashboard();
+  });
+
+  function renderRoster() {
+    const body = document.getElementById("rosterBody");
+    if (!body) return;
+    const a = drivers.filter(d => d.team === "A").length;
+    const b = drivers.filter(d => d.team === "B").length;
+    const unpaired = drivers.filter(d => d.team && !driverName(d.partnerId)).length;
+    document.getElementById("rosterCountSub").textContent =
+      "A조 " + a + "명 · B조 " + b + "명 · 조 없음 " + (drivers.length - a - b) + "명 · 짝 없음 " + unpaired + "명";
+
+    const order = { A: 0, B: 1, "": 2 };
+    const list = drivers
+      .filter(d => !rosterFilter || (rosterFilter === "none" ? !d.team : d.team === rosterFilter))
+      .slice()
+      .sort((x, y) => (order[x.team || ""] - order[y.team || ""]));
+
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="5" class="caption-text" style="color:var(--ink-muted);padding:var(--space-4) 0;">해당하는 배달원이 없습니다.</td></tr>';
+      return;
+    }
+    body.innerHTML = list.map(d => {
+      const teamSel = '<select class="input roster-select" data-team-of="' + d.id + '" aria-label="' + escapeHtml(d.name) + ' 근무 조">' +
+        ['<option value="">조 없음</option>', '<option value="A">A조</option>', '<option value="B">B조</option>'].join("") + '</select>';
+      const partnerSel = d.team
+        ? '<select class="input roster-select" data-partner-of="' + d.id + '" aria-label="' + escapeHtml(d.name) + ' 짝 배달원">' +
+            '<option value="">짝 없음</option>' +
+            partnerOptions(d, d.team).map(p => '<option value="' + p.id + '">' + escapeHtml(p.name) + (p.area ? ' · ' + escapeHtml(p.area) : '') + '</option>').join("") +
+          '</select>'
+        : '<span class="caption-text" style="color:var(--ink-muted);">조를 먼저 정하세요</span>';
+      return '<tr><td>' + escapeHtml(d.name) + '</td><td>' + escapeHtml(d.area) + '</td><td>' + teamSel + '</td><td>' + partnerSel +
+        '</td><td>' + assignedCount(d.id) + '명</td></tr>';
+    }).join("");
+
+    list.forEach(d => {
+      const t = body.querySelector('[data-team-of="' + d.id + '"]');
+      t.value = d.team || "";
+      t.addEventListener("change", () => {
+        setTeam(d.id, t.value);
+        saveDrivers();
+        renderDrivers();
+        renderAssignment();
+        renderDashboard();
+      });
+      const p = body.querySelector('[data-partner-of="' + d.id + '"]');
+      if (p) {
+        p.value = driverName(d.partnerId) ? d.partnerId : "";
+        p.addEventListener("change", () => {
+          setPartner(d.id, p.value);
+          saveDrivers();
+          renderDrivers();
+          renderAssignment();
+          renderDashboard();
+        });
+      }
+    });
   }
 
   // ---------- 배달 배정 및 현황 ----------
@@ -845,15 +1243,39 @@
     const body = document.getElementById("assignmentBody");
     body.innerHTML = "";
     document.getElementById("assignmentScheduleNote").innerHTML =
-      '<strong>오늘 ' + escapeHtml(todayServiceText()) + '</strong> <span class="caption-text" style="color:var(--ink-muted);">밑반찬은 월·목, 도시락은 월~금에 배달해요. 오늘 배달하는 대상자만 보여요.</span>';
+      '<strong>오늘 ' + escapeHtml(todayServiceText()) + '</strong> ' + teamTag(Shift.teamOn()) +
+      ' <span class="caption-text" style="color:var(--ink-muted);">' + escapeHtml(todayTeamText()) + ' · 밑반찬은 월·목, 도시락은 월~금에 배달해요. 오늘 출근하는 조와 오늘 배달하는 대상자만 보여요.</span>';
 
     if (!drivers.length) {
       body.innerHTML = '<p class="caption-text" style="color:var(--ink-muted);">먼저 배달원 관리 화면에서 배달원을 등록해주세요.</p>';
       return;
     }
 
-    drivers.forEach(d => {
-      const assigned = recipients.filter(r => r.driverId === d.id);
+    const team = Shift.teamOn();
+    const onDuty = team === "A" || team === "B" ? drivers.filter(d => !d.team || d.team === team) : drivers;
+    const offCount = drivers.length - onDuty.length;
+    if (offCount) {
+      const off = document.createElement("p");
+      off.className = "caption-text";
+      off.style.cssText = "color:var(--ink-muted);margin:0 0 var(--space-4);";
+      off.textContent = "오늘 쉬는 " + Shift.otherTeam(team) + "조 " + offCount + "명은 목록에서 뺐어요. 쉬는 배달원의 대상자는 짝이 배달해요.";
+      body.appendChild(off);
+    }
+
+    // 짝이 없어 오늘 갈 사람이 없는 대상자
+    const uncovered = recipients.filter(r => r.driverId && isDeliveryToday(r) && !todayDriverOf(r));
+    if (uncovered.length) {
+      const gap = document.createElement("div");
+      gap.className = "driver-block";
+      gap.innerHTML = '<div class="driver-block-head"><strong>오늘 갈 사람이 없어요</strong><span class="chip chip-danger">' + uncovered.length + '명 · 짝 없음</span></div>' +
+        '<p class="caption-text" style="color:var(--ink-muted);margin:0;">담당 배달원의 조가 쉬는 날인데 짝이 없어요. 근무 조 편성에서 짝을 정해 주세요.</p>' +
+        '<ul class="list-plain" style="margin-top:var(--space-2);">' +
+        uncovered.map(r => '<li>' + displayName(r.name) + ' ' + serviceTag(r.service) + ' · 담당 ' + escapeHtml(driverName(r.driverId)) + '</li>').join("") + '</ul>';
+      body.appendChild(gap);
+    }
+
+    onDuty.forEach(d => {
+      const assigned = recipients.filter(r => todayDriverOf(r) === d);
       const list = assigned.filter(isDeliveryToday);
       const restCount = assigned.length - list.length;
       const doneCount = list.filter(r => dailyLog[r.id] && dailyLog[r.id].delivered).length;
@@ -864,10 +1286,18 @@
       const head = document.createElement("div");
       head.className = "driver-block-head";
       head.innerHTML =
-        '<div><strong>' + escapeHtml(d.name) + '</strong> <span class="caption-text" style="color:var(--ink-muted);">' +
+        '<div><strong>' + escapeHtml(d.name) + '</strong> ' + teamTag(d.team) + ' <span class="caption-text" style="color:var(--ink-muted);">' +
         escapeHtml(d.vehicle || "") + (d.vehicle ? " · " : "") + escapeHtml(d.phone || "") + '</span></div>' +
         '<span class="chip ' + (list.length && doneCount === list.length ? "chip-ok" : "chip-none") + '">오늘 완료 ' + doneCount + ' / ' + list.length + '</span>';
       block.appendChild(head);
+      const covering = list.filter(r => r.driverId !== d.id).length;
+      if (covering) {
+        const cover = document.createElement("p");
+        cover.className = "caption-text";
+        cover.style.cssText = "color:var(--ink-muted);margin:0;";
+        cover.textContent = "짝 " + driverName(d.partnerId) + " 님 대신 " + covering + "명 배달";
+        block.appendChild(cover);
+      }
 
       if (!list.length) {
         const empty = document.createElement("p");
@@ -913,7 +1343,7 @@
         const row = document.createElement("div");
         row.className = "delivery-row";
         const options = ['<option value="">배달원 선택</option>'].concat(
-          drivers.map(d => '<option value="' + d.id + '">' + escapeHtml(d.name) + '</option>')
+          drivers.map(d => '<option value="' + d.id + '">' + escapeHtml(d.name) + (d.team ? ' (' + d.team + '조)' : '') + '</option>')
         ).join("");
         row.innerHTML =
           '<div class="info"><div><strong>' + displayName(r.name) + '</strong> ' + serviceTag(r.service) + '</div>' +
@@ -956,7 +1386,8 @@
 
     document.getElementById("statGrid").innerHTML =
       statCard("전체 대상자", total + "명", "", "밑반찬 " + sidedishCount + "명 · 도시락 " + lunchboxCount + "명") +
-      statCard("배달원", driverTotal + "명") +
+      statCard("배달원", driverTotal + "명", "", "A조 " + drivers.filter(d => d.team === "A").length + "명 · B조 " + drivers.filter(d => d.team === "B").length + "명") +
+      statCard("오늘 근무 조", Shift.teamOn() === null ? "주말" : Shift.teamLabel(Shift.teamOn()), "", escapeHtml(todayTeamText())) +
       statCard("오늘 배달 대상", todayTargets.length + "명", "", escapeHtml(todayServiceText())) +
       statCard("미배정 인원", unassigned + "명", "yellow") +
       statCard("오늘 배달 완료율", rate + "%", "purple", deliveredToday + " / " + todayTargets.length + "명 완료");
@@ -967,11 +1398,13 @@
     if (!drivers.length) {
       driverBody.innerHTML = '<tr><td colspan="3" class="caption-text" style="color:var(--ink-muted);padding:var(--space-4) 0;">등록된 배달원이 없습니다.</td></tr>';
     } else {
-      driverBody.innerHTML = drivers.map(d => {
-        const list = recipients.filter(r => r.driverId === d.id && isDeliveryToday(r));
+      const team = Shift.teamOn();
+      const onDuty = team === "A" || team === "B" ? drivers.filter(d => !d.team || d.team === team) : drivers;
+      driverBody.innerHTML = onDuty.map(d => {
+        const list = recipients.filter(r => todayDriverOf(r) === d && isDeliveryToday(r));
         const done = list.filter(r => dailyLog[r.id] && dailyLog[r.id].delivered).length;
         const chipClass = list.length && done === list.length ? "chip-ok" : (done > 0 ? "chip-warn" : "chip-none");
-        return '<tr><td>' + escapeHtml(d.name) + '</td><td>' + escapeHtml(d.area) + '</td>' +
+        return '<tr><td>' + escapeHtml(d.name) + ' ' + teamTag(d.team) + '</td><td>' + escapeHtml(d.area) + '</td>' +
           '<td><span class="chip ' + chipClass + '">' + done + ' / ' + list.length + ' 완료</span></td></tr>';
       }).join("");
     }
@@ -988,11 +1421,13 @@
   }
 
   // ---------- 초기화 ----------
+  fillPartnerSelect(null, "", "");
   fillDriverSelects();
   renderRecipients();
   renderDrivers();
   renderAssignment();
   renderDashboard();
+  renderShift();
 
 })();
 </script>
