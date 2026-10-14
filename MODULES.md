@@ -1,63 +1,58 @@
-# 기관별 모듈 규칙 (제안)
+# 기관 설정과 화면 모듈 규칙
 
-오늘한끼는 여러 기관이 함께 쓰는 업무포털입니다. 기관마다 사업 구성, 재원, 보고 양식, 결재란이 다르기 때문에 **기관마다 다른 값은 화면 코드에 쓰지 않고 기관 설정 파일 하나에 모읍니다.** 새 기관이 들어오면 설정 파일만 하나 추가하고, 화면 코드는 고치지 않습니다.
-
-> 이 문서는 예산·보고 화면(`budget.html`)에 먼저 적용한 구조입니다. 다른 화면에도 같은 방식을 쓰려면 팀(관리자 toktok2-dot)과 합의한 뒤 적용합니다.
+오늘한끼는 서울시 무료급식사업을 운영하는 여러 복지관이 함께 쓰는 업무포털입니다. 기관마다 사업 구성, 재원, 팀·결재선, 보고 양식이 다르기 때문에 **기관마다 다른 값은 화면 코드에 쓰지 않고 기관 설정에 모읍니다.** 실무자는 개발자 없이 기관 설정 화면(`settings.html`)에서 값을 정하고, 각 화면은 그 값을 읽어 씁니다.
 
 ## 폴더 구조
 
 ```
-core/                    공통 뼈대 (모든 화면이 함께 씀)
-  todaymeal.js           기관 설정 등록·선택 (TodayMeal)
-  report-engine.js       양식 정의 → 엑셀 시트 + 화면 미리 보기 (ReportEngine)
-  xlsx-lite.js           .xlsx 파일 만들기 (XlsxLite, 인터넷 없이 동작)
-settings/                화면별 기관 설정 칸 — 화면 담당자마다 파일 하나
-  budget.js              예산·보고 (wlgusdl522)
-  example-attendance.js  출석·식수 견본
-settings.html / .js      기관 설정 화면 (공통)
-orgs/                    기관 설정 — 기관마다 파일 하나
-  default.js             기본 설정 (모든 기관이 이어받음)
-  example-b.js           예시 기관 B (다른 부분만 적은 예)
-budget.html / budget.js  예산·보고 화면 모듈
+core/                     공통 뼈대 (모든 화면이 함께 씀 — 공통 담당만 고침)
+  todaymeal.js            기관 설정 등록·선택·읽기 (TodayMeal)
+  xlsx-read.js            올린 엑셀(.xlsx)의 글자·병합 읽기 (XlsxRead)
+orgs/                     기관 기본 설정 — 기관마다 파일 하나
+  default.js              기본 설정 (기관 이름, 사업, 재원)
+  example-b.js            예시 기관 B (다른 부분만 적은 예)
+settings/                 화면별 설정 칸 — 화면 담당자마다 파일 하나
+  example-attendance.js   출석·식수 견본
+settings.html/.css/.js    기관 설정 화면 (공통)
 ```
+
+## 기관 설정 화면에서 정하는 것
+
+| 메뉴 | 내용 | 누가 쓰나 |
+|---|---|---|
+| 기관 정보 | 기관명, 자치구, 기관장, 주소·전화, 회계연도 시작 월 | 모든 화면·보고서 |
+| 조직·결재선 | 팀 목록, 팀마다 결재선 여러 개(칸 직위·결재자·순서) | 보고서 결재란 |
+| 사업 | 경로식당·도시락·치료식·밑반찬·대체식 운영 여부, 보고서에 쓸 이름, 정원, 운영 요일, 1식 단가 | 모든 화면 |
+| 재원·지출 종류 | 쓰는 재원과 보고서 이름, 지출 종류 목록 | 예산·보고 등 |
+| 보고 주기 | 보고서마다 주기·마감일·알림 | 알림, 보고 |
+| 보고 양식 | 기관 엑셀 양식 올리기 → 칸마다 값 연결 → 표 영역 → 서식·거르기 → 미리보기 | 보고서 내보내기 |
+| 권한·기록 | 직원 팀·권한, 바뀐 기록 | 전체 |
+| 화면별 설정 | 각 화면 담당자가 `settings/<화면>.js`로 넣은 칸 | 그 화면 |
+
+## 화면에서 기관 설정 읽기
 
 화면은 아래 순서로 불러옵니다.
 
 ```html
 <script src="core/todaymeal.js"></script>
-<script src="core/xlsx-lite.js"></script>
-<script src="core/report-engine.js"></script>
 <script src="orgs/default.js"></script>
-<script src="orgs/우리기관.js"></script>
+<script src="settings/내화면.js"></script>   <!-- 내 화면 설정 칸이 있으면 -->
 <script src="내화면.js"></script>
 ```
 
-## 기관 설정 파일
-
 ```js
-TodayMeal.registerOrg({
-  id: "seoul-a",                 // 영문 kebab-case
-  "extends": "default",          // 기본 설정을 이어받고 다른 부분만 적음
-  name: "○○노인복지관",
-  programs: [ { key: "dining", name: "경로식당" }, { key: "lunchbox", name: "도시락" } ],
-  funds:    [ { key: "city", name: "시보조금" }, { key: "district", name: "구보조금" }, { key: "self", name: "자부담" } ],
-  modules: {
-    budget:     { /* 예산·보고 화면 설정 */ },
-    attendance: { /* 출석·식수 화면 설정 */ }
-  }
-});
+var org = TodayMeal.org();                    // 기관명, 사업(programs), 재원(funds) — 기관 설정 화면에서 바꾼 값이 반영됨
+org.programs.forEach(function (p) { ... });   // { key: "dining", name: "경로식당" } (name 은 보고서에 쓸 이름)
+TodayMeal.setting("attendance.closeTime");    // 내 화면 설정 값 (저장한 값이 없으면 기본값)
 ```
-
-- **합치는 규칙**: 객체는 깊게 합치고, 배열(`programs`, `columns` 등)은 통째로 바꿉니다. 값에 `null`을 넣으면 그 항목을 지웁니다. 예) `forms: { application: null }`이면 보조금 신청서 양식을 뺍니다.
-- **기관 고르기**: 주소에 `?org=seoul-a`를 붙이거나, 화면의 "기관 양식" 목록에서 고릅니다. 마지막으로 고른 기관은 그 브라우저에 기억됩니다. 기관이 하나만 등록되어 있으면 목록은 숨겨집니다.
-- 영문 약속어(사업: `dining` 경로식당, `lunchbox` 도시락, `therapeutic` 치료식, `sidedish` 밑반찬, `substitute` 대체식 / 재원: `city`, `district`, `self`)는 모든 기관이 똑같이 씁니다. 화면에 보이는 이름(`name`)만 기관마다 바꿉니다.
 
 ## 화면 모듈을 만들 때 지킬 것
 
-1. 기관 이름, 사업·재원 목록, 보고 양식, 결재란, 마감일처럼 **기관마다 다를 수 있는 값은 코드에 직접 쓰지 않습니다.** `TodayMeal.org()`와 `TodayMeal.module("내모듈")`에서 읽습니다.
-2. 기본값은 `orgs/default.js`의 `modules.<내모듈>`에 둡니다.
-3. 화면 코드는 "자료(source)"만 만들고, 엑셀 모양은 양식 정의가 정합니다. 엑셀 내보내기는 `ReportEngine.build(양식, 자료, { vars })`로 만듭니다.
-4. 저장 키에는 기관 id를 붙입니다. 예) `todaymeal.budget.v3.seoul-a`
+1. 기관 이름, 사업·재원 목록, 팀·결재선, 기준 시각·일수, 목록, 보고 양식처럼 **기관마다 다를 수 있는 값은 코드에 직접 쓰지 않습니다.** 공통 값은 `TodayMeal.org()`, 내 화면 값은 `TodayMeal.setting()`에서 읽습니다.
+2. 새 값이 필요하면 먼저 "이 값은 기관 설정으로 만들까요?"를 팀과 이야기하고, 내 화면 값이면 아래처럼 `settings/<화면>.js`에 칸을 만듭니다.
+3. 영문 약속어(사업: `dining` 경로식당, `lunchbox` 도시락, `therapeutic` 치료식, `sidedish` 밑반찬, `substitute` 대체식 / 재원: `city` 시보조금, `district` 구보조금, `self` 자부담)는 모든 기관이 똑같이 씁니다. 화면에 보이는 이름만 기관마다 바뀝니다.
+4. 저장 키에는 기관 id를 붙입니다. 예) `todaymeal.attendance.v1.seoul-a`
+5. `core/`와 `settings.js`는 공통 담당만 고칩니다. 고칠 일이 있으면 공통 담당에게 요청합니다.
 
 ## 기관 설정에 내 화면 설정 넣기
 
@@ -105,50 +100,24 @@ TodayMeal.registerSettings({
 - 기관 공통 값(기관명, 사업, 재원, 팀·결재선)은 다시 만들지 말고 `TodayMeal.org()`나 `options: "programs"`처럼 가져다 씁니다.
 - 지금은 미리보기라서 설정이 그 브라우저에만 저장됩니다. 공용 저장소가 정해지면 `core/todaymeal.js`의 저장·읽기 부분만 바뀌고, 각자 만든 `settings/<화면>.js`는 그대로 씁니다.
 
-## 엑셀 양식 정의
+## 기관 기본 설정 파일 (`orgs/`)
 
-엑셀 양식은 코드가 아니라 설정입니다. 열 이름, 순서, 너비, 묶음(소계), 합계, 결재란, 제목, 끝맺음 문구를 기관 설정 파일에서 바꿉니다.
+기관 설정 화면에서 아직 아무것도 저장하지 않았을 때 쓰는 기본값입니다.
 
 ```js
-district: {
-  name: "구청 보고양식",                     // 화면 탭 이름
-  sheet: "구청보고",                         // 엑셀 시트 이름
-  file: "{기관명}_구청보고_{연도}년_{분기}분기", // 파일 이름
-  source: "payments",                        // 화면 모듈이 주는 자료 이름
-  title: "{기간} 무료급식 지원사업 지출 내역",
-  info: ["기관명: {기관명}", "보고 기간: {시작일} ~ {종료일}"],
-  sign: ["담당", "팀장", "관장"],             // 결재란 (오른쪽 위)
-  groupBy: "programName", subtotal: "{값} 소계", total: "합계",
-  columns: [
-    { header: "번호", type: "no", width: 6 },
-    { header: "지급일", field: "date", width: 12 },
-    { header: "지급 금액", field: "amount", type: "won", sum: true }
-  ],
-  footer: ["위와 같이 보고합니다.", "{작성일}", "{기관명}장 (인)"]
-}
+TodayMeal.registerOrg({
+  id: "seoul-a",            // 영문 kebab-case
+  "extends": "default",     // 기본 설정을 이어받고 다른 부분만 적음
+  name: "○○노인복지관",
+  programs: [ { key: "dining", name: "경로식당" }, { key: "lunchbox", name: "도시락" } ]
+});
 ```
 
-| 항목 | 뜻 |
-|---|---|
-| `columns[].field` | 자료의 항목 이름. 계산이 필요하면 `value: function (row) {...}` |
-| `columns[].type` | `text`(기본), `won`(금액), `num`, `pct`(소수 1자리), `no`(일련번호) |
-| `columns[].sum` | 소계·합계 줄에서 더함 |
-| `columns[].total` | 소계·합계 줄 값을 직접 계산. 예) 집행률 = `function (s) { return s.ytdSpent / s.grant * 100; }` |
-| `groupBy` / `subtotal` | 이 항목으로 묶어 소계 줄을 붙임 |
-| `total` | 맨 아래 합계 줄 이름. `false`면 없음 |
-| `sign` | 결재란 칸 이름들 |
-| `{기관명}` `{연도}` `{분기}` `{기간}` `{시작일}` `{종료일}` `{작성일}` | 자동으로 채워지는 값 |
+- 객체는 깊게 합치고, 배열(`programs` 등)은 통째로 바꿉니다. 값에 `null`을 넣으면 그 항목을 지웁니다.
+- 기관 고르기: 주소에 `?org=seoul-a`를 붙이거나, 마지막으로 고른 기관이 그 브라우저에 기억됩니다.
 
-예산·보고 화면이 주는 자료(`source`)와 항목은 `orgs/default.js` 맨 위 설명에 적혀 있습니다.
+## 아직 안 되는 것 (미리보기 단계)
 
-## 새 기관 추가하는 순서
-
-1. `orgs/example-b.js`를 복사해 `orgs/<기관id>.js`로 만듭니다.
-2. `id`와 `name`을 바꾸고, 기본과 다른 사업·재원·양식만 적습니다.
-3. 기관이 쓰는 실제 엑셀 양식을 보며 `columns`의 열 이름·순서, `sign`, `title`, `footer`를 맞춥니다.
-4. 화면 HTML에 `<script src="orgs/<기관id>.js"></script>`를 넣고, `?org=<기관id>`로 열어 미리 보기와 엑셀을 확인합니다.
-
-## 아직 안 되는 것
-
-- **셀 위치가 정해진 원본 양식 채우기**: 기관이 준 .xlsx 파일의 정해진 칸(예: C5에 기관명)에 값을 채우는 방식은 아직 없습니다. 지금은 "제목 + 안내 줄 + 표 + 합계 + 결재란 + 끝맺음" 모양의 양식을 만듭니다. 대부분의 표 형식 보고서는 이걸로 맞출 수 있고, 칸 위치가 고정된 양식이 필요하면 원본 파일 채우기 기능을 따로 추가합니다.
-- 여러 표가 한 시트에 들어가는 양식은 시트를 나누거나 양식을 두 개로 만들어 씁니다.
+- **공용 저장소**: 지금 설정은 그 브라우저에만 저장됩니다. 같은 기관 직원이 함께 쓰려면 공용 저장소(예: Google 스프레드시트)가 필요하고, 정해지면 `core/todaymeal.js`의 저장·읽기 부분만 바뀝니다.
+- **채운 엑셀 내려받기**: 보고 양식은 채운 모습을 화면에서 미리 보는 데까지 됩니다. 원본 서식을 지키며 값을 채워 저장하는 기능은 다음 단계입니다.
+- 한글(.hwp)·예전 엑셀(.xls) 양식은 아직 올릴 수 없습니다.

@@ -4,11 +4,11 @@
  * TodayMeal.org() 에서 꺼내 씁니다. 기관마다 orgs/<기관>.js 파일 하나만 만들면 됩니다.
  * 자세한 규칙은 MODULES.md 를 봅니다.
  *
- *   TodayMeal.registerOrg({ id: "default", name: "○○노인복지관", programs: [...], modules: { budget: {...} } });
- *   TodayMeal.registerOrg({ id: "b", extends: "default", name: "△△복지관", modules: { budget: { forms: { district: {...} } } } });
+ *   TodayMeal.registerOrg({ id: "default", name: "○○노인복지관", programs: [...], modules: { attendance: {...} } });
+ *   TodayMeal.registerOrg({ id: "b", extends: "default", name: "△△복지관", programs: [...] });
  *
  *   var org = TodayMeal.org();             // 지금 고른 기관 설정 (extends 를 모두 합친 결과)
- *   var cfg = TodayMeal.module("budget");  // 그 기관의 예산·보고 모듈 설정
+ *   var cfg = TodayMeal.module("attendance");  // 그 기관의 화면별 기본값 (modules.attendance)
  *
  * 화면별 설정 (각 화면 담당자가 settings/<화면>.js 에서 등록 → 기관 설정 화면에 자동으로 나타남):
  *   TodayMeal.registerSettings({ key: "attendance", name: "출석·식수", cards: [{ title: "...", fields: [...] }] });

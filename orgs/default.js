@@ -1,10 +1,9 @@
 /* 기본 기관 설정 — 새 기관은 이 파일을 이어받아(extends: "default") 다른 부분만 적습니다.
- * 기관마다 바뀌는 값은 모두 여기 있습니다. 화면 코드(budget.js 등)에는 쓰지 않습니다.
+ * 기관마다 바뀌는 공통 값(기관 이름, 사업, 재원)이 여기 있습니다. 화면 코드에는 쓰지 않습니다.
+ * 실무자가 기관 설정 화면에서 저장한 값이 있으면 그 값이 이 파일보다 먼저 쓰입니다.
  */
 (function () {
   "use strict";
-
-  function pct(a, b) { return b > 0 ? Math.round((a / b) * 1000) / 10 : 0; }
 
   TodayMeal.registerOrg({
     id: "default",
@@ -25,81 +24,7 @@
       { key: "self", name: "자부담" }
     ],
 
-    modules: {
-      /* ===== 예산·보고 모듈 =====
-       * forms: 엑셀로 내보낼 양식들. 탭 순서는 formOrder 를 따릅니다.
-       * source(쓸 자료):
-       *   budgetRows — 사업×재원 한 줄씩: programName, fundName, apply(신청액), grant(교부 결정액), diff(신청-교부),
-       *                quarterSpent(분기 집행액), ytdSpent(누계 집행액), balance(잔액), rate(집행률)
-       *   payments   — 이 분기 지출 기록(통장 출금일 순): date(지급일), programName, fundName,
-       *                payee(지급대상), detail(내역), amount(지급 금액), note(비고)
-       * 글 안의 {기관명} {연도} {분기} {기간} {작성일} 은 자동으로 채워집니다.
-       */
-      budget: {
-        formOrder: ["application", "settlement", "district"],
-        forms: {
-          application: {
-            name: "보조금 신청서",
-            desc: "사업별로 재원마다 신청액과 교부 결정액을 적어요.",
-            sheet: "보조금신청서",
-            file: "{기관명}_보조금신청서_{연도}년",
-            period: "year",
-            source: "budgetRows",
-            title: "{연도}년 무료급식 지원사업 보조금 신청서",
-            info: ["기관명: {기관명}    작성일: {작성일}"],
-            groupBy: "programName", subtotal: "{값} 소계", total: "총계",
-            columns: [
-              { header: "사업", field: "programName", width: 14 },
-              { header: "재원", field: "fundName", width: 12 },
-              { header: "신청액", field: "apply", type: "won", sum: true, width: 16 },
-              { header: "교부 결정액", field: "grant", type: "won", sum: true, width: 16 },
-              { header: "차이(신청-교부)", field: "diff", type: "won", sum: true, width: 16 }
-            ]
-          },
-          settlement: {
-            name: "보조금 정산서",
-            desc: "교부 결정액 기준이에요. 집행액은 지출 기록을 통장 출금일로 셈해요.",
-            sheet: "보조금정산서",
-            file: "{기관명}_보조금정산서_{연도}년_{분기}분기",
-            source: "budgetRows",
-            title: "{기간} 무료급식 지원사업 보조금 정산서",
-            info: ["기관명: {기관명}    작성일: {작성일}"],
-            groupBy: "fundName", subtotal: "{값} 소계", total: "총계",
-            columns: [
-              { header: "재원", field: "fundName", width: 12 },
-              { header: "사업", field: "programName", width: 12 },
-              { header: "교부액", field: "grant", type: "won", sum: true },
-              { header: "분기 집행액", field: "quarterSpent", type: "won", sum: true },
-              { header: "누계 집행액", field: "ytdSpent", type: "won", sum: true },
-              { header: "잔액", field: "balance", type: "won", sum: true },
-              { header: "집행률(%)", field: "rate", type: "pct", width: 11,
-                total: function (s) { return pct(s.ytdSpent, s.grant); } }
-            ]
-          },
-          district: {
-            name: "구청 보고양식",
-            desc: "지출 기록을 통장 출금일 순으로 모으고 사업별 소계를 붙여요.",
-            sheet: "구청보고",
-            file: "{기관명}_구청보고_{연도}년_{분기}분기",
-            source: "payments",
-            title: "{기간} 무료급식 지원사업 지출 내역",
-            info: ["기관명: {기관명}    보고 기간: {시작일} ~ {종료일}"],
-            groupBy: "programName", subtotal: "{값} 소계", total: "합계",
-            sign: ["담당", "팀장", "관장"],
-            columns: [
-              { header: "번호", type: "no", width: 6 },
-              { header: "지급일", field: "date", width: 12 },
-              { header: "사업", field: "programName", width: 10 },
-              { header: "재원", field: "fundName", width: 10 },
-              { header: "지급대상", field: "payee", width: 14 },
-              { header: "내역", field: "detail", width: 28 },
-              { header: "지급 금액", field: "amount", type: "won", sum: true },
-              { header: "비고", field: "note", width: 24 }
-            ],
-            footer: ["위와 같이 보고합니다.", "{작성일}", "{기관명}장 (인)"]
-          }
-        }
-      }
-    }
+    // 화면별 기본값이 필요하면 modules.<화면> 에 둡니다. (MODULES.md 참고)
+    modules: {}
   });
 })();
