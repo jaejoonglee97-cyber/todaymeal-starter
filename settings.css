@@ -54,6 +54,12 @@
 .team-list .field.grow { flex: 1 1 200px; }
 .team-meta { margin: 0; white-space: nowrap; }
 .team-pick { min-width: 240px; }
+.side-group { padding: var(--space-4) var(--space-3) var(--space-1); }
+.field-wrap { display: grid; gap: var(--space-2); min-width: 0; }
+.field-wrap.span-2 { grid-column: 1 / -1; }
+.field-wrap .label { margin: 0; }
+.textarea { min-height: 88px; padding: var(--space-3) 14px; resize: vertical; }
+.field .help { font-weight: 400; }
 .sub-tabs { display: flex; gap: var(--space-1); overflow-x: auto; }
 .sub-tab { flex: 0 0 auto; display: inline-flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: 0 var(--space-4); }
 .line-box { display: grid; gap: var(--space-3); padding: var(--space-4); min-width: 0; }
@@ -142,6 +148,7 @@
   .settings-layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
   .side-nav ul { position: static; display: flex; overflow-x: auto; }
   .side-btn { white-space: nowrap; width: auto; }
+  .side-group { display: flex; align-items: center; white-space: nowrap; padding: 0 var(--space-2); }
   .mapper { grid-template-columns: minmax(0, 1fr); }
   .picker { position: static; }
 }
@@ -195,6 +202,7 @@
 .sign-preview th, .sign-preview td { border: 1px solid var(--ink-soft); font: 700 13px/18px var(--font-sans); background: var(--surface); }
 .log-list li { border-bottom: 1px solid var(--line); }
 .sub-tabs { border-bottom: 1px solid var(--line); }
+.side-group { font: 700 12px/16px var(--font-sans); color: var(--ink-muted); }
 .team-list li + li { border-top: 1px solid var(--line); padding-top: var(--space-2); }
 .sub-tab { border: 0; background: transparent; color: var(--ink-soft); font: 700 15px/22px var(--font-sans); cursor: pointer; border-bottom: 3px solid transparent; }
 .sub-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--brand); }

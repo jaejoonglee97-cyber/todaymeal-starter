@@ -56,7 +56,16 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+  <!-- 공통 뼈대 -->
+  <script src="core/todaymeal.js"></script>
   <script src="core/xlsx-read.js"></script>
+  <!-- 기관 설정 파일 -->
+  <script src="orgs/default.js"></script>
+  <script src="orgs/example-b.js"></script>
+  <!-- 화면별 설정: 각 화면 담당자가 settings/<화면>.js 를 만들고 여기 한 줄 추가 (MODULES.md 참고) -->
+  <script src="settings/example-attendance.js"></script>
+  <script src="settings/budget.js"></script>
+  <!-- 이 화면 -->
   <script src="settings.js"></script>
 </body>
 </html>

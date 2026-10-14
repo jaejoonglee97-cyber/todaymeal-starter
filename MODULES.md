@@ -11,6 +11,10 @@ core/                    공통 뼈대 (모든 화면이 함께 씀)
   todaymeal.js           기관 설정 등록·선택 (TodayMeal)
   report-engine.js       양식 정의 → 엑셀 시트 + 화면 미리 보기 (ReportEngine)
   xlsx-lite.js           .xlsx 파일 만들기 (XlsxLite, 인터넷 없이 동작)
+settings/                화면별 기관 설정 칸 — 화면 담당자마다 파일 하나
+  budget.js              예산·보고 (wlgusdl522)
+  example-attendance.js  출석·식수 견본
+settings.html / .js      기관 설정 화면 (공통)
 orgs/                    기관 설정 — 기관마다 파일 하나
   default.js             기본 설정 (모든 기관이 이어받음)
   example-b.js           예시 기관 B (다른 부분만 적은 예)
@@ -54,6 +58,52 @@ TodayMeal.registerOrg({
 2. 기본값은 `orgs/default.js`의 `modules.<내모듈>`에 둡니다.
 3. 화면 코드는 "자료(source)"만 만들고, 엑셀 모양은 양식 정의가 정합니다. 엑셀 내보내기는 `ReportEngine.build(양식, 자료, { vars })`로 만듭니다.
 4. 저장 키에는 기관 id를 붙입니다. 예) `todaymeal.budget.v3.seoul-a`
+
+## 기관 설정에 내 화면 설정 넣기
+
+기관 설정 화면(`settings.html`)은 누구나 자기 화면의 설정 칸을 넣을 수 있습니다. **`settings.js`는 고치지 않고**, 자기 브랜치에서 파일 하나만 만들면 됩니다.
+
+1. `settings/<화면>.js` 파일을 만듭니다. (예: `settings/attendance.js`, 견본: `settings/example-attendance.js`)
+2. `settings.html` 아래쪽 "화면별 설정" 자리에 `<script src="settings/<화면>.js"></script>` 한 줄을 넣습니다.
+3. 내 화면 HTML에도 같은 파일을 불러오고, 값은 `TodayMeal.setting("<화면>.<칸이름>")`으로 읽습니다. 실무자가 저장한 값이 없으면 `default` 값이 나옵니다.
+
+```js
+TodayMeal.registerSettings({
+  key: "attendance",              // 화면 약속어 (영문)
+  name: "출석·식수",               // 기관 설정 왼쪽 메뉴에 보일 이름
+  desc: "출석 체크와 식수 집계 기준을 정해요.",
+  owner: "출석·식수 담당",          // 누가 만든 설정인지
+  order: 30,                       // 메뉴 순서 (작을수록 위)
+  cards: [
+    { title: "출석 체크", help: "카드 설명(생략 가능)", fields: [
+      { key: "closeTime", type: "time", label: "출석 체크 마감 시각", "default": "11:30" },
+      { key: "absentAlert", type: "number", label: "연속 결석 알림", unit: "일", min: 1, "default": 3 },
+      { key: "limits", type: "list", label: "사업별 하루 식수 상한", addLabel: "사업 추가 +",
+        fields: [
+          { key: "program", type: "select", label: "사업", options: "programs" },
+          { key: "limit", type: "number", label: "하루 최대", unit: "식" }
+        ], "default": [] }
+    ] }
+  ]
+});
+```
+
+| 칸 종류 (`type`) | 모양 | 더 적을 수 있는 것 |
+|---|---|---|
+| `text` (기본) | 글자 입력 | `placeholder` |
+| `number` | 숫자 입력 | `unit`(단위 글자), `min`, `max` |
+| `time` | 시각 고르기 | |
+| `textarea` | 여러 줄 글 | |
+| `select` | 목록에서 하나 고르기 | `options`, `empty`(비워 둘 때 글자) |
+| `radio` | 동그라미 중 하나 고르기 | `options` |
+| `checkbox` | 켜기·끄기 | |
+| `days` | 요일 고르기 (월=0 … 일=6) | |
+| `list` | 줄을 더하고 빼는 표 | `fields`(줄 안의 칸들), `addLabel` |
+
+- 모든 칸에 `key`, `label`, `"default"`, `help`(설명)를 적을 수 있습니다.
+- `options`는 `["가", "나"]`, `[["값", "보일 글자"], ...]`, 또는 기관 설정에서 가져오는 이름 `"programs"`(운영 사업) `"funds"`(재원) `"teams"`(팀) `"staff"`(직원) 중 하나를 씁니다.
+- 기관 공통 값(기관명, 사업, 재원, 팀·결재선)은 다시 만들지 말고 `TodayMeal.org()`나 `options: "programs"`처럼 가져다 씁니다.
+- 지금은 미리보기라서 설정이 그 브라우저에만 저장됩니다. 공용 저장소가 정해지면 `core/todaymeal.js`의 저장·읽기 부분만 바뀌고, 각자 만든 `settings/<화면>.js`는 그대로 씁니다.
 
 ## 엑셀 양식 정의
 

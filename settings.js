@@ -75,7 +75,7 @@
   /* ===== 기본 설정 ===== */
   function defaults() {
     return {
-      org: { name: "○○노인복지관", gu: "서대문구", head: "홍○○", addr: "서울특별시 ○○구 ○○로 00", tel: "02-000-0000", fyStart: 1 },
+      org: { name: (window.TodayMeal && TodayMeal.org() && TodayMeal.org().name) || "○○노인복지관", gu: "서대문구", head: "홍○○", addr: "서울특별시 ○○구 ○○로 00", tel: "02-000-0000", fyStart: 1 },
       // 조직(팀)과 팀별 결재선. 결재선마다 칸(직위)과 결재자를 정해요.
       teams: [
         { id: "t1", name: "복지1팀", lines: [
@@ -141,12 +141,12 @@
     };
   }
 
-  /* ===== 저장 ===== */
-  var KEY = "todaymeal.settings.preview.v2";
-  var state = (function () {
-    try { var raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch (e) { /* 무시 */ }
-    return defaults();
-  })();
+  /* ===== 저장 ===== (TodayMeal.setting() 이 같은 곳을 읽어요) */
+  var KEY = TodayMeal.settingsKey;
+  var MODULES = TodayMeal.settingsSections(); // 각 화면 담당자가 settings/<화면>.js 로 등록한 설정
+  var state = TodayMeal.savedSettings() || defaults();
+  state.modules = state.modules || {};
+  MODULES.forEach(function (m) { state.modules[m.key] = TodayMeal.merge(TodayMeal.settingsDefaults(m), state.modules[m.key] || {}); });
   var dirty = false;
   function markDirty() {
     dirty = true;
@@ -159,6 +159,7 @@
   }
   function save(what) {
     if (what) addLog(what);
+    state.orgId = TodayMeal.currentId();
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 무시 */ }
     dirty = false;
     $("#save-state").innerHTML = chip("chip-ok", "저장했어요");
@@ -429,6 +430,8 @@
     { key: "forms", name: "보고 양식", desc: "기관이 쓰는 엑셀 양식을 올리고, 칸마다 들어갈 값을 연결해요." },
     { key: "roles", name: "권한·기록", desc: "누가 설정을 바꿀 수 있는지 정하고, 바뀐 기록을 봐요." }
   ];
+  MODULES.forEach(function (m) { SECTIONS.push({ key: "mod:" + m.key, name: m.name, desc: m.desc || "", module: m }); });
+  var BUILTIN_COUNT = SECTIONS.length - MODULES.length;
   var current = "org";
   var teamPick = null; // 결재선 관리에서 고른 팀
   var teamTab = "teams"; // 조직·결재선 안의 탭: teams | lines
@@ -442,14 +445,82 @@
 
   function renderNav() {
     $("#side-nav").innerHTML = SECTIONS.map(function (s, i) {
-      var extra = "";
+      var extra = "", groupHead = "";
+      if (i === BUILTIN_COUNT) groupHead = "<li class='side-group'>화면별 설정</li>";
       if (s.key === "forms") {
         var need = state.forms.filter(function (f) { return formStatus(f).cls !== "chip-ok"; }).length;
         if (need) extra = " " + chip("chip-warn", "확인 " + need);
       }
-      return "<li><button type='button' class='side-btn' data-section='" + s.key + "'" + (s.key === current ? " aria-current='true'" : "") + ">" +
+      return groupHead + "<li><button type='button' class='side-btn' data-section='" + s.key + "'" + (s.key === current ? " aria-current='true'" : "") + ">" +
         "<span class='side-no'>" + (i + 1) + "</span><span>" + h(s.name) + "</span>" + extra + "</button></li>";
     }).join("");
+  }
+
+  /* ===== 화면별 설정: 필드 목록으로 자동 그리기 ===== */
+  function optionsOf(f) {
+    var o = f.options;
+    if (o === "programs") return onPrograms().map(function (p) { return [p.key, p.name]; });
+    if (o === "funds") return onFunds().map(function (x) { return [x.key, x.name]; });
+    if (o === "teams") return state.teams.map(function (t) { return [t.id, t.name]; });
+    if (o === "staff") return state.staff.map(function (m) { return [m.name, m.name + " 님 · " + m.title]; });
+    return (o || []).map(function (x) { return Array.isArray(x) ? x : [x, x]; });
+  }
+  function fieldHtml(path, f, v, bare) {
+    var id = "fld-" + path.replace(/\./g, "-");
+    var lab = function (inner) {
+      return bare ? "<label class='field'><span class='visually-hidden'>" + h(f.label) + "</span>" + inner + "</label>"
+        : "<label class='field'>" + h(f.label) + inner + (f.help ? "<span class='help'>" + h(f.help) + "</span>" : "") + "</label>";
+    };
+    var num = function (extra) { return " data-type='number'" + (f.min !== undefined ? " min='" + f.min + "'" : "") + (f.max !== undefined ? " max='" + f.max + "'" : "") + (extra || ""); };
+    switch (f.type) {
+      case "number":
+        var n = "<input class='input' id='" + id + "' type='number' data-bind='" + path + "' value='" + h(v) + "'" + num() + ">";
+        return lab(f.unit ? "<span class='unit'>" + n + "<span>" + h(f.unit) + "</span></span>" : n);
+      case "time": return lab("<input class='input' id='" + id + "' type='time' data-bind='" + path + "' value='" + h(v) + "'>");
+      case "textarea": return lab("<textarea class='input textarea' id='" + id + "' data-bind='" + path + "' rows='3'>" + h(v) + "</textarea>");
+      case "select":
+        return lab("<select class='input' id='" + id + "' data-bind='" + path + "'>" + (f.empty !== undefined ? "<option value=''>" + h(f.empty) + "</option>" : "") +
+          optionsOf(f).map(function (o) { return "<option value='" + h(o[0]) + "'" + (String(o[0]) === String(v) ? " selected" : "") + ">" + h(o[1]) + "</option>"; }).join("") + "</select>");
+      case "checkbox":
+        return "<div class='field-wrap'><label class='check'><input type='checkbox' id='" + id + "' data-bind='" + path + "'" + (v ? " checked" : "") + "><span>" + h(f.label) + "</span></label>" +
+          (f.help ? "<p class='help'>" + h(f.help) + "</p>" : "") + "</div>";
+      case "radio":
+        return "<fieldset class='fs'><legend class='label'>" + h(f.label) + "</legend><div class='radio-group'>" + optionsOf(f).map(function (o) {
+          return "<label class='radio'><input type='radio' name='" + id + "' value='" + h(o[0]) + "' data-bind='" + path + "'" + (String(o[0]) === String(v) ? " checked" : "") + "><span>" + h(o[1]) + "</span></label>";
+        }).join("") + "</div>" + (f.help ? "<p class='help'>" + h(f.help) + "</p>" : "") + "</fieldset>";
+      case "days":
+        var days = Array.isArray(v) ? v : [];
+        return "<div class='field-wrap'><p class='label'>" + h(f.label) + "</p><div class='day-toggles' role='group' aria-label='" + h(f.label) + "'>" + DAYS.map(function (d, di) {
+          return "<button type='button' class='day-btn' data-act='mod-day' data-path='" + path + "' data-d='" + di + "' aria-pressed='" + (days.indexOf(di) >= 0) + "'>" + d + "</button>";
+        }).join("") + "</div></div>";
+      case "list":
+        var rows = Array.isArray(v) ? v : [];
+        return "<div class='field-wrap span-2'><div class='table-wrap'><table class='data-table compact'><thead><tr>" +
+          f.fields.map(function (sf) { return "<th>" + h(sf.label) + "</th>"; }).join("") + "<th><span class='visually-hidden'>빼기</span></th></tr></thead><tbody>" +
+          (rows.length ? rows.map(function (row, ri) {
+            return "<tr>" + f.fields.map(function (sf) { return "<td>" + fieldHtml(path + "." + ri + "." + sf.key, sf, row[sf.key], true) + "</td>"; }).join("") +
+              "<td><button type='button' class='icon-btn' data-act='list-del' data-path='" + path + "' data-i='" + ri + "' aria-label='" + (ri + 1) + "번째 줄 빼기'>" + ICON.x + "</button></td></tr>";
+          }).join("") : "<tr><td colspan='" + (f.fields.length + 1) + "' class='help'>아직 없어요.</td></tr>") +
+          "</tbody></table></div><button type='button' class='btn btn-line' data-act='list-add' data-path='" + path + "'>" + h(f.addLabel || f.label + " 추가 +") + "</button></div>";
+      default:
+        return lab("<input class='input' id='" + id + "' type='text' data-bind='" + path + "' value='" + h(v) + "'" + (f.placeholder ? " placeholder='" + h(f.placeholder) + "'" : "") + ">");
+    }
+  }
+  function renderModule(m) {
+    var vals = state.modules[m.key];
+    return "<div class='panel-head'><div><h2 class='title'>" + h(m.name) + "</h2><p class='panel-desc'>" + h(m.desc || "") + "</p></div>" +
+      (m.owner ? chip("chip-none", "만든 사람: " + m.owner) : "") + "</div>" +
+      (m.cards || []).map(function (c) {
+        return "<div class='card form-card'>" + (c.title ? "<div><h3 class='card-title'>" + h(c.title) + "</h3>" + (c.help ? "<p class='help'>" + h(c.help) + "</p>" : "") + "</div>" : "") +
+          "<div class='form-grid'>" + (c.fields || []).map(function (f) { return fieldHtml("modules." + m.key + "." + f.key, f, vals[f.key]); }).join("") + "</div></div>";
+      }).join("");
+  }
+  function getPath(obj, path) { return path.split(".").reduce(function (o, k) { return o === undefined || o === null ? undefined : o[k]; }, obj); }
+  function fieldDef(path) {
+    // "modules.attendance.limits" → 그 필드 정의
+    var p = path.split("."), m = MODULES.filter(function (x) { return x.key === p[1]; })[0], found = null;
+    (m.cards || []).forEach(function (c) { (c.fields || []).forEach(function (f) { if (f.key === p[2]) found = f; }); });
+    return found;
   }
 
   function sectionHead(key, actions) {
@@ -859,7 +930,8 @@
   function render() {
     renderNav();
     $("#hero-org").textContent = state.org.name;
-    $("#settings-body").innerHTML = "<section class='settings-section' aria-label='" + h(SECTIONS.filter(function (s) { return s.key === current; })[0].name) + "'>" + RENDER[current]() + "</section>";
+    var sec = SECTIONS.filter(function (s) { return s.key === current; })[0];
+    $("#settings-body").innerHTML = "<section class='settings-section' aria-label='" + h(sec.name) + "'>" + (sec.module ? renderModule(sec.module) : RENDER[current]()) + "</section>";
     updateExamples();
   }
   function updateExamples() {
@@ -927,6 +999,15 @@
       }
 
       switch (act) {
+        case "list-add":
+          var lp = t.getAttribute("data-path"), lf = fieldDef(lp), row = {};
+          lf.fields.forEach(function (sf) { row[sf.key] = sf["default"] !== undefined ? sf["default"] : sf.type === "number" ? 0 : sf.type === "select" && sf.empty === undefined ? (optionsOf(sf)[0] || [""])[0] : ""; });
+          getPath(state, lp).push(row); markDirty(); render(); break;
+        case "list-del": getPath(state, t.getAttribute("data-path")).splice(Number(t.getAttribute("data-i")), 1); markDirty(); render(); break;
+        case "mod-day":
+          var dp = t.getAttribute("data-path"), arr = getPath(state, dp) || [], dv = Number(t.getAttribute("data-d")), di = arr.indexOf(dv);
+          if (di >= 0) arr.splice(di, 1); else arr.push(dv);
+          arr.sort(); setPath(state, dp, arr); markDirty(); t.setAttribute("aria-pressed", di < 0); break;
         case "add-team":
           var tid = "t" + Date.now().toString(36);
           teamPick = tid;

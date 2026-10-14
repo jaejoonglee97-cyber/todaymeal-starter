@@ -80,7 +80,9 @@
     var d = new Date();
     var y = d.getFullYear(), m = d.getMonth() + 1, q = Math.ceil(m / 3);
     // 분기 첫 달은 막 끝난 분기를 보고하는 시기라서 이전 분기를 먼저 보여 줘요.
-    if (m % 3 === 1) { q -= 1; if (q === 0) { q = 4; y -= 1; } }
+    // 기관 설정 ‘예산·보고 → 분기 첫 달에는 지난 분기를 먼저 보여 주기’ (settings/budget.js)
+    var prevFirst = TodayMeal.setting("budget.showPrevQuarter");
+    if (prevFirst !== false && m % 3 === 1) { q -= 1; if (q === 0) { q = 4; y -= 1; } }
     return { year: y, quarter: q };
   })();
   function cur() {
@@ -322,6 +324,9 @@
   /* ===== 시작 ===== */
   function init() {
     $("#org-name").textContent = ORG.name;
+    // 기관 설정의 ‘자주 쓰는 지급대상’을 지급대상 칸 목록으로
+    $("#payee-list").innerHTML = (TodayMeal.setting("budget.payees") || []).filter(function (p) { return p.name; })
+      .map(function (p) { return "<option value='" + h(p.name) + "'></option>"; }).join("");
 
     // 기관 고르기 (등록된 기관이 둘 이상일 때만 보임)
     var orgs = TodayMeal.list();

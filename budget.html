@@ -80,7 +80,7 @@
         <label class="field">금액(원) <input class="input" type="number" name="amount" id="f-amount" min="1" step="1" inputmode="numeric" required></label>
         <label class="field">사업 <select class="input" name="program" id="f-program"></select></label>
         <label class="field">재원 <select class="input" name="fund" id="f-fund"></select></label>
-        <label class="field span-2">지급대상 <input class="input" type="text" name="payee" id="f-payee" placeholder="예) ○○농산" required></label>
+        <label class="field span-2">지급대상 <input class="input" type="text" name="payee" id="f-payee" placeholder="예) ○○농산" list="payee-list" required><datalist id="payee-list"></datalist></label>
         <label class="field span-2">내역 <input class="input" type="text" name="detail" id="f-detail" placeholder="예) 쌀 20kg×25, 계란 30구×20" required></label>
         <label class="field span-2">비고 <input class="input" type="text" name="note" id="f-note" placeholder="예) 자동이체"></label>
       </div>
@@ -120,6 +120,8 @@
   <!-- 기관 설정: 기관마다 파일 하나 (MODULES.md 참고) -->
   <script src="orgs/default.js"></script>
   <script src="orgs/example-b.js"></script>
+  <!-- 이 화면의 기관 설정 칸 (기관 설정 화면에서 값을 바꿔요) -->
+  <script src="settings/budget.js"></script>
   <!-- 이 화면 -->
   <script src="budget.js"></script>
 </body>
