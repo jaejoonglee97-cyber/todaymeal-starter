@@ -38,6 +38,10 @@
   .map-legend { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-2); }
   .map-legend span { display: inline-flex; align-items: center; gap: 6px; }
   .map-legend i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+
+  /* 배달 구분 표시(상태가 아닌 종류라서 상태 칩 색 대신 이름 원 배경색을 씁니다). */
+  .chip.service-sidedish { background: var(--tint-violet); color: var(--ink); }
+  .chip.service-lunchbox { background: var(--tint-orange); color: var(--ink); }
 </style>
 </head>
 <body>
@@ -56,6 +60,7 @@
 
   <div class="card notice">
     <p style="margin:0;">이 화면은 오늘 나에게 배정된 배달지를 확인하고, 배달을 마치면 <strong>배달완료</strong>에 체크하는 화면이에요.</p>
+    <p style="margin:var(--space-2) 0 0;"><strong id="todayServiceLabel"></strong> <span class="caption-text" style="color:var(--ink-muted);">밑반찬은 월·목, 도시락은 월~금에 배달해요.</span></p>
     <p class="caption-text" style="color:var(--ink-muted);margin:var(--space-2) 0 0;">길찾기 출발지: 서대문노인종합복지관 (서울특별시 서대문구 독립문로8길 57)</p>
   </div>
 
@@ -70,6 +75,7 @@
       <span><i style="background:var(--ink);"></i>서대문노인종합복지관(출발지)</span>
       <span><i style="background:var(--brand);"></i>배달지</span>
     </div>
+    <p class="caption-text" style="color:var(--ink-muted);margin-top:var(--space-2);">오늘 배달 요일(밑반찬·도시락)에 해당하는 대상자만 지도에 표시돼요.</p>
   </div>
 
   <div id="assignmentBody"></div>
@@ -115,11 +121,31 @@
     return "https://www.google.com/maps/dir/?" + params.toString();
   }
 
+  const SERVICES = {
+    sidedish: { label: "밑반찬", days: [1, 4] },
+    lunchbox: { label: "도시락", days: [1, 2, 3, 4, 5] }
+  };
+  const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+  function isDeliveryToday(r) {
+    const s = SERVICES[r.service];
+    return !!s && s.days.includes(new Date().getDay());
+  }
+  function serviceTag(service) {
+    const s = SERVICES[service];
+    return s ? '<span class="chip service-' + service + '">' + s.label + '</span>' : '';
+  }
+  function todayServiceText() {
+    const day = new Date().getDay();
+    const names = Object.keys(SERVICES).filter(k => SERVICES[k].days.includes(day)).map(k => SERVICES[k].label);
+    return "오늘(" + WEEKDAYS[day] + ")은 " + (names.length ? names.join("·") + " 배달일이에요." : "배달이 없는 날이에요.");
+  }
+
   const drivers = load(LS_DRIVERS, []);
   const recipients = load(LS_RECIPIENTS, []);
   let dailyLog = load(logKey(), {});
 
   document.getElementById("todayLabel").textContent = todayStr() + " 기준";
+  document.getElementById("todayServiceLabel").textContent = todayServiceText();
 
   const filterSel = document.getElementById("driverFilter");
   filterSel.innerHTML = '<option value="">전체 배달원 보기</option>' +
@@ -162,7 +188,7 @@
     }
 
     const selected = filterSel.value;
-    const targetList = recipients.filter(r => r.lat != null && r.lng != null && (!selected || r.driverId === selected));
+    const targetList = recipients.filter(r => r.lat != null && r.lng != null && isDeliveryToday(r) && (!selected || r.driverId === selected));
     targetList.forEach(r => {
       const label = (r.name || "").slice(0, 1) || "?";
       addPin(r.lat, r.lng, label, "is-assigned", r.name + " 님");
@@ -200,7 +226,7 @@
     const targetDrivers = selected ? drivers.filter(d => d.id === selected) : drivers;
 
     targetDrivers.forEach(d => {
-      const list = recipients.filter(r => r.driverId === d.id);
+      const list = recipients.filter(r => r.driverId === d.id && isDeliveryToday(r));
       const doneCount = list.filter(r => dailyLog[r.id] && dailyLog[r.id].delivered).length;
 
       const card = document.createElement("div");
@@ -218,7 +244,7 @@
         const empty = document.createElement("p");
         empty.className = "caption-text";
         empty.style.color = "var(--ink-muted)";
-        empty.textContent = "배정된 배달지가 없습니다.";
+        empty.textContent = "오늘 배달할 곳이 없습니다.";
         card.appendChild(empty);
       }
 
@@ -227,7 +253,7 @@
         const row = document.createElement("div");
         row.className = "delivery-row";
         row.innerHTML =
-          '<div class="info"><div><strong>' + escapeHtml(r.name) + ' 님</strong></div>' +
+          '<div class="info"><div><strong>' + escapeHtml(r.name) + ' 님</strong> ' + serviceTag(r.service) + '</div>' +
           '<div class="addr">' + escapeHtml(r.area) + ' · ' + escapeHtml(r.address) + '</div>' +
           (r.phone ? '<div class="addr">' + escapeHtml(r.phone) + '</div>' : '') +
           (r.note ? '<div class="note">' + escapeHtml(r.note) + '</div>' : '') + '</div>' +
