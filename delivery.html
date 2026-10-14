@@ -46,6 +46,11 @@
   .list-plain { margin: 0; padding-left: 20px; }
   .list-plain li { margin-bottom: 4px; }
 
+  /* 배달 구분 표시(상태가 아닌 종류라서 상태 칩 색 대신 이름 원 배경색을 씁니다). */
+  .chip.service-sidedish { background: var(--tint-violet); color: var(--ink); }
+  .chip.service-lunchbox { background: var(--tint-orange); color: var(--ink); }
+  .schedule-note { margin: 0 0 var(--space-4); }
+
   @media (max-width: 600px) {
     .page-head { align-items: flex-start; }
   }
@@ -132,6 +137,14 @@
             <input class="input" type="text" id="rPhone" placeholder="010-0000-0000">
           </div>
           <div class="field">
+            <label for="rService">구분 *</label>
+            <select class="input" id="rService" required>
+              <option value="">선택하세요</option>
+              <option value="sidedish">밑반찬 (주 2회 · 월·목)</option>
+              <option value="lunchbox">도시락 (주 5회 · 월~금)</option>
+            </select>
+          </div>
+          <div class="field">
             <label for="rDriver">담당 배달원</label>
             <select class="input" id="rDriver"><option value="">미배정</option></select>
           </div>
@@ -157,11 +170,19 @@
           <button type="button" class="btn btn-line" style="color:var(--danger-fg);" id="recipientClearBtn">목록 전체 삭제</button>
         </div>
       </div>
-      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">엑셀 첫 줄은 <strong>이름, 구역, 주소, 연락처, 특이사항</strong> 순서여야 해요. 이름·구역·주소가 비어 있는 줄은 건너뜁니다.</p>
+      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">엑셀 첫 줄은 <strong>이름, 구역, 주소, 연락처, 구분, 특이사항</strong> 순서여야 해요. 구분에는 <strong>밑반찬</strong> 또는 <strong>도시락</strong>을 적어요. 이름·구역·주소·구분이 비어 있는 줄은 건너뜁니다.</p>
       <div class="grid-auto section-gap">
         <div class="field">
           <label for="recipientSearch">검색</label>
           <input class="input" type="text" id="recipientSearch" placeholder="이름, 구역, 주소로 검색">
+        </div>
+        <div class="field">
+          <label for="recipientFilterService">구분</label>
+          <select class="input" id="recipientFilterService">
+            <option value="">전체 구분</option>
+            <option value="sidedish">밑반찬 (월·목)</option>
+            <option value="lunchbox">도시락 (월~금)</option>
+          </select>
         </div>
         <div class="field">
           <label for="recipientFilterDriver">배달원</label>
@@ -171,7 +192,7 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>이름</th><th>구역</th><th>주소</th><th>연락처</th><th>배정 상태</th><th>특이사항</th><th></th></tr>
+            <tr><th>이름</th><th>구분</th><th>구역</th><th>주소</th><th>연락처</th><th>배정 상태</th><th>특이사항</th><th></th></tr>
           </thead>
           <tbody id="recipientTableBody"></tbody>
         </table>
@@ -242,7 +263,8 @@
           <button type="button" class="btn btn-primary" id="autoAssignBtn">구역 기준 자동 배정하기</button>
         </div>
       </div>
-      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">길찾기 출발지: 서대문노인종합복지관 (서울특별시 서대문구 독립문로8길 57) · "배달원용 화면"은 같은 기기·브라우저에서만 지금 데이터를 함께 봅니다.
+      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">길찾기 출발지: 서대문노인종합복지관 (서울특별시 서대문구 독립문로8길 57) · "배달원용 화면"은 같은 기기·브라우저에서만 지금 데이터를 함께 봅니다.</p>
+      <p class="schedule-note" id="assignmentScheduleNote"></p>
       <div id="assignmentBody" style="margin-top:var(--space-2);"></div>
     </div>
   </section>
@@ -296,21 +318,109 @@
     return escapeHtml(showFull ? name + " 님" : maskName(name));
   }
 
-  const seedDrivers = [
-    { id: uid(), name: "김배달", phone: "010-1234-5678", area: "행복동, 사랑동", vehicle: "다마스" },
-    { id: uid(), name: "이운반", phone: "010-2222-3333", area: "희망동", vehicle: "도보" }
+  // ---------- 배달 구분 ----------
+  const SERVICES = {
+    sidedish: { label: "밑반찬", days: [1, 4], schedule: "주 2회 · 월·목" },
+    lunchbox: { label: "도시락", days: [1, 2, 3, 4, 5], schedule: "주 5회 · 월~금" }
+  };
+  const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+  function serviceFromText(text) {
+    if (text.includes("밑반찬")) return "sidedish";
+    if (text.includes("도시락")) return "lunchbox";
+    return "";
+  }
+  function isDeliveryToday(r) {
+    const s = SERVICES[r.service];
+    return !!s && s.days.includes(new Date().getDay());
+  }
+  function serviceTag(service) {
+    const s = SERVICES[service];
+    return s
+      ? '<span class="chip service-' + service + '">' + s.label + '</span>'
+      : '<span class="chip chip-none">구분 없음</span>';
+  }
+  function todayServiceText() {
+    const day = new Date().getDay();
+    const names = Object.keys(SERVICES).filter(k => SERVICES[k].days.includes(day)).map(k => SERVICES[k].label);
+    const dayName = WEEKDAYS[day] + "요일";
+    return names.length ? dayName + " · " + names.join("·") + " 배달" : dayName + " · 배달 없음";
+  }
+
+  // ---------- 샘플 데이터 (가짜 이름·연락처) ----------
+  const SEED_VERSION = "2";
+  const LS_SEED_VERSION = "smp08_delivery_seed_version";
+  const SEED_AREAS = [
+    ["홍제동", "홍제내길"], ["홍은동", "홍은중앙로"], ["남가좌동", "가재울로"], ["북가좌동", "수색로"], ["연희동", "연희로"],
+    ["천연동", "통일로"], ["북아현동", "북아현로"], ["충현동", "충정로"], ["신촌동", "연세로"], ["영천동", "독립문로"]
   ];
-  let drivers = load(LS_DRIVERS, seedDrivers);
+  const SEED_DRIVER_NAMES = [
+    "김민수", "이서연", "박지훈", "최유진", "정하늘", "강도윤", "조수빈", "윤지호", "장예린", "임태현",
+    "한소율", "오준서", "서다은", "신우진", "권나연", "황시우", "안채원", "송민재", "류지안", "홍서준",
+    "전하은", "고건우", "문서윤", "양현우", "손지민", "배은호", "백수아", "허도현", "노윤서", "하승민"
+  ];
+  const SEED_VEHICLES = ["다마스", "승용차", "도보", "자전거", "오토바이"];
+  const SEED_RECIPIENT_NAMES = [
+    "박말순", "최정자", "정영수", "김순자", "이옥자", "강영자", "조정숙", "윤복례", "장춘자", "임금순",
+    "한상철", "오영희", "서말자", "신옥순", "권순덕", "황정례", "안귀례", "송복순", "류영길", "홍순이",
+    "전갑순", "고만복", "문점례", "양춘식", "손덕희", "배옥분", "백봉순", "허금자", "노순례", "하정임"
+  ];
+  const SEED_NOTES = {
+    0: "계단 3층, 초인종 고장으로 전화 후 방문",
+    1: "큰 개 있음, 대문 밖 보관함 이용",
+    4: "땅콩 알레르기",
+    7: "귀가 어두우셔서 문을 크게 두드려 주세요",
+    11: "공동현관 비밀번호는 담당 사회복지사에게 확인",
+    15: "당뇨식, 단 반찬 주의",
+    20: "오전 10시 이후 방문",
+    24: "휠체어 사용, 문 앞까지 전달",
+    27: "부재 시 옆집(102호)에 맡김"
+  };
+  const pad2 = n => String(n).padStart(2, "0");
 
-  const seedRecipients = drivers.length ? [
-    { id: uid(), name: "박말순", area: "행복동", address: "행복로 12길 3", phone: "010-0001-0001", note: "계단 3층, 초인종 고장으로 전화 후 방문", driverId: drivers[0].id },
-    { id: uid(), name: "최정자", area: "사랑동", address: "사랑로 45", phone: "", note: "큰 개 있음, 대문 밖 보관함 이용", driverId: drivers[0].id },
-    { id: uid(), name: "정영수", area: "희망동", address: "희망길 8-2", phone: "010-0003-0003", note: "", driverId: "" }
-  ] : [];
-  let recipients = load(LS_RECIPIENTS, seedRecipients);
+  const seedDrivers = SEED_DRIVER_NAMES.map((name, i) => ({
+    id: "seed-d" + pad2(i + 1),
+    name,
+    phone: "010-0000-01" + pad2(i + 1),
+    area: SEED_AREAS[i % SEED_AREAS.length][0],
+    vehicle: SEED_VEHICLES[i % SEED_VEHICLES.length]
+  }));
 
-  if (!localStorage.getItem(LS_DRIVERS)) save(LS_DRIVERS, drivers);
-  if (!localStorage.getItem(LS_RECIPIENTS)) save(LS_RECIPIENTS, recipients);
+  // 밑반찬 12명, 도시락 18명. 마지막 3명은 미배정으로 둡니다.
+  const seedRecipients = SEED_RECIPIENT_NAMES.map((name, i) => {
+    const [area, road] = SEED_AREAS[i % SEED_AREAS.length];
+    return {
+      id: "seed-r" + pad2(i + 1),
+      name,
+      area,
+      address: road + " " + (10 + i * 7) + ", " + (101 + (i % 4) * 100) + "호",
+      phone: "010-0000-02" + pad2(i + 1),
+      service: (i % 5 === 0 || i % 5 === 2) ? "sidedish" : "lunchbox",
+      note: SEED_NOTES[i] || "",
+      driverId: i < 27 ? seedDrivers[i].id : ""
+    };
+  });
+
+  let drivers = load(LS_DRIVERS, null);
+  let recipients = load(LS_RECIPIENTS, null);
+
+  // 처음 열었거나, 예전 샘플(배달원 2명·대상자 3명)만 들어 있으면 새 샘플로 바꿉니다.
+  // 직접 넣은 데이터는 건드리지 않습니다.
+  function isOldSeed() {
+    const oldDrivers = ["김배달", "이운반"];
+    const oldRecipients = ["박말순", "최정자", "정영수"];
+    return (drivers || []).every(d => oldDrivers.includes(d.name)) &&
+      (recipients || []).every(r => oldRecipients.includes(r.name));
+  }
+  if (localStorage.getItem(LS_SEED_VERSION) !== SEED_VERSION && (drivers === null || recipients === null || isOldSeed())) {
+    drivers = seedDrivers;
+    recipients = seedRecipients;
+    save(LS_DRIVERS, drivers);
+    save(LS_RECIPIENTS, recipients);
+  }
+  localStorage.setItem(LS_SEED_VERSION, SEED_VERSION);
+  drivers = drivers || [];
+  recipients = recipients || [];
 
   let dailyLog = load(logKey(), {});
 
@@ -366,7 +476,7 @@
   }
 
   document.getElementById("recipientTemplateBtn").addEventListener("click", () => {
-    downloadTemplate(["이름", "구역", "주소", "연락처", "특이사항"], ["김철수", "행복동", "행복로 12길 3", "010-0000-0000", "계단 3층"], "대상자_양식.xlsx");
+    downloadTemplate(["이름", "구역", "주소", "연락처", "구분", "특이사항"], ["김철수", "홍제동", "홍제내길 12, 101호", "010-0000-0000", "도시락", "계단 3층"], "대상자_양식.xlsx");
   });
 
   document.getElementById("recipientExcelInput").addEventListener("change", e => {
@@ -378,9 +488,10 @@
         const name = cell(row, "이름");
         const area = cell(row, "구역");
         const address = cell(row, "주소");
-        if (!name || !area || !address) { skipped++; return; }
+        const service = serviceFromText(cell(row, "구분"));
+        if (!name || !area || !address || !service) { skipped++; return; }
         recipients.push({
-          id: uid(), name, area, address,
+          id: uid(), name, area, address, service,
           phone: cell(row, "연락처"),
           note: cell(row, "특이사항"),
           driverId: ""
@@ -390,7 +501,7 @@
       saveRecipients();
       renderRecipients();
       renderDashboard();
-      alert("대상자 " + added + "명을 추가했어요." + (skipped ? " (이름·구역·주소가 없는 " + skipped + "줄은 건너뜀)" : ""));
+      alert("대상자 " + added + "명을 추가했어요." + (skipped ? " (이름·구역·주소·구분이 없는 " + skipped + "줄은 건너뜀)" : ""));
       e.target.value = "";
     });
   });
@@ -405,7 +516,7 @@
   });
 
   document.getElementById("driverTemplateBtn").addEventListener("click", () => {
-    downloadTemplate(["이름", "연락처", "담당구역", "이동수단"], ["김배달", "010-0000-0000", "행복동, 사랑동", "다마스"], "배달원_양식.xlsx");
+    downloadTemplate(["이름", "연락처", "담당구역", "이동수단"], ["김배달", "010-0000-0000", "홍제동, 홍은동", "다마스"], "배달원_양식.xlsx");
   });
 
   document.getElementById("driverExcelInput").addEventListener("change", e => {
@@ -499,10 +610,11 @@
       area: document.getElementById("rArea").value.trim(),
       address: document.getElementById("rAddress").value.trim(),
       phone: document.getElementById("rPhone").value.trim(),
+      service: document.getElementById("rService").value,
       driverId: document.getElementById("rDriver").value,
       note: document.getElementById("rNote").value.trim()
     };
-    if (!data.name || !data.area || !data.address) return;
+    if (!data.name || !data.area || !data.address || !data.service) return;
 
     if (id) {
       const idx = recipients.findIndex(r => r.id === id);
@@ -533,6 +645,7 @@
     document.getElementById("rArea").value = r.area;
     document.getElementById("rAddress").value = r.address;
     document.getElementById("rPhone").value = r.phone;
+    document.getElementById("rService").value = r.service || "";
     document.getElementById("rDriver").value = r.driverId || "";
     document.getElementById("rNote").value = r.note;
     document.getElementById("recipientFormTitle").textContent = "대상자 정보 수정";
@@ -550,24 +663,30 @@
 
   document.getElementById("recipientSearch").addEventListener("input", renderRecipients);
   document.getElementById("recipientFilterDriver").addEventListener("change", renderRecipients);
+  document.getElementById("recipientFilterService").addEventListener("change", renderRecipients);
 
   function renderRecipients() {
     fillDriverSelects();
     const keyword = document.getElementById("recipientSearch").value.trim().toLowerCase();
     const filterDriver = document.getElementById("recipientFilterDriver").value;
+    const filterService = document.getElementById("recipientFilterService").value;
     const tbody = document.getElementById("recipientTableBody");
     tbody.innerHTML = "";
 
     const filtered = recipients.filter(r => {
       const matchKeyword = !keyword || [r.name, r.area, r.address].some(v => (v || "").toLowerCase().includes(keyword));
       const matchDriver = !filterDriver || r.driverId === filterDriver;
-      return matchKeyword && matchDriver;
+      const matchService = !filterService || r.service === filterService;
+      return matchKeyword && matchDriver && matchService;
     });
 
-    document.getElementById("recipientCountSub").textContent = "전체 " + recipients.length + "명 중 " + filtered.length + "명 표시";
+    const sidedishCount = recipients.filter(r => r.service === "sidedish").length;
+    const lunchboxCount = recipients.filter(r => r.service === "lunchbox").length;
+    document.getElementById("recipientCountSub").textContent =
+      "전체 " + recipients.length + "명(밑반찬 " + sidedishCount + "명 · 도시락 " + lunchboxCount + "명) 중 " + filtered.length + "명 표시";
 
     if (!filtered.length) {
-      tbody.innerHTML = '<tr><td colspan="7" class="caption-text" style="color:var(--ink-muted);padding:var(--space-4) 0;">등록된 대상자가 없습니다.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="caption-text" style="color:var(--ink-muted);padding:var(--space-4) 0;">등록된 대상자가 없습니다.</td></tr>';
       return;
     }
 
@@ -578,6 +697,7 @@
       const tr = document.createElement("tr");
       tr.innerHTML =
         '<td>' + displayName(r.name) + '</td>' +
+        '<td style="white-space:nowrap;">' + serviceTag(r.service) + ' <span class="caption-text" style="color:var(--ink-muted);">' + (SERVICES[r.service] ? SERVICES[r.service].schedule : "") + '</span></td>' +
         '<td>' + escapeHtml(r.area) + '</td>' +
         '<td>' + escapeHtml(r.address) + '</td>' +
         '<td>' + escapeHtml(r.phone) + '</td>' +
@@ -724,6 +844,8 @@
     dailyLog = load(logKey(), {});
     const body = document.getElementById("assignmentBody");
     body.innerHTML = "";
+    document.getElementById("assignmentScheduleNote").innerHTML =
+      '<strong>오늘 ' + escapeHtml(todayServiceText()) + '</strong> <span class="caption-text" style="color:var(--ink-muted);">밑반찬은 월·목, 도시락은 월~금에 배달해요. 오늘 배달하는 대상자만 보여요.</span>';
 
     if (!drivers.length) {
       body.innerHTML = '<p class="caption-text" style="color:var(--ink-muted);">먼저 배달원 관리 화면에서 배달원을 등록해주세요.</p>';
@@ -731,7 +853,9 @@
     }
 
     drivers.forEach(d => {
-      const list = recipients.filter(r => r.driverId === d.id);
+      const assigned = recipients.filter(r => r.driverId === d.id);
+      const list = assigned.filter(isDeliveryToday);
+      const restCount = assigned.length - list.length;
       const doneCount = list.filter(r => dailyLog[r.id] && dailyLog[r.id].delivered).length;
 
       const block = document.createElement("div");
@@ -749,7 +873,7 @@
         const empty = document.createElement("p");
         empty.className = "caption-text";
         empty.style.color = "var(--ink-muted)";
-        empty.textContent = "배정된 대상자가 없습니다.";
+        empty.textContent = assigned.length ? "오늘 배달할 대상자가 없습니다." : "배정된 대상자가 없습니다.";
         block.appendChild(empty);
       }
 
@@ -758,7 +882,7 @@
         const row = document.createElement("div");
         row.className = "delivery-row";
         row.innerHTML =
-          '<div class="info"><div><strong>' + displayName(r.name) + '</strong></div>' +
+          '<div class="info"><div><strong>' + displayName(r.name) + '</strong> ' + serviceTag(r.service) + '</div>' +
           '<div class="addr">' + escapeHtml(r.area) + ' · ' + escapeHtml(r.address) + '</div>' +
           (r.note ? '<div class="note">' + escapeHtml(r.note) + '</div>' : '') + '</div>' +
           '<span class="chip ' + (done ? "chip-ok" : "chip-none") + '">' + (done ? "완료 " + escapeHtml(dailyLog[r.id].time) : "대기") + '</span>' +
@@ -766,6 +890,14 @@
           '<label class="check-label"><input type="checkbox" data-check="' + r.id + '" ' + (done ? "checked" : "") + '> 배달완료</label>';
         block.appendChild(row);
       });
+
+      if (restCount) {
+        const rest = document.createElement("p");
+        rest.className = "caption-text";
+        rest.style.color = "var(--ink-muted)";
+        rest.textContent = "오늘 배달 없는 담당 대상자 " + restCount + "명";
+        block.appendChild(rest);
+      }
 
       body.appendChild(block);
     });
@@ -784,7 +916,7 @@
           drivers.map(d => '<option value="' + d.id + '">' + escapeHtml(d.name) + '</option>')
         ).join("");
         row.innerHTML =
-          '<div class="info"><div><strong>' + displayName(r.name) + '</strong></div>' +
+          '<div class="info"><div><strong>' + displayName(r.name) + '</strong> ' + serviceTag(r.service) + '</div>' +
           '<div class="addr">' + escapeHtml(r.area) + ' · ' + escapeHtml(r.address) + '</div></div>' +
           '<select class="input" data-assign="' + r.id + '" style="max-width:180px;">' + options + '</select>';
         unassignedBlock.appendChild(row);
@@ -801,12 +933,13 @@
   }
 
   // ---------- 대시보드 ----------
-  function statCard(label, value, variant) {
-    const cls = variant === "yellow" ? "card-yellow" : variant === "purple" ? "card-purple" : "card";
+  function statCard(label, value, variant, sub) {
+    const cls = variant === "yellow" ? "card card-yellow" : variant === "purple" ? "card card-purple" : "card";
     const capColor = (variant === "yellow" || variant === "purple") ? "inherit" : "var(--ink-muted)";
     return '<div class="' + cls + '">' +
       '<p style="margin:0 0 4px;font:600 12px/16px var(--font-sans);color:' + capColor + ';">' + label + '</p>' +
       '<p class="display-m" style="margin:0;">' + value + '</p>' +
+      (sub ? '<p style="margin:4px 0 0;font:600 13px/18px var(--font-sans);color:' + capColor + ';">' + sub + '</p>' : '') +
       '</div>';
   }
 
@@ -815,14 +948,18 @@
     const total = recipients.length;
     const driverTotal = drivers.length;
     const unassigned = recipients.filter(r => !r.driverId).length;
-    const deliveredToday = recipients.filter(r => dailyLog[r.id] && dailyLog[r.id].delivered).length;
-    const rate = total ? Math.round((deliveredToday / total) * 100) : 0;
+    const sidedishCount = recipients.filter(r => r.service === "sidedish").length;
+    const lunchboxCount = recipients.filter(r => r.service === "lunchbox").length;
+    const todayTargets = recipients.filter(r => r.driverId && isDeliveryToday(r));
+    const deliveredToday = todayTargets.filter(r => dailyLog[r.id] && dailyLog[r.id].delivered).length;
+    const rate = todayTargets.length ? Math.round((deliveredToday / todayTargets.length) * 100) : 0;
 
     document.getElementById("statGrid").innerHTML =
-      statCard("전체 대상자", total + "명") +
+      statCard("전체 대상자", total + "명", "", "밑반찬 " + sidedishCount + "명 · 도시락 " + lunchboxCount + "명") +
       statCard("배달원", driverTotal + "명") +
+      statCard("오늘 배달 대상", todayTargets.length + "명", "", escapeHtml(todayServiceText())) +
       statCard("미배정 인원", unassigned + "명", "yellow") +
-      statCard("오늘 배달 완료율", rate + "%", "purple");
+      statCard("오늘 배달 완료율", rate + "%", "purple", deliveredToday + " / " + todayTargets.length + "명 완료");
 
     document.getElementById("todayLabel").textContent = todayStr() + " 기준";
 
@@ -831,7 +968,7 @@
       driverBody.innerHTML = '<tr><td colspan="3" class="caption-text" style="color:var(--ink-muted);padding:var(--space-4) 0;">등록된 배달원이 없습니다.</td></tr>';
     } else {
       driverBody.innerHTML = drivers.map(d => {
-        const list = recipients.filter(r => r.driverId === d.id);
+        const list = recipients.filter(r => r.driverId === d.id && isDeliveryToday(r));
         const done = list.filter(r => dailyLog[r.id] && dailyLog[r.id].delivered).length;
         const chipClass = list.length && done === list.length ? "chip-ok" : (done > 0 ? "chip-warn" : "chip-none");
         return '<tr><td>' + escapeHtml(d.name) + '</td><td>' + escapeHtml(d.area) + '</td>' +
@@ -845,7 +982,7 @@
       unassignedBox.innerHTML = '<p class="caption-text" style="color:var(--ink-muted);">미배정 대상자가 없습니다.</p>';
     } else {
       unassignedBox.innerHTML = '<ul class="list-plain">' +
-        unassignedList.map(r => '<li>' + displayName(r.name) + ' · ' + escapeHtml(r.area) + '</li>').join("") +
+        unassignedList.map(r => '<li>' + displayName(r.name) + ' ' + serviceTag(r.service) + ' · ' + escapeHtml(r.area) + '</li>').join("") +
         '</ul>';
     }
   }
