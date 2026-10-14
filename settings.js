@@ -31,7 +31,9 @@
     budgets: {
       dining: { city: [50000000, 48000000], district: [25000000, 24000000], self: [6000000, 6000000] },
       lunchbox: { city: [30000000, 30000000], district: [15000000, 15000000], self: [3000000, 3000000] },
-      sidedish: { city: [20000000, 18000000], district: [10000000, 9000000], self: [2000000, 2000000] }
+      sidedish: { city: [20000000, 18000000], district: [10000000, 9000000], self: [2000000, 2000000] },
+      therapeutic: { city: [12000000, 12000000], district: [6000000, 6000000], self: [1000000, 1000000] },
+      substitute: { city: [15000000, 14000000], district: [7000000, 7000000], self: [1000000, 1000000] }
     },
     expenses: [
       { date: "2026-04-09", program: "dining", fund: "city", payee: "○○농산", detail: "2분기 쌀·잡곡·채소류", amount: 9800000, note: "" },
@@ -42,12 +44,16 @@
       { date: "2026-08-05", program: "sidedish", fund: "city", payee: "□□축산", detail: "돼지고기 40kg, 닭고기 30kg", amount: 1320000, note: "" },
       { date: "2026-08-19", program: "sidedish", fund: "self", payee: "◎◎상회", detail: "고춧가루, 참기름", amount: 86000, note: "" },
       { date: "2026-09-03", program: "dining", fund: "city", payee: "○○농산", detail: "채소류, 사과 10kg×6", amount: 1450000, note: "" },
+      { date: "2026-08-12", program: "therapeutic", fund: "city", payee: "◇◇헬스푸드", detail: "당뇨식 저염 반찬 재료", amount: 640000, note: "" },
+      { date: "2026-09-08", program: "substitute", fund: "district", payee: "□□식품", detail: "대체식 간편식(죽·두유)", amount: 930000, note: "" },
       { date: "2026-09-10", program: "lunchbox", fund: "district", payee: "한국전력공사", detail: "조리실 전기요금(8월분)", amount: 212000, note: "자동이체" }
     ],
     meals: {
       dining: { days: 64, people: 120, total: 7420 },
       lunchbox: { days: 64, people: 45, total: 2860 },
-      sidedish: { days: 13, people: 60, total: 780 }
+      sidedish: { days: 13, people: 60, total: 780 },
+      therapeutic: { days: 39, people: 15, total: 585 },
+      substitute: { days: 64, people: 30, total: 1920 }
     }
   };
 
@@ -69,13 +75,26 @@
   /* ===== 기본 설정 ===== */
   function defaults() {
     return {
-      org: { name: "○○노인복지관", gu: "서대문구", head: "홍○○", addr: "서울특별시 ○○구 ○○로 00", tel: "02-000-0000", fyStart: 1,
-        approvals: ["담당", "팀장", "관장"] },
+      org: { name: "○○노인복지관", gu: "서대문구", head: "홍○○", addr: "서울특별시 ○○구 ○○로 00", tel: "02-000-0000", fyStart: 1 },
+      // 조직(팀)과 팀별 결재선. 결재선마다 칸(직위)과 결재자를 정해요.
+      teams: [
+        { id: "t1", name: "복지1팀", lines: [
+          { id: "l1", name: "기본 결재", steps: [{ title: "담당", person: "김○○" }, { title: "팀장", person: "박○○" }, { title: "관장", person: "" }] },
+          { id: "l2", name: "100만원 이상 지출", steps: [{ title: "담당", person: "김○○" }, { title: "팀장", person: "박○○" }, { title: "사무국장", person: "" }, { title: "관장", person: "" }] }
+        ] },
+        { id: "t2", name: "복지2팀", lines: [
+          { id: "l3", name: "기본 결재", steps: [{ title: "담당", person: "" }, { title: "팀장", person: "최○○" }, { title: "관장", person: "" }] }
+        ] },
+        { id: "t3", name: "영양팀", lines: [
+          { id: "l4", name: "기본 결재", steps: [{ title: "담당", person: "이○○" }, { title: "사무국장", person: "" }, { title: "관장", person: "" }] }
+        ] }
+      ],
       programs: [
         { key: "dining", name: "경로식당", on: true, alias: "경로식당", capacity: 120, days: [0, 1, 2, 3, 4], price: 3500 },
         { key: "lunchbox", name: "도시락", on: true, alias: "재가 도시락 배달", capacity: 45, days: [0, 1, 2, 3, 4], price: 4500 },
+        { key: "therapeutic", name: "치료식", on: true, alias: "치료식", capacity: 15, days: [0, 2, 4], price: 6500 },
         { key: "sidedish", name: "밑반찬", on: true, alias: "밑반찬 배달", capacity: 60, days: [2], price: 6000 },
-        { key: "substitute", name: "대체식", on: false, alias: "대체식", capacity: 0, days: [], price: 0 }
+        { key: "substitute", name: "대체식", on: true, alias: "대체식", capacity: 30, days: [0, 1, 2, 3, 4], price: 4000 }
       ],
       funds: [
         { key: "city", name: "시보조금", on: true, alias: "시비" },
@@ -97,19 +116,23 @@
           id: "f1", name: "구청 보고(지출 내역)", file: "○○구_보조금집행보고_양식.xlsx", sheet: clone(SAMPLE_SHEET),
           cellMap: {
             B5: "org.name", F5: "period.label", B6: "org.head", F6: "period.written",
-            B8: "budget|grant|all|all", F8: "budget|q|all|all", G12: "exp|sum", A15: "period.written", A16: "org.signline"
+            B8: "budget|grant|all|all", F8: "budget|q|all|all", G12: "exp|sum", A15: "period.written", A16: "org.signline",
+            F2: "sign|1", G2: "sign|2", H2: "sign|3"
           },
+          approval: { team: "t1", line: "l1" },
           table: { row: 10, cols: { A: "no", B: "date", C: "program", D: "fund", E: "detail", F: "payee", G: "amount", H: "note" }, sort: "date", subtotal: "none", overflow: "insert", maxRows: 20 },
           format: { date: "dot", money: "plain", mask: true, programs: [], funds: [], fileName: "{기관명}_구청보고_{연도}년_{분기}분기" },
           share: "gu", updated: "2026-10-02"
         },
-        { id: "f2", name: "보조금 정산서", file: "", sheet: null, cellMap: {}, table: null, format: null, share: "org", updated: "" },
-        { id: "f3", name: "월별 급식 현황", file: "", sheet: null, cellMap: {}, table: null, format: null, share: "org", updated: "" }
+        { id: "f2", name: "보조금 정산서", file: "", sheet: null, cellMap: {}, table: null, format: null, approval: { team: "t1", line: "l2" }, share: "org", updated: "" },
+        { id: "f3", name: "월별 급식 현황", file: "", sheet: null, cellMap: {}, table: null, format: null, approval: { team: "t3", line: "l4" }, share: "org", updated: "" }
       ],
       staff: [
-        { name: "김○○", title: "사회복지사", role: "기관 관리자" },
-        { name: "이○○", title: "영양사", role: "담당자" },
-        { name: "박○○", title: "팀장", role: "보기만" }
+        { name: "김○○", title: "사회복지사", team: "t1", role: "기관 관리자" },
+        { name: "박○○", title: "팀장", team: "t1", role: "담당자" },
+        { name: "최○○", title: "팀장", team: "t2", role: "담당자" },
+        { name: "정○○", title: "사회복지사", team: "t2", role: "담당자" },
+        { name: "이○○", title: "영양사", team: "t3", role: "담당자" }
       ],
       log: [
         { at: "2026-10-02 14:20", who: "김○○", what: "구청 보고(지출 내역) 양식의 칸 연결을 바꿨어요" },
@@ -119,7 +142,7 @@
   }
 
   /* ===== 저장 ===== */
-  var KEY = "todaymeal.settings.preview.v1";
+  var KEY = "todaymeal.settings.preview.v2";
   var state = (function () {
     try { var raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch (e) { /* 무시 */ }
     return defaults();
@@ -174,15 +197,29 @@
   var MEAL_MEASURES = [["days", "급식 일수"], ["people", "실인원"], ["total", "연인원(제공 식수)"]];
   var TABLE_FIELDS = [["", "비워 두기"], ["no", "번호"], ["date", "지급일"], ["program", "사업"], ["fund", "재원"], ["payee", "지급대상"], ["detail", "내역"], ["amount", "금액"], ["note", "비고"]];
 
+  // 지금 고치는 양식이 쓰는 결재선
+  var currentApproval = null;
+  function findLine(ap) {
+    if (!ap) return null;
+    var t = state.teams.filter(function (x) { return x.id === ap.team; })[0];
+    var l = t && t.lines.filter(function (x) { return x.id === ap.line; })[0];
+    return l ? { team: t, line: l } : null;
+  }
+  function lineName(ap) { var f = findLine(ap); return f ? f.team.name + " · " + f.line.name : "정하지 않음"; }
+
   function measureName(list, k) { for (var i = 0; i < list.length; i++) if (list[i][0] === k) return list[i][1]; return k; }
   function itemLabel(id) {
     if (SIMPLE_ITEMS[id]) return SIMPLE_ITEMS[id].label;
     var p = id.split("|");
     if (p[0] === "budget") return measureName(BUDGET_MEASURES, p[1]) + " · " + (p[2] === "all" ? "전체 사업" : prog(p[2]).name) + " · " + (p[3] === "all" ? "전체 재원" : fund(p[3]).name);
     if (p[0] === "meal") return measureName(MEAL_MEASURES, p[1]) + " · " + (p[2] === "all" ? "전체 사업" : prog(p[2]).name);
+    if (p[0] === "sign") return "결재 " + p[1] + "번 칸";
     return id;
   }
-  function itemGroup(id) { return SIMPLE_ITEMS[id] ? SIMPLE_ITEMS[id].group : id.indexOf("budget|") === 0 ? "예산" : id.indexOf("meal|") === 0 ? "출석·식수" : ""; }
+  function itemGroup(id) {
+    if (SIMPLE_ITEMS[id]) return SIMPLE_ITEMS[id].group;
+    return id.indexOf("budget|") === 0 ? "예산" : id.indexOf("meal|") === 0 ? "출석·식수" : id.indexOf("sign|") === 0 ? "결재" : "";
+  }
 
   // 서식 (지금 고친 양식의 설정을 따름)
   var fmt = { date: "dot", money: "plain" };
@@ -213,6 +250,11 @@
   function itemValue(id) {
     if (SIMPLE_ITEMS[id]) return SIMPLE_ITEMS[id].value();
     var p = id.split("|");
+    if (p[0] === "sign") {
+      var fl = findLine(currentApproval), st = fl && fl.line.steps[Number(p[1]) - 1];
+      if (!st) return "";
+      return st.title + (fmt.signName && st.person ? " " + st.person : "");
+    }
     if (p[0] === "budget") {
       var progs = p[2] === "all" ? onPrograms().map(function (x) { return x.key; }) : [p[2]];
       var funds = p[3] === "all" ? onFunds().map(function (x) { return x.key; }) : [p[3]];
@@ -303,6 +345,7 @@
   /* ===== 채운 모습 만들기 (미리보기) ===== */
   function fillSheet(form) {
     currentFormat = form.format;
+    currentApproval = form.approval;
     fmt = form.format || { date: "dot", money: "plain" };
     var sheet = form.sheet, values = {}, filledKeys = {};
     Object.keys(sheet.cells).forEach(function (k) { values[k] = sheet.cells[k]; });
@@ -378,7 +421,8 @@
 
   /* ===== 화면: 설정 항목 ===== */
   var SECTIONS = [
-    { key: "org", name: "기관 정보", desc: "기관 이름, 자치구, 결재선을 정해요. 모든 보고서에 함께 쓰여요." },
+    { key: "org", name: "기관 정보", desc: "기관 이름, 자치구, 연락처를 정해요. 모든 보고서에 함께 쓰여요." },
+    { key: "team", name: "조직·결재선", desc: "팀을 만들고, 팀마다 결재선을 따로 정해요. 보고 양식마다 어느 팀의 결재선을 쓸지 골라요." },
     { key: "programs", name: "사업", desc: "운영하는 사업을 고르고, 보고서에 쓸 이름과 정원·운영 요일을 정해요." },
     { key: "funds", name: "재원·지출 종류", desc: "쓰는 재원과 지출 종류 목록을 정해요." },
     { key: "schedule", name: "보고 주기", desc: "보고서마다 주기와 마감일, 알림을 정해요." },
@@ -417,8 +461,6 @@
   var RENDER = {
     org: function () {
       var o = state.org;
-      var sign = "<table class='sign-preview' aria-label='결재란 미리 보기'><tr>" + o.approvals.map(function (a) { return "<th>" + h(a) + "</th>"; }).join("") + "</tr><tr>" +
-        o.approvals.map(function () { return "<td></td>"; }).join("") + "</tr></table>";
       return sectionHead("org") +
         "<div class='card form-card'><div class='form-grid'>" +
         "<label class='field'>기관명" + input("org.name", o.name) + "</label>" +
@@ -429,15 +471,21 @@
         "<label class='field'>회계연도 시작 월<select class='input' data-bind='org.fyStart' data-type='number'>" +
           [1, 3, 7].map(function (m) { return "<option value='" + m + "'" + (m === Number(o.fyStart) ? " selected" : "") + ">" + m + "월</option>"; }).join("") + "</select></label>" +
         "</div></div>" +
-        "<div class='card form-card'><div class='card-head'><div><h3 class='card-title'>결재선</h3><p class='help'>보고서 결재란에 들어갈 직위를 순서대로 적어요.</p></div>" +
-        "<button type='button' class='btn btn-line' data-act='add-approval'>결재 칸 추가 +</button></div>" +
-        "<ol class='approval-list'>" + o.approvals.map(function (a, i) {
-          return "<li><span class='side-no'>" + (i + 1) + "</span>" +
-            "<label class='field grow'><span class='visually-hidden'>" + (i + 1) + "번째 결재 직위</span>" + input("org.approvals." + i, a) + "</label>" +
-            "<button type='button' class='icon-btn' data-act='up-approval' data-i='" + i + "' aria-label='위로'" + (i === 0 ? " disabled" : "") + ">" + ICON.up + "</button>" +
-            "<button type='button' class='icon-btn' data-act='del-approval' data-i='" + i + "' aria-label='빼기'" + (o.approvals.length < 2 ? " disabled" : "") + ">" + ICON.x + "</button></li>";
-        }).join("") + "</ol>" +
-        "<p class='help'>미리 보기</p>" + sign + "</div>";
+        "<p class='help'>결재선은 ‘조직·결재선’에서 팀별로 정해요.</p>";
+    },
+    team: function () {
+      return sectionHead("team", "<button type='button' class='btn btn-line' data-act='add-team'>팀 추가 +</button>") +
+        state.teams.map(function (t, i) {
+          var members = state.staff.filter(function (s) { return s.team === t.id; });
+          return "<article class='card form-card team-card'>" +
+            "<div class='card-head'><div class='team-name'>" +
+              "<label class='field grow'>팀 이름" + input("teams." + i + ".name", t.name) + "</label>" +
+              "<p class='help'>팀원 " + members.length + "명" + (members.length ? " · " + members.map(function (m) { return h(m.name) + " 님"; }).join(", ") : " · ‘권한·기록’에서 직원의 팀을 정해요") + "</p></div>" +
+              "<button type='button' class='btn btn-line' data-act='del-team' data-i='" + i + "'" + (state.teams.length < 2 ? " disabled" : "") + ">팀 삭제</button></div>" +
+            t.lines.map(function (l, j) { return lineHtml(t, i, l, j, members); }).join("") +
+            "<button type='button' class='btn btn-line' data-act='add-line' data-i='" + i + "'>" + h(t.name) + " 결재선 추가 +</button>" +
+            "</article>";
+        }).join("");
     },
     programs: function () {
       return sectionHead("programs", "<button type='button' class='btn btn-line' data-act='add-program'>사업 추가 +</button>") +
@@ -488,6 +536,7 @@
           var st = formStatus(f);
           return "<article class='card form-item'><div class='form-item-main'><h3 class='card-title'>" + h(f.name) + "</h3>" +
             "<p class='help'>" + (f.sheet ? h(f.file) + " · 칸 연결 " + Object.keys(f.cellMap).length + "곳" + (f.table ? " · 표 1개" : "") + (f.updated ? " · " + h(f.updated) + " 수정" : "") : "아직 양식 파일을 올리지 않았어요.") + "</p>" +
+            "<p class='help'>결재선: " + h(lineName(f.approval)) + "</p>" +
             "<p>" + chip(st.cls, st.text) + (f.share === "gu" ? " " + chip("chip-none", state.org.gu + " 공유 중") : "") + "</p></div>" +
             "<button type='button' class='btn " + (f.sheet ? "btn-line" : "btn-dark") + "' data-act='edit-form' data-id='" + f.id + "'>" + (f.sheet ? "양식 설정하기" : "양식 올리기") + "</button></article>";
         }).join("") + "</div>" +
@@ -497,9 +546,11 @@
       var roles = ["기관 관리자", "담당자", "보기만"];
       return sectionHead("roles") +
         "<div class='two-col'>" +
-        "<div class='card table-card'><h3 class='card-title pad'>직원 권한</h3><div class='table-wrap'><table class='data-table'><thead><tr><th>이름</th><th>직위</th><th>권한</th></tr></thead><tbody>" +
+        "<div class='card table-card'><h3 class='card-title pad'>직원 권한</h3><div class='table-wrap'><table class='data-table'><thead><tr><th>이름</th><th>직위</th><th>팀</th><th>권한</th></tr></thead><tbody>" +
         state.staff.map(function (s, i) {
-          return "<tr><td>" + h(s.name) + " 님</td><td>" + h(s.title) + "</td><td><label><span class='visually-hidden'>" + h(s.name) + " 권한</span><select class='input' data-bind='staff." + i + ".role'>" +
+          return "<tr><td>" + h(s.name) + " 님</td><td>" + h(s.title) + "</td>" +
+            "<td><label><span class='visually-hidden'>" + h(s.name) + " 팀</span><select class='input' data-bind='staff." + i + ".team' data-rerender='1'>" +
+              state.teams.map(function (t) { return "<option value='" + t.id + "'" + (t.id === s.team ? " selected" : "") + ">" + h(t.name) + "</option>"; }).join("") + "</select></label></td><td><label><span class='visually-hidden'>" + h(s.name) + " 권한</span><select class='input' data-bind='staff." + i + ".role'>" +
             roles.map(function (r) { return "<option" + (r === s.role ? " selected" : "") + ">" + r + "</option>"; }).join("") + "</select></label></td></tr>";
         }).join("") + "</tbody></table></div>" +
         "<dl class='role-help'><dt>기관 관리자</dt><dd>모든 설정과 양식을 바꿔요.</dd><dt>담당자</dt><dd>입력하고 보고서를 내려받아요. 설정은 못 바꿔요.</dd><dt>보기만</dt><dd>화면과 보고서를 보기만 해요.</dd></dl></div>" +
@@ -508,6 +559,32 @@
         "</ul></div></div>";
     }
   };
+
+  function lineHtml(t, i, l, j, members) {
+    var base = "teams." + i + ".lines." + j;
+    var used = state.forms.filter(function (f) { return f.approval && f.approval.line === l.id; }).map(function (f) { return f.name; });
+    return "<section class='line-box' aria-label='" + h(t.name + " " + l.name) + "'>" +
+      "<div class='card-head'><label class='field grow'>결재선 이름" + input(base + ".name", l.name) + "</label>" +
+      "<button type='button' class='btn btn-line' data-act='del-line' data-i='" + i + "' data-j='" + j + "'" + (t.lines.length < 2 ? " disabled" : "") + ">결재선 삭제</button></div>" +
+      "<ol class='approval-list'>" + l.steps.map(function (st, k) {
+        return "<li><span class='side-no'>" + (k + 1) + "</span>" +
+          "<label class='field grow'><span class='visually-hidden'>" + (k + 1) + "번째 결재 직위</span>" + input(base + ".steps." + k + ".title", st.title, "type='text' placeholder='직위'") + "</label>" +
+          "<label class='field grow'><span class='visually-hidden'>" + (k + 1) + "번째 결재자</span><select class='input' data-bind='" + base + ".steps." + k + ".person'>" +
+            "<option value=''>결재자 정하지 않음</option>" + state.staff.map(function (m) {
+              return "<option value='" + h(m.name) + "'" + (m.name === st.person ? " selected" : "") + ">" + h(m.name) + " 님 · " + h(m.title) + (m.team !== t.id ? " (다른 팀)" : "") + "</option>";
+            }).join("") + "</select></label>" +
+          "<button type='button' class='icon-btn' data-act='up-step' data-i='" + i + "' data-j='" + j + "' data-k='" + k + "' aria-label='위로'" + (k === 0 ? " disabled" : "") + ">" + ICON.up + "</button>" +
+          "<button type='button' class='icon-btn' data-act='del-step' data-i='" + i + "' data-j='" + j + "' data-k='" + k + "' aria-label='빼기'" + (l.steps.length < 2 ? " disabled" : "") + ">" + ICON.x + "</button></li>";
+      }).join("") + "</ol>" +
+      "<div class='line-foot'><button type='button' class='btn btn-line' data-act='add-step' data-i='" + i + "' data-j='" + j + "'>결재 칸 추가 +</button>" +
+      signTable(l) + "</div>" +
+      (used.length ? "<p class='help'>이 결재선을 쓰는 양식: " + used.map(h).join(", ") + "</p>" : "") +
+      "</section>";
+  }
+  function signTable(l) {
+    return "<table class='sign-preview' aria-label='결재란 미리 보기'><tr>" + l.steps.map(function (st) { return "<th>" + h(st.title) + "</th>"; }).join("") + "</tr><tr>" +
+      l.steps.map(function (st) { return "<td>" + h(st.person) + "</td>"; }).join("") + "</tr></table>";
+  }
 
   var ICON = {
     up: "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m18 15-6-6-6 6'/></svg>",
@@ -521,6 +598,7 @@
   function openEditor(id) {
     var f = state.forms.filter(function (x) { return x.id === id; })[0];
     var draft = clone(f);
+    if (!draft.approval) draft.approval = { team: state.teams[0].id, line: state.teams[0].lines[0].id };
     if (!draft.format) draft.format = { date: "dot", money: "plain", mask: true, programs: [], funds: [], fileName: "{기관명}_" + f.name.replace(/[^\w가-힣]/g, "") + "_{연도}년_{분기}분기" };
     editor = { formId: id, step: draft.sheet ? 1 : 0, selected: null, draft: draft, pickerGroup: "기관", orig: JSON.stringify(draft) };
     render();
@@ -577,7 +655,7 @@
         connectedList();
     } else {
       var cur = d.cellMap[sel];
-      var groups = ["기관", "기간", "예산", "출석·식수", "지출"];
+      var groups = ["기관", "기간", "예산", "출석·식수", "지출", "결재"];
       var g = editor.pickerGroup;
       var list = "";
       if (g === "예산") {
@@ -594,6 +672,14 @@
           "<p class='help' id='m-example'></p>" +
           "<button type='button' class='btn btn-dark full' data-act='map-meal'>이 값 넣기</button>" +
           "<p class='help'>출석·식수 화면에서 입력한 자료를 가져와요.</p></div>";
+      } else if (g === "결재") {
+        fmt = d.format; currentApproval = d.approval;
+        var fl = findLine(d.approval);
+        list = "<p class='help'>결재선: " + h(lineName(d.approval)) + " (4단계 ‘서식·거르기’에서 바꿔요)</p>" +
+          "<ul class='item-list'>" + (fl ? fl.line.steps : []).map(function (st, k) {
+            var id = "sign|" + (k + 1);
+            return "<li><button type='button' class='item-btn' data-map='" + id + "'" + (cur === id ? " aria-pressed='true'" : "") + "><span>결재 " + (k + 1) + "번 칸</span><span class='item-ex'>" + h(itemValue(id)) + "</span></button></li>";
+          }).join("") + "</ul>";
       } else {
         fmt = d.format; currentFormat = d.format;
         list = "<ul class='item-list'>" + Object.keys(SIMPLE_ITEMS).filter(function (k) { return SIMPLE_ITEMS[k].group === g; }).map(function (k) {
@@ -664,6 +750,13 @@
       "<fieldset class='fs'><legend class='label'>금액 모양</legend>" + radio("money", [["plain", "1,860,000"], ["won", "1,860,000원"], ["thousand", "1,860 (천원)"]]) + "</fieldset>" +
       "<fieldset class='fs'><legend class='label'>넣을 사업</legend><div class='check-row'>" + progChecks + "</div></fieldset>" +
       "<fieldset class='fs'><legend class='label'>넣을 재원</legend><div class='check-row'>" + fundChecks + "</div><p class='help'>예) 구청 보고에 구보조금만 넣어야 하면 구보조금만 남겨요.</p></fieldset>" +
+      "<fieldset class='fs'><legend class='label'>결재선</legend><div class='form-grid'>" +
+        "<label class='field'>팀<select class='input' data-aset='team'>" + state.teams.map(function (t) { return "<option value='" + t.id + "'" + (t.id === editor.draft.approval.team ? " selected" : "") + ">" + h(t.name) + "</option>"; }).join("") + "</select></label>" +
+        "<label class='field'>결재선<select class='input' data-aset='line'>" + ((findLine(editor.draft.approval) || { team: state.teams.filter(function (t) { return t.id === editor.draft.approval.team; })[0] || state.teams[0] }).team.lines).map(function (l) {
+          return "<option value='" + l.id + "'" + (l.id === editor.draft.approval.line ? " selected" : "") + ">" + h(l.name) + "</option>"; }).join("") + "</select></label></div>" +
+        (findLine(editor.draft.approval) ? signTable(findLine(editor.draft.approval).line) : "") +
+        "<label class='check'><input type='checkbox' data-fset-bool='signName'" + (f.signName ? " checked" : "") + "><span>결재란에 결재자 이름도 함께 넣기</span></label>" +
+        "<p class='help'>엑셀 결재란 칸은 2단계 ‘칸 연결’의 ‘결재’에서 연결해요.</p></fieldset>" +
       "<fieldset class='fs'><legend class='label'>개인정보</legend><label class='check'><input type='checkbox' data-fset-bool='mask'" + (f.mask ? " checked" : "") + "><span>이용자 이름을 이○○처럼 가리기</span></label></fieldset>" +
       "<label class='field'>내려받을 파일 이름" + "<input class='input' data-fset='fileName' value='" + h(f.fileName) + "'></label>" +
       "<div class='chip-row' role='group' aria-label='파일 이름에 넣기'>" + ["기관명", "자치구", "연도", "분기"].map(function (k) {
@@ -815,9 +908,27 @@
       }
 
       switch (act) {
-        case "add-approval": state.org.approvals.push("결재"); markDirty(); render(); break;
-        case "up-approval": var i = Number(t.getAttribute("data-i")), a = state.org.approvals; a.splice(i - 1, 0, a.splice(i, 1)[0]); markDirty(); render(); break;
-        case "del-approval": state.org.approvals.splice(Number(t.getAttribute("data-i")), 1); markDirty(); render(); break;
+        case "add-team":
+          var tid = "t" + Date.now().toString(36);
+          state.teams.push({ id: tid, name: "새 팀", lines: [{ id: "l" + Date.now().toString(36), name: "기본 결재", steps: [{ title: "담당", person: "" }, { title: "팀장", person: "" }, { title: "관장", person: "" }] }] });
+          markDirty(); render(); break;
+        case "del-team":
+          var ti = Number(t.getAttribute("data-i")), team = state.teams[ti];
+          if (!armed("del-team-" + team.id, "‘" + team.name + "’을 지우려면 한 번 더 눌러 주세요. 팀원은 첫 번째 팀으로 옮겨져요.")) break;
+          state.teams.splice(ti, 1);
+          state.staff.forEach(function (m) { if (m.team === team.id) m.team = state.teams[0].id; });
+          fixApprovals(); markDirty(); render(); break;
+        case "add-line":
+          var tl = state.teams[Number(t.getAttribute("data-i"))];
+          tl.lines.push({ id: "l" + Date.now().toString(36), name: "새 결재선", steps: [{ title: "담당", person: "" }, { title: "관장", person: "" }] });
+          markDirty(); render(); break;
+        case "del-line":
+          var tl2 = state.teams[Number(t.getAttribute("data-i"))], lj = Number(t.getAttribute("data-j"));
+          if (!armed("del-line-" + tl2.lines[lj].id, "결재선을 지우려면 한 번 더 눌러 주세요. 이 결재선을 쓰던 양식은 팀의 첫 결재선으로 바뀌어요.")) break;
+          tl2.lines.splice(lj, 1); fixApprovals(); markDirty(); render(); break;
+        case "add-step": stepsOf(t).push({ title: "결재", person: "" }); markDirty(); render(); break;
+        case "up-step": var st = stepsOf(t), k = Number(t.getAttribute("data-k")); st.splice(k - 1, 0, st.splice(k, 1)[0]); markDirty(); render(); break;
+        case "del-step": stepsOf(t).splice(Number(t.getAttribute("data-k")), 1); markDirty(); render(); break;
         case "toggle-day":
           var p = state.programs[Number(t.getAttribute("data-i"))], dd = Number(t.getAttribute("data-d")), at = p.days.indexOf(dd);
           if (at >= 0) p.days.splice(at, 1); else p.days.push(dd);
@@ -870,6 +981,11 @@
         markDirty();
         if (t.getAttribute("data-bind") === "org.name") $("#hero-org").textContent = t.value;
         if (t.type === "checkbox") { var tr = t.closest("tr"); if (tr) tr.classList.toggle("is-off", !t.checked); }
+        if (t.hasAttribute("data-rerender") || /\.steps\.\d+\.person$/.test(t.getAttribute("data-bind"))) render();
+        else if (/\.steps\.\d+\.title$/.test(t.getAttribute("data-bind"))) {
+          var box = t.closest(".line-box"), m = /^teams\.(\d+)\.lines\.(\d+)/.exec(t.getAttribute("data-bind"));
+          if (box && m) box.querySelector(".sign-preview").outerHTML = signTable(state.teams[Number(m[1])].lines[Number(m[2])]);
+        }
         return;
       }
       if (!editor) return;
@@ -891,6 +1007,13 @@
         d.table[t.getAttribute("data-tset")] = t.value;
         if (t.getAttribute("data-tset") === "overflow") render();
       } else if (t.hasAttribute("data-dset")) d[t.getAttribute("data-dset")] = t.value;
+      else if (t.hasAttribute("data-aset")) {
+        if (t.getAttribute("data-aset") === "team") {
+          var nt = state.teams.filter(function (x) { return x.id === t.value; })[0];
+          d.approval = { team: nt.id, line: nt.lines[0].id };
+        } else d.approval.line = t.value;
+        render();
+      }
       else if (t.getAttribute("data-act-change") === "pick-sheet") {
         d.sheet = editor.book.sheets[Number(t.value)]; d.cellMap = {}; d.table = null; render();
       }
@@ -923,6 +1046,25 @@
     });
     $("#settings-body").setAttribute("tabindex", "-1");
     render();
+  }
+
+  function stepsOf(btn) {
+    return state.teams[Number(btn.getAttribute("data-i"))].lines[Number(btn.getAttribute("data-j"))].steps;
+  }
+  // 팀·결재선을 지운 뒤, 없는 결재선을 가리키는 양식을 바로잡기
+  function fixApprovals() {
+    state.forms.forEach(function (f) {
+      if (f.approval && findLine(f.approval)) return;
+      var t = (f.approval && state.teams.filter(function (x) { return x.id === f.approval.team; })[0]) || state.teams[0];
+      f.approval = { team: t.id, line: t.lines[0].id };
+    });
+  }
+  var armedKey = null, armedTimer;
+  function armed(key, msg) {
+    if (armedKey === key) { armedKey = null; return true; }
+    armedKey = key; toast(msg);
+    clearTimeout(armedTimer); armedTimer = setTimeout(function () { armedKey = null; }, 4000);
+    return false;
   }
 
   var leaveArmed = false;

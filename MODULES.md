@@ -46,7 +46,7 @@ TodayMeal.registerOrg({
 
 - **합치는 규칙**: 객체는 깊게 합치고, 배열(`programs`, `columns` 등)은 통째로 바꿉니다. 값에 `null`을 넣으면 그 항목을 지웁니다. 예) `forms: { application: null }`이면 보조금 신청서 양식을 뺍니다.
 - **기관 고르기**: 주소에 `?org=seoul-a`를 붙이거나, 화면의 "기관 양식" 목록에서 고릅니다. 마지막으로 고른 기관은 그 브라우저에 기억됩니다. 기관이 하나만 등록되어 있으면 목록은 숨겨집니다.
-- 영문 약속어(`dining`, `lunchbox`, `sidedish`, `city`, `district`, `self`)는 모든 기관이 똑같이 씁니다. 화면에 보이는 이름(`name`)만 기관마다 바꿉니다.
+- 영문 약속어(사업: `dining` 경로식당, `lunchbox` 도시락, `therapeutic` 치료식, `sidedish` 밑반찬, `substitute` 대체식 / 재원: `city`, `district`, `self`)는 모든 기관이 똑같이 씁니다. 화면에 보이는 이름(`name`)만 기관마다 바꿉니다.
 
 ## 화면 모듈을 만들 때 지킬 것
 

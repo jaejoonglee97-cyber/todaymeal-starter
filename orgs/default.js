@@ -14,7 +14,9 @@
     programs: [
       { key: "dining", name: "경로식당" },
       { key: "lunchbox", name: "도시락" },
-      { key: "sidedish", name: "밑반찬" }
+      { key: "therapeutic", name: "치료식" },
+      { key: "sidedish", name: "밑반찬" },
+      { key: "substitute", name: "대체식" }
     ],
     // 재원
     funds: [
