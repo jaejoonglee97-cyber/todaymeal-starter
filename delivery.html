@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>배달 관리 - 오늘한끼</title>
 <link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <style>
   /* 배치 전용 스타일. 색·글꼴·모서리·그림자는 common.css 변수만 사용합니다. */
   /* card-title, caption-text는 DESIGN.md 글꼴 표에는 있으나 common.css에 클래스가
@@ -46,8 +47,21 @@
   .list-plain { margin: 0; padding-left: 20px; }
   .list-plain li { margin-bottom: 4px; }
 
+  #deliveryMap { height: 420px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--line); }
+  .map-pin { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-pill); color: #fff; font: 700 11px/1 var(--font-sans); border: 2px solid var(--surface); box-shadow: var(--shadow-card); }
+  .map-pin.is-assigned { background: var(--brand); }
+  .map-pin.is-unassigned { background: var(--ink-soft); }
+  .map-pin.is-base { background: var(--ink); width: 30px; height: 30px; font-size: 12px; }
+  .map-legend { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-2); }
+  .map-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .map-legend i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .geo-fail-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .geo-fail-row:first-of-type { border-top: 0; }
+  .geo-fail-row .info { flex: 1; min-width: 160px; }
+
   @media (max-width: 600px) {
     .page-head { align-items: flex-start; }
+    #deliveryMap { height: 320px; }
   }
 </style>
 </head>
@@ -234,11 +248,40 @@
 
   <!-- 배달 배정 및 현황 -->
   <section class="tab-panel" id="tab-assignment">
+    <div class="card section-gap">
+      <h2 class="card-title">지도 설정</h2>
+      <div class="grid-auto section-gap" style="margin-top:var(--space-3);">
+        <div class="field">
+          <label for="kakaoKeyInput">카카오 REST API 키</label>
+          <input class="input" type="text" id="kakaoKeyInput" placeholder="카카오디벨로퍼스에서 발급받은 REST API 키">
+        </div>
+      </div>
+      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">이 키는 이 브라우저에만 저장돼요(깃허브에는 올라가지 않습니다). <a href="https://developers.kakao.com/" target="_blank" rel="noopener">카카오디벨로퍼스</a>에서 애플리케이션을 만들고 "REST API 키"를 복사해서 붙여넣어주세요.</p>
+      <div class="form-actions">
+        <button type="button" class="btn btn-line" id="kakaoKeySave">키 저장</button>
+        <button type="button" class="btn btn-line" id="geocodeBtn">주소 좌표 연결하기</button>
+      </div>
+      <p class="caption-text" id="geocodeStatus" style="color:var(--ink-muted);margin-top:var(--space-2);"></p>
+      <div id="geocodeFails"></div>
+    </div>
+
+    <div class="card section-gap">
+      <h2 class="card-title">지도</h2>
+      <div id="deliveryMap" style="margin-top:var(--space-3);"></div>
+      <div class="map-legend">
+        <span><i style="background:var(--ink);"></i>서대문노인종합복지관(출발지)</span>
+        <span><i style="background:var(--brand);"></i>배정됨</span>
+        <span><i style="background:var(--ink-soft);"></i>미배정</span>
+      </div>
+      <p class="caption-text" style="color:var(--ink-muted);margin-top:var(--space-2);">주소에 좌표가 연결된 대상자만 지도에 표시돼요.</p>
+    </div>
+
     <div class="card">
       <div class="driver-block-head">
         <h2 class="card-title">배달 배정 현황</h2>
         <div class="form-actions">
           <a class="btn btn-line" href="driver.html" target="_blank">배달원용 화면 열기</a>
+          <button type="button" class="btn btn-line" id="mapAssignBtn">지도 기준 자동 배정</button>
           <button type="button" class="btn btn-primary" id="autoAssignBtn">구역 기준 자동 배정하기</button>
         </div>
       </div>
@@ -250,6 +293,7 @@
 </main>
 
 <script src="vendor/xlsx.full.min.js"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
 <script>
 (function () {
   "use strict";
@@ -336,6 +380,181 @@
       travelmode: "driving"
     });
     return "https://www.google.com/maps/dir/?" + params.toString();
+  }
+
+  // ---------- 지도 · 지오코딩 · 지도 기준 자동 배정 ----------
+  const LS_KAKAO_KEY = "smp08_delivery_kakao_key";
+  const LS_ORIGIN_LATLNG = "smp08_delivery_origin_latlng";
+
+  const kakaoKeyInput = document.getElementById("kakaoKeyInput");
+  kakaoKeyInput.value = localStorage.getItem(LS_KAKAO_KEY) || "";
+  document.getElementById("kakaoKeySave").addEventListener("click", () => {
+    localStorage.setItem(LS_KAKAO_KEY, kakaoKeyInput.value.trim());
+    alert("카카오 API 키를 저장했어요.");
+  });
+
+  async function kakaoGeocode(address, key) {
+    const res = await fetch("https://dapi.kakao.com/v2/local/search/address.json?query=" + encodeURIComponent(address), {
+      headers: { Authorization: "KakaoAK " + key }
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    const doc = data.documents && data.documents[0];
+    if (!doc) return null;
+    return { lat: parseFloat(doc.y), lng: parseFloat(doc.x) };
+  }
+
+  function renderGeocodeFails(fails) {
+    const box = document.getElementById("geocodeFails");
+    if (!fails.length) { box.innerHTML = ""; return; }
+    box.innerHTML = '<p class="caption-text" style="color:var(--danger-fg);margin:0 0 var(--space-2);">주소를 찾지 못했어요 (' + fails.length + '건) — 주소를 다듬은 뒤 다시 눌러주세요.</p>' +
+      fails.map(f => '<div class="geo-fail-row"><div class="info"><strong>' + escapeHtml(f.name) + '</strong><div class="addr" style="color:var(--ink-muted);font-size:12px;">' + escapeHtml(f.area + " " + f.address) + '</div></div></div>').join("");
+  }
+
+  document.getElementById("geocodeBtn").addEventListener("click", async () => {
+    const key = (localStorage.getItem(LS_KAKAO_KEY) || "").trim();
+    const status = document.getElementById("geocodeStatus");
+    if (!key) { status.textContent = "먼저 카카오 API 키를 저장해주세요."; return; }
+
+    if (!load(LS_ORIGIN_LATLNG, null)) {
+      try {
+        const originLatLng = await kakaoGeocode(ORIGIN_ADDRESS, key);
+        if (originLatLng) save(LS_ORIGIN_LATLNG, originLatLng);
+      } catch (e) { /* 출발지 변환 실패는 무시하고 계속 진행 */ }
+    }
+
+    const targets = recipients.filter(r => r.lat == null || r.lng == null);
+    if (!targets.length) { status.textContent = "모든 대상자의 좌표가 이미 연결돼 있어요."; renderMap(); return; }
+
+    const fails = [];
+    let done = 0;
+    for (const r of targets) {
+      status.textContent = "좌표 연결 중… (" + (done + 1) + " / " + targets.length + ")";
+      try {
+        const point = await kakaoGeocode((r.area + " " + r.address).trim(), key);
+        if (point) { r.lat = point.lat; r.lng = point.lng; } else { fails.push(r); }
+      } catch (e) {
+        fails.push(r);
+      }
+      done++;
+    }
+    saveRecipients();
+    status.textContent = "완료 — 성공 " + (targets.length - fails.length) + "건, 실패 " + fails.length + "건";
+    renderGeocodeFails(fails);
+    renderMap();
+  });
+
+  function haversine(lat1, lng1, lat2, lng2) {
+    const R = 6371000;
+    const toRad = d => d * Math.PI / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function kmeansClusters(points, k, iterations) {
+    iterations = iterations || 8;
+    if (k <= 0 || !points.length) return [];
+    k = Math.min(k, points.length);
+    const sorted = points.slice().sort((a, b) => a.lat - b.lat);
+    let centroids = [];
+    for (let i = 0; i < k; i++) {
+      const idx = Math.round(i * (sorted.length - 1) / Math.max(1, k - 1));
+      centroids.push({ lat: sorted[idx].lat, lng: sorted[idx].lng });
+    }
+    let assignment = new Array(points.length).fill(0);
+    for (let iter = 0; iter < iterations; iter++) {
+      for (let i = 0; i < points.length; i++) {
+        let best = 0, bestD = Infinity;
+        for (let c = 0; c < k; c++) {
+          const d = haversine(points[i].lat, points[i].lng, centroids[c].lat, centroids[c].lng);
+          if (d < bestD) { bestD = d; best = c; }
+        }
+        assignment[i] = best;
+      }
+      const sums = Array.from({ length: k }, () => ({ lat: 0, lng: 0, n: 0 }));
+      points.forEach((p, i) => { const c = assignment[i]; sums[c].lat += p.lat; sums[c].lng += p.lng; sums[c].n++; });
+      centroids = sums.map((s, c) => s.n ? { lat: s.lat / s.n, lng: s.lng / s.n } : centroids[c]);
+    }
+    const clusters = Array.from({ length: k }, () => []);
+    points.forEach((p, i) => clusters[assignment[i]].push(p));
+    return clusters;
+  }
+
+  document.getElementById("mapAssignBtn").addEventListener("click", () => {
+    if (!drivers.length) { alert("배달원을 먼저 등록해주세요."); return; }
+    const withCoords = recipients.filter(r => !r.driverId && r.lat != null && r.lng != null);
+    const withoutCoords = recipients.filter(r => !r.driverId && (r.lat == null || r.lng == null)).length;
+    if (!withCoords.length) { alert("좌표가 연결된 미배정 대상자가 없어요. 먼저 '주소 좌표 연결하기'를 눌러주세요."); return; }
+
+    const clusters = kmeansClusters(withCoords.map(r => ({ id: r.id, lat: r.lat, lng: r.lng })), drivers.length);
+    const load_ = drivers.map(d => ({ id: d.id, count: assignedCount(d.id) }));
+    clusters.sort((a, b) => b.length - a.length).forEach(cluster => {
+      load_.sort((a, b) => a.count - b.count);
+      const target = load_[0];
+      cluster.forEach(p => {
+        const r = recipients.find(x => x.id === p.id);
+        if (r) r.driverId = target.id;
+      });
+      target.count += cluster.length;
+    });
+    saveRecipients();
+    renderAssignment();
+    renderRecipients();
+    renderDashboard();
+    renderMap();
+    alert(withCoords.length + "명을 지도 기준으로 자동 배정했어요." + (withoutCoords ? " (좌표 없는 " + withoutCoords + "명은 제외)" : ""));
+  });
+
+  let leafletMap = null;
+  let markerLayer = null;
+
+  function addPin(lat, lng, label, cls, title) {
+    const icon = L.divIcon({
+      className: "",
+      html: '<div class="map-pin ' + cls + '" title="' + escapeHtml(title) + '">' + escapeHtml(label) + "</div>",
+      iconSize: [28, 28],
+      iconAnchor: [14, 14]
+    });
+    L.marker([lat, lng], { icon, title }).addTo(markerLayer);
+  }
+
+  function renderMap() {
+    if (typeof L === "undefined") return;
+    const mapEl = document.getElementById("deliveryMap");
+    if (!mapEl) return;
+    if (!leafletMap) {
+      leafletMap = L.map(mapEl, { attributionControl: true });
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors"
+      }).addTo(leafletMap);
+    }
+    leafletMap.invalidateSize();
+    if (markerLayer) markerLayer.remove();
+    markerLayer = L.layerGroup().addTo(leafletMap);
+
+    const points = [];
+    const originLatLng = load(LS_ORIGIN_LATLNG, null);
+    if (originLatLng) {
+      addPin(originLatLng.lat, originLatLng.lng, "복지", "is-base", "서대문노인종합복지관(출발지)");
+      points.push([originLatLng.lat, originLatLng.lng]);
+    }
+    recipients.forEach(r => {
+      if (r.lat == null || r.lng == null) return;
+      const label = (r.name || "").slice(0, 1) || "?";
+      const cls = r.driverId ? "is-assigned" : "is-unassigned";
+      const title = (showFull ? r.name + " 님" : maskName(r.name)) + (r.driverId ? " · " + driverName(r.driverId) : " · 미배정");
+      addPin(r.lat, r.lng, label, cls, title);
+      points.push([r.lat, r.lng]);
+    });
+
+    if (points.length) {
+      leafletMap.fitBounds(points, { padding: [32, 32], maxZoom: 16 });
+    } else {
+      leafletMap.setView([37.5665, 126.9780], 11);
+    }
   }
 
   // ---------- 엑셀 업로드 ----------
@@ -453,6 +672,7 @@
     renderRecipients();
     renderAssignment();
     renderDashboard();
+    renderMap();
   });
 
   // ---------- 화면 전환 ----------
@@ -465,7 +685,7 @@
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
       document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
       if (btn.dataset.tab === "dashboard") renderDashboard();
-      if (btn.dataset.tab === "assignment") renderAssignment();
+      if (btn.dataset.tab === "assignment") { renderAssignment(); renderMap(); }
     });
   });
   tabButtons[0].classList.remove("btn-line");
@@ -697,6 +917,7 @@
     renderAssignment();
     renderRecipients();
     renderDashboard();
+    renderMap();
   });
 
   function toggleDelivered(id, checked) {
@@ -718,6 +939,7 @@
     renderAssignment();
     renderRecipients();
     renderDashboard();
+    renderMap();
   }
 
   function renderAssignment() {

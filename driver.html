@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>오늘 배달 현황 - 오늘한끼</title>
 <link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <style>
   /* 배치 전용 스타일. 색·글꼴·모서리·그림자는 common.css 변수만 사용합니다. */
   .card-title { font: 700 17px/24px var(--font-sans); margin: 0; }
@@ -29,6 +30,14 @@
   .check-label input[type=checkbox] { width: 22px; height: 22px; }
 
   .filter-row { margin-bottom: var(--space-5); max-width: 320px; }
+
+  #deliveryMap { height: 320px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--line); }
+  .map-pin { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-pill); color: #fff; font: 700 11px/1 var(--font-sans); border: 2px solid var(--surface); box-shadow: var(--shadow-card); }
+  .map-pin.is-assigned { background: var(--brand); }
+  .map-pin.is-base { background: var(--ink); width: 30px; height: 30px; font-size: 12px; }
+  .map-legend { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-2); }
+  .map-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .map-legend i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
 </style>
 </head>
 <body>
@@ -55,9 +64,18 @@
     <select class="input" id="driverFilter"></select>
   </div>
 
+  <div class="card notice">
+    <div id="deliveryMap"></div>
+    <div class="map-legend">
+      <span><i style="background:var(--ink);"></i>서대문노인종합복지관(출발지)</span>
+      <span><i style="background:var(--brand);"></i>배달지</span>
+    </div>
+  </div>
+
   <div id="assignmentBody"></div>
 </main>
 
+<script src="vendor/leaflet/leaflet.js"></script>
 <script>
 (function () {
   "use strict";
@@ -106,7 +124,57 @@
   const filterSel = document.getElementById("driverFilter");
   filterSel.innerHTML = '<option value="">전체 배달원 보기</option>' +
     drivers.map(d => '<option value="' + d.id + '">' + escapeHtml(d.name) + '</option>').join("");
-  filterSel.addEventListener("change", renderAssignment);
+  filterSel.addEventListener("change", () => { renderAssignment(); renderMap(); });
+
+  let leafletMap = null;
+  let markerLayer = null;
+
+  function addPin(lat, lng, label, cls, title) {
+    const icon = L.divIcon({
+      className: "",
+      html: '<div class="map-pin ' + cls + '" title="' + escapeHtml(title) + '">' + escapeHtml(label) + "</div>",
+      iconSize: [28, 28],
+      iconAnchor: [14, 14]
+    });
+    L.marker([lat, lng], { icon, title }).addTo(markerLayer);
+  }
+
+  function renderMap() {
+    if (typeof L === "undefined") return;
+    const mapEl = document.getElementById("deliveryMap");
+    if (!mapEl) return;
+    if (!leafletMap) {
+      leafletMap = L.map(mapEl, { attributionControl: true });
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors"
+      }).addTo(leafletMap);
+    }
+    leafletMap.invalidateSize();
+    if (markerLayer) markerLayer.remove();
+    markerLayer = L.layerGroup().addTo(leafletMap);
+
+    const points = [];
+    const originLatLng = load("smp08_delivery_origin_latlng", null);
+    if (originLatLng) {
+      addPin(originLatLng.lat, originLatLng.lng, "복지", "is-base", "서대문노인종합복지관(출발지)");
+      points.push([originLatLng.lat, originLatLng.lng]);
+    }
+
+    const selected = filterSel.value;
+    const targetList = recipients.filter(r => r.lat != null && r.lng != null && (!selected || r.driverId === selected));
+    targetList.forEach(r => {
+      const label = (r.name || "").slice(0, 1) || "?";
+      addPin(r.lat, r.lng, label, "is-assigned", r.name + " 님");
+      points.push([r.lat, r.lng]);
+    });
+
+    if (points.length) {
+      leafletMap.fitBounds(points, { padding: [32, 32], maxZoom: 16 });
+    } else {
+      leafletMap.setView([37.5665, 126.9780], 11);
+    }
+  }
 
   function toggleDelivered(id, checked) {
     if (checked) {
@@ -178,6 +246,7 @@
   }
 
   renderAssignment();
+  renderMap();
 
 })();
 </script>
