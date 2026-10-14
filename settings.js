@@ -431,6 +431,7 @@
   ];
   var current = "org";
   var teamPick = null; // 결재선 관리에서 고른 팀
+  var teamTab = "teams"; // 조직·결재선 안의 탭: teams | lines
   var editor = null; // { formId, step, selected, draft }
 
   function formStatus(f) {
@@ -478,8 +479,12 @@
       if (!state.teams.some(function (t) { return t.id === teamPick; })) teamPick = state.teams[0].id;
       var ti = state.teams.findIndex(function (t) { return t.id === teamPick; }), cur = state.teams[ti];
       var members = function (t) { return state.staff.filter(function (s) { return s.team === t.id; }); };
-      return sectionHead("team") +
-        // 팀 목록
+      var tabs = "<div class='sub-tabs' role='tablist' aria-label='조직·결재선'>" +
+        [["teams", "팀 목록", state.teams.length + "개"], ["lines", "결재선 관리", cur.name]].map(function (x) {
+          return "<button type='button' role='tab' class='sub-tab' id='subtab-" + x[0] + "' data-subtab='" + x[0] + "' aria-controls='subpanel-" + x[0] + "' aria-selected='" + (teamTab === x[0]) + "'" + (teamTab === x[0] ? "" : " tabindex='-1'") + ">" +
+            h(x[1]) + " <span class='sub-tab-meta'>" + h(x[2]) + "</span></button>";
+        }).join("") + "</div>";
+      var teamsPanel =
         "<div class='card form-card'><div class='card-head'><div><h3 class='card-title'>팀 목록</h3><p class='help'>기관의 팀을 모두 적어요. 직원의 팀은 ‘권한·기록’에서 정해요.</p></div>" +
         "<button type='button' class='btn btn-line' data-act='add-team'>팀 추가 +</button></div>" +
         "<ul class='team-list'>" + state.teams.map(function (t, i) {
@@ -488,8 +493,8 @@
             "<span class='help team-meta'>팀원 " + m.length + "명 · 결재선 " + t.lines.length + "개</span>" +
             "<button type='button' class='btn btn-line' data-act='pick-team' data-id='" + t.id + "'>결재선 보기</button>" +
             "<button type='button' class='icon-btn' data-act='del-team' data-i='" + i + "' aria-label='" + h(t.name) + " 삭제'" + (state.teams.length < 2 ? " disabled" : "") + ">" + ICON.x + "</button></li>";
-        }).join("") + "</ul></div>" +
-        // 결재선 관리
+        }).join("") + "</ul></div>";
+      var linesPanel =
         "<div class='card form-card'><div class='card-head'><div><h3 class='card-title'>결재선 관리</h3><p class='help'>팀을 고르면 그 팀의 결재선만 보여요.</p></div>" +
         "<label class='field team-pick'>팀 고르기<select class='input' id='team-pick'>" + state.teams.map(function (t) {
           return "<option value='" + t.id + "'" + (t.id === teamPick ? " selected" : "") + ">" + h(t.name) + " (결재선 " + t.lines.length + "개)</option>";
@@ -497,6 +502,8 @@
         "<p class='help'>" + h(cur.name) + " 팀원: " + (members(cur).length ? members(cur).map(function (m) { return h(m.name) + " 님"; }).join(", ") : "없음") + "</p>" +
         cur.lines.map(function (l, j) { return lineHtml(cur, ti, l, j); }).join("") +
         "<button type='button' class='btn btn-line' data-act='add-line' data-i='" + ti + "'>" + h(cur.name) + " 결재선 추가 +</button></div>";
+      return sectionHead("team") + tabs +
+        "<div role='tabpanel' id='subpanel-" + teamTab + "' aria-labelledby='subtab-" + teamTab + "'>" + (teamTab === "teams" ? teamsPanel : linesPanel) + "</div>";
     },
     programs: function () {
       return sectionHead("programs", "<button type='button' class='btn btn-line' data-act='add-program'>사업 추가 +</button>") +
@@ -900,6 +907,7 @@
         $("#settings-body").focus();
         return;
       }
+      if (t.hasAttribute("data-subtab")) { teamTab = t.getAttribute("data-subtab"); render(); $("#subtab-" + teamTab).focus(); return; }
       if (t.hasAttribute("data-step")) { editor.step = Number(t.getAttribute("data-step")); editor.selected = null; render(); scrollTop(); return; }
       if (t.hasAttribute("data-cell") && editor) { editor.selected = t.getAttribute("data-cell"); editor.pickerGroup = guessGroup(); render(); return; }
       if (t.hasAttribute("data-group")) { editor.pickerGroup = t.getAttribute("data-group"); render(); return; }
@@ -931,8 +939,8 @@
           state.staff.forEach(function (m) { if (m.team === team.id) m.team = state.teams[0].id; });
           fixApprovals(); markDirty(); render(); break;
         case "pick-team":
-          teamPick = t.getAttribute("data-id"); render();
-          var tp = $("#team-pick"); if (tp) { tp.closest(".card").scrollIntoView({ behavior: "smooth", block: "start" }); tp.focus(); }
+          teamPick = t.getAttribute("data-id"); teamTab = "lines"; render();
+          var tp = $("#team-pick"); if (tp) tp.focus();
           break;
         case "add-line":
           var tl = state.teams[Number(t.getAttribute("data-i"))];
@@ -1044,6 +1052,13 @@
       if (e.target.id === "file-input" && e.target.files[0]) loadFile(e.target.files[0]);
       if (e.target.id === "team-pick") { teamPick = e.target.value; render(); $("#team-pick").focus(); }
       if (e.target.hasAttribute("data-rerender-team")) render();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (!e.target.hasAttribute || !e.target.hasAttribute("data-subtab")) return;
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        teamTab = teamTab === "teams" ? "lines" : "teams"; render(); $("#subtab-" + teamTab).focus();
+      }
     });
     document.addEventListener("dragover", function (e) { if (e.target.closest("#drop-zone")) { e.preventDefault(); e.target.closest("#drop-zone").classList.add("is-over"); } });
     document.addEventListener("dragleave", function (e) { var z = e.target.closest("#drop-zone"); if (z) z.classList.remove("is-over"); });
