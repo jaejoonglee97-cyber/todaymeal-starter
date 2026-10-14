@@ -1,7 +1,8 @@
-/* 배달원 A·B조 교대 근무표. delivery.html과 driver.html이 함께 씁니다.
-   - 평일(월~금)마다 A조 또는 B조 한 조만 출근합니다.
+/* 배달원 A·B조 교대 근무표와 2인 1조. delivery.html과 driver.html이 함께 씁니다.
+   - 평일(월~금)마다 A조 또는 B조 한 조만 출근합니다. 남는 날도 A·B가 번갈아 나갑니다.
    - 날짜 값: "A" · "B" · "off"(휴일, 배달 없음) · ""(미정)
-   - 배달원은 다른 조의 짝을 한 명 가집니다. 내 조가 쉬는 날에는 짝이 내 대상자에게 배달합니다. */
+   - 배달원 두 명이 2인 1조(crew)가 되어 대상자를 맡습니다. 조의 근무 조(A/B)는 구성원의 근무 조입니다.
+   - 2인 1조는 다른 근무 조의 2인 1조 하나와 교대 짝이 됩니다. 내 조가 쉬는 날은 짝 조가 내 대상자에게 배달합니다. */
 (function () {
   "use strict";
 
@@ -35,6 +36,7 @@
     return team === "A" ? "B" : "A";
   }
 
+  // 한 조의 기본 근무일. 평일이 더 많은 달의 남는 날은 A·B가 번갈아 나갑니다.
   function getTarget() {
     const n = parseInt(readJson(LS_TARGET, DEFAULT_TARGET), 10);
     return n > 0 ? n : DEFAULT_TARGET;
@@ -54,21 +56,14 @@
     return list;
   }
 
-  // 휴일을 빼고 A·B를 번갈아 넣습니다. 한 조가 목표 일수를 채우면 남은 날은 미정으로 둡니다.
-  function autoMonth(year, month, startTeam, target, keepOff) {
+  // 휴일을 빼고 모든 평일을 A·B 번갈아 넣습니다.
+  function autoMonth(year, month, startTeam, keepOff) {
     const days = {};
-    const count = { A: 0, B: 0 };
     let next = TEAMS.includes(startTeam) ? startTeam : "A";
     workDates(year, month).forEach(k => {
       if (keepOff && keepOff[k] === "off") { days[k] = "off"; return; }
-      let team = "";
-      if (count[next] < target) team = next;
-      else if (count[otherTeam(next)] < target) team = otherTeam(next);
-      if (team) {
-        count[team]++;
-        next = otherTeam(team);
-      }
-      days[k] = team;
+      days[k] = next;
+      next = otherTeam(next);
     });
     return days;
   }
@@ -76,7 +71,7 @@
   function loadMonth(year, month) {
     const stored = readJson(KEY_PREFIX + monthKey(year, month), null);
     if (stored && stored.days) return { days: stored.days, saved: true };
-    return { days: autoMonth(year, month, "A", getTarget()), saved: false };
+    return { days: autoMonth(year, month, "A"), saved: false };
   }
   function saveMonth(year, month, days) {
     writeJson(KEY_PREFIX + monthKey(year, month), { days });
@@ -99,15 +94,22 @@
     return c;
   }
 
-  // 그날 이 대상자에게 실제로 가는 배달원. 갈 사람이 없으면 null.
-  // 근무 조가 미정이거나 담당자에게 조가 없으면 담당 배달원이 그대로 갑니다.
-  function onDutyDriver(recipient, drivers, team) {
-    const d = drivers.find(x => x.id === recipient.driverId);
-    if (!d) return null;
-    if (team !== "A" && team !== "B") return d;
-    if (!d.team || d.team === team) return d;
-    const partner = drivers.find(x => x.id === d.partnerId);
-    return partner && partner.team === team ? partner : null;
+  // 2인 1조의 근무 조: 구성원의 근무 조 (구성원이 없거나 조가 없으면 "")
+  function crewTeam(crew, drivers) {
+    const member = (crew.memberIds || []).map(id => drivers.find(d => d.id === id)).find(d => d && d.team);
+    return member ? member.team : "";
+  }
+
+  // 그날 이 대상자에게 실제로 가는 2인 1조. 갈 조가 없으면 null.
+  // 근무 조가 미정이거나 담당 조에 근무 조가 없으면 담당 조가 그대로 갑니다.
+  function onDutyCrew(recipient, crews, drivers, team) {
+    const c = crews.find(x => x.id === recipient.crewId);
+    if (!c) return null;
+    if (team !== "A" && team !== "B") return c;
+    const own = crewTeam(c, drivers);
+    if (!own || own === team) return c;
+    const partner = crews.find(x => x.id === c.partnerId);
+    return partner && crewTeam(partner, drivers) === team ? partner : null;
   }
 
   function teamLabel(value) {
@@ -116,9 +118,16 @@
     return "미정";
   }
 
+  // "홍제내길 17, 201호" → { road: "홍제내길", num: 17 }  (가까운 주소끼리 묶을 때 씁니다)
+  function parseAddress(address) {
+    const text = String(address || "").trim();
+    const m = text.match(/^(.*?)(\d+)/);
+    return m ? { road: m[1].trim(), num: parseInt(m[2], 10) } : { road: text, num: 0 };
+  }
+
   window.DeliveryShift = {
     TEAMS, DEFAULT_TARGET,
     dateKey, monthKey, otherTeam, getTarget, setTarget, workDates,
-    autoMonth, loadMonth, saveMonth, teamOn, countDays, onDutyDriver, teamLabel
+    autoMonth, loadMonth, saveMonth, teamOn, countDays, crewTeam, onDutyCrew, teamLabel, parseAddress
   };
 })();

@@ -56,7 +56,7 @@
   </div>
 
   <div class="field filter-row">
-    <label for="driverFilter">내 배달 목록만 보기</label>
+    <label for="driverFilter">우리 2인 1조 배달 목록만 보기</label>
     <select class="input" id="driverFilter"></select>
   </div>
 
@@ -70,6 +70,7 @@
 
   const LS_RECIPIENTS = "smp08_delivery_recipients";
   const LS_DRIVERS = "smp08_delivery_drivers";
+  const LS_CREWS = "smp08_delivery_crews";
   const logKey = () => "smp08_delivery_log_" + todayStr();
 
   function todayStr() {
@@ -129,17 +130,22 @@
 
   const drivers = load(LS_DRIVERS, []);
   const recipients = load(LS_RECIPIENTS, []);
+  const crews = load(LS_CREWS, []);
   let dailyLog = load(logKey(), {});
 
   document.getElementById("todayLabel").textContent = todayStr() + " 기준";
   document.getElementById("todayServiceLabel").textContent = todayServiceText();
 
-  const filterSel = document.getElementById("driverFilter");
-  // 오늘 출근하는 조만 고를 수 있게 합니다. 근무 조가 정해지지 않은 날은 모두 보입니다.
+  // 오늘 출근하는 2인 1조만 고를 수 있게 합니다. 근무 조가 정해지지 않은 날은 모두 보입니다.
   const todayTeam = Shift.teamOn();
-  const onDuty = todayTeam === "A" || todayTeam === "B" ? drivers.filter(d => !d.team || d.team === todayTeam) : drivers;
-  filterSel.innerHTML = '<option value="">' + (onDuty.length === drivers.length ? "전체 배달원 보기" : "오늘 출근한 " + todayTeam + "조 전체 보기") + '</option>' +
-    onDuty.map(d => '<option value="' + d.id + '">' + escapeHtml(d.name) + (d.team ? " (" + d.team + "조)" : "") + '</option>').join("");
+  const onDuty = todayTeam === "A" || todayTeam === "B"
+    ? crews.filter(c => !Shift.crewTeam(c, drivers) || Shift.crewTeam(c, drivers) === todayTeam)
+    : crews;
+  const memberNames = c => (c.memberIds || []).map(id => drivers.find(d => d.id === id)).filter(Boolean).map(d => d.name).join(" · ");
+
+  const filterSel = document.getElementById("driverFilter");
+  filterSel.innerHTML = '<option value="">' + (onDuty.length === crews.length ? "전체 2인 1조 보기" : "오늘 출근한 " + todayTeam + "조 전체 보기") + '</option>' +
+    onDuty.map(c => '<option value="' + c.id + '">' + escapeHtml(c.name + " · " + memberNames(c)) + '</option>').join("");
   filterSel.addEventListener("change", renderAssignment);
 
   function toggleDelivered(id, checked) {
@@ -157,17 +163,22 @@
     const body = document.getElementById("assignmentBody");
     body.innerHTML = "";
 
-    if (!drivers.length) {
-      body.innerHTML = '<div class="card"><p class="caption-text" style="color:var(--ink-muted);">아직 등록된 배달원이 없어요. 관리자 화면(delivery.html)에서 먼저 등록해주세요.</p></div>';
+    if (!crews.length) {
+      body.innerHTML = '<div class="card"><p class="caption-text" style="color:var(--ink-muted);">아직 2인 1조가 없어요. 관리자 화면(delivery.html)의 근무 조 편성에서 먼저 만들어 주세요.</p></div>';
       return;
     }
 
     const selected = filterSel.value;
-    const targetDrivers = selected ? onDuty.filter(d => d.id === selected) : onDuty;
+    const targetCrews = selected ? onDuty.filter(c => c.id === selected) : onDuty;
 
-    targetDrivers.forEach(d => {
-      // 내 대상자 + 오늘 쉬는 짝의 대상자
-      const list = recipients.filter(r => Shift.onDutyDriver(r, drivers, todayTeam) === d && isDeliveryToday(r));
+    targetCrews.forEach(c => {
+      // 우리 조 대상자 + 오늘 쉬는 교대 짝 조의 대상자, 가까운 주소 순서
+      const list = recipients
+        .filter(r => Shift.onDutyCrew(r, crews, drivers, todayTeam) === c && isDeliveryToday(r))
+        .sort((a, b) => {
+          const pa = Shift.parseAddress(a.address), pb = Shift.parseAddress(b.address);
+          return String(a.area).localeCompare(String(b.area), "ko") || pa.road.localeCompare(pb.road, "ko") || pa.num - pb.num;
+        });
       const doneCount = list.filter(r => dailyLog[r.id] && dailyLog[r.id].delivered).length;
 
       const card = document.createElement("div");
@@ -176,8 +187,8 @@
       const head = document.createElement("div");
       head.className = "driver-block-head";
       head.innerHTML =
-        '<div><strong>' + escapeHtml(d.name) + '</strong> <span class="caption-text" style="color:var(--ink-muted);">' +
-        escapeHtml(d.vehicle || "") + (d.vehicle ? " · " : "") + escapeHtml(d.phone || "") + '</span></div>' +
+        '<div><strong>' + escapeHtml(c.name) + '</strong> <span class="caption-text" style="color:var(--ink-muted);">' +
+        escapeHtml(memberNames(c)) + '</span></div>' +
         '<span class="chip ' + (list.length && doneCount === list.length ? "chip-ok" : "chip-none") + '">오늘 완료 ' + doneCount + ' / ' + list.length + '</span>';
       card.appendChild(head);
 
