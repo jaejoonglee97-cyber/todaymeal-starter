@@ -8,11 +8,13 @@
 core/                     공통 뼈대 (모든 화면이 함께 씀 — 공통 담당만 고침)
   todaymeal.js            기관 설정 등록·선택·읽기 (TodayMeal)
   xlsx-read.js            올린 엑셀(.xlsx)의 글자·병합 읽기 (XlsxRead)
+  xlsx-lite.js            엑셀(.xlsx) 파일 만들기 — 병합·테두리·제목 (XlsxLite)
 orgs/                     기관 기본 설정 — 기관마다 파일 하나
   default.js              기본 설정 (기관 이름, 사업, 재원)
   example-b.js            예시 기관 B (다른 부분만 적은 예)
 settings/                 화면별 설정 칸 — 화면 담당자마다 파일 하나
   example-attendance.js   출석·식수 견본
+  budget.js               예산·보고 (사업 구분, 7% 한도, 체크카드 예외 사유, 증빙 종류)
 settings.html/.css/.js    기관 설정 화면 (공통)
 ```
 
@@ -94,6 +96,7 @@ TodayMeal.registerSettings({
 | `checkbox` | 켜기·끄기 | |
 | `days` | 요일 고르기 (월=0 … 일=6) | |
 | `list` | 줄을 더하고 빼는 표 | `fields`(줄 안의 칸들), `addLabel` |
+| `id` | 화면에 안 보이는 줄 고유번호 (`list` 안에서만) | 줄을 추가하면 자동으로 만들어짐. 이름이 바뀌어도 기록이 끊기지 않게 할 때 씀 |
 
 - 모든 칸에 `key`, `label`, `"default"`, `help`(설명)를 적을 수 있습니다.
 - `options`는 `["가", "나"]`, `[["값", "보일 글자"], ...]`, 또는 기관 설정에서 가져오는 이름 `"programs"`(운영 사업) `"funds"`(재원) `"teams"`(팀) `"staff"`(직원) 중 하나를 씁니다.
