@@ -48,7 +48,8 @@
     render: function (key, ctx) {
       var def = api.get(key);
       if (!def) return Promise.reject(new Error("없는 양식이에요: " + key));
-      return Promise.resolve(def.pages(ctx || {})).then(function (pages) {
+      // 양식이 바로 오류를 내도(throw) Promise 거절로 바꿔서, 다른 양식은 계속 그려지게 해요
+      return new Promise(function (res) { res(def.pages(ctx || {})); }).then(function (pages) {
         var list = pages || [];
         return list.map(function (p, i) {
           var html = typeof p === "string" ? p : p.html, ori = typeof p === "string" ? def.orientation : p.orientation || def.orientation;
