@@ -118,16 +118,22 @@
     return "미정";
   }
 
-  // "홍제내길 17, 201호" → { road: "홍제내길", num: 17 }  (가까운 주소끼리 묶을 때 씁니다)
+  // "충정로 23길 15" → { road: "충정로 23길", num: 15 },  "연희맛로 17-4" → { road: "연희맛로", num: 17 }
+  // 가까운 주소끼리 묶을 때 씁니다. 마지막 "~로/~길" 뒤의 첫 숫자를 번지로 봅니다.
   function parseAddress(address) {
     const text = String(address || "").trim();
-    const m = text.match(/^(.*?)(\d+)/);
+    const m = text.match(/^(.*(?:로|길))\s*(\d+)/) || text.match(/^(.*?)(\d+)/);
     return m ? { road: m[1].trim(), num: parseInt(m[2], 10) } : { road: text, num: 0 };
+  }
+
+  // "2026-10-15" 날짜의 근무 조
+  function teamOnDate(dateStr) {
+    return teamOn(new Date(dateStr + "T00:00:00"));
   }
 
   window.DeliveryShift = {
     TEAMS, DEFAULT_TARGET,
     dateKey, monthKey, otherTeam, getTarget, setTarget, workDates,
-    autoMonth, loadMonth, saveMonth, teamOn, countDays, crewTeam, onDutyCrew, teamLabel, parseAddress
+    autoMonth, loadMonth, saveMonth, teamOn, teamOnDate, countDays, crewTeam, onDutyCrew, teamLabel, parseAddress
   };
 })();

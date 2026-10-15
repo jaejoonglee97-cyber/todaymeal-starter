@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>오늘 배달 현황 - 오늘한끼</title>
 <link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <style>
   /* 배치 전용 스타일. 색·글꼴·모서리·그림자는 common.css 변수만 사용합니다. */
   .card-title { font: 700 17px/24px var(--font-sans); margin: 0; }
@@ -29,10 +30,17 @@
   .check-label input[type=checkbox] { width: 22px; height: 22px; }
 
   .filter-row { margin-bottom: var(--space-5); max-width: 320px; }
+  .filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 320px)); gap: var(--space-4); margin-bottom: var(--space-5); }
+  .chip-lunch { background: var(--tint-orange); color: var(--brand-deep); }
+  .chip-side  { background: var(--tint-violet); color: var(--purple); }
 
-  /* 배달 구분 표시(상태가 아닌 종류라서 상태 칩 색 대신 이름 원 배경색을 씁니다). */
-  .chip.service-sidedish { background: var(--tint-violet); color: var(--ink); }
-  .chip.service-lunchbox { background: var(--tint-orange); color: var(--ink); }
+  #deliveryMap { height: 320px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--line); }
+  .map-pin { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-pill); color: #fff; font: 700 11px/1 var(--font-sans); border: 2px solid var(--surface); box-shadow: var(--shadow-card); }
+  .map-pin.is-assigned { background: var(--brand); }
+  .map-pin.is-base { background: var(--ink); width: 30px; height: 30px; font-size: 12px; }
+  .map-legend { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-2); }
+  .map-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .map-legend i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
 </style>
 </head>
 <body>
@@ -51,18 +59,37 @@
 
   <div class="card notice">
     <p style="margin:0;">이 화면은 오늘 나에게 배정된 배달지를 확인하고, 배달을 마치면 <strong>배달완료</strong>에 체크하는 화면이에요.</p>
-    <p style="margin:var(--space-2) 0 0;"><strong id="todayServiceLabel"></strong> <span class="caption-text" style="color:var(--ink-muted);">밑반찬은 월·목, 도시락은 월~금에 배달해요.</span></p>
     <p class="caption-text" style="color:var(--ink-muted);margin:var(--space-2) 0 0;">길찾기 출발지: 서대문노인종합복지관 (서울특별시 서대문구 독립문로8길 57)</p>
   </div>
 
-  <div class="field filter-row">
-    <label for="driverFilter">우리 2인 1조 배달 목록만 보기</label>
-    <select class="input" id="driverFilter"></select>
+  <p class="caption-text" id="todayNote" style="color:var(--ink-muted);margin:0 0 var(--space-3);"></p>
+  <div class="filter-grid">
+    <div class="field">
+      <label for="driverFilter">우리 2인 1조 배달 목록만 보기</label>
+      <select class="input" id="driverFilter"></select>
+    </div>
+    <div class="field">
+      <label for="viewFilter">보기</label>
+      <select class="input" id="viewFilter">
+        <option value="today">오늘 배달 대상만</option>
+        <option value="all">담당 대상자 전체</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="card notice">
+    <div id="deliveryMap"></div>
+    <div class="map-legend">
+      <span><i style="background:var(--ink);"></i>서대문노인종합복지관(출발지)</span>
+      <span><i style="background:var(--brand);"></i>배달지</span>
+    </div>
+    <p class="caption-text" style="color:var(--ink-muted);margin-top:var(--space-2);">오늘 배달 요일에 해당하는 대상자만 지도에 표시돼요.</p>
   </div>
 
   <div id="assignmentBody"></div>
 </main>
 
+<script src="vendor/leaflet/leaflet.js"></script>
 <script src="delivery-shift.js"></script>
 <script>
 (function () {
@@ -90,7 +117,26 @@
     }
   }
   function save(key, value) {
-    localStorage.setItem(key, JSON.stringify(value));
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  }
+
+  // lunch: 도시락 주5회(월~금), side: 밑반찬 주2회(월·목)
+  const SERVICES = {
+    lunch: { label: "도시락", days: [1, 2, 3, 4, 5], dayText: "월~금", chip: "chip-lunch" },
+    side:  { label: "밑반찬", days: [1, 4],          dayText: "월·목", chip: "chip-side" }
+  };
+  const DAY_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
+  function serviceOf(r) { return SERVICES[r.service] ? r.service : "lunch"; }
+  function serviceChip(r) {
+    const s = SERVICES[serviceOf(r)];
+    return '<span class="chip ' + s.chip + '">' + s.label + ' · ' + s.dayText + '</span>';
+  }
+  const Shift = window.DeliveryShift;
+  // 근무표에서 휴일로 정한 날은 배달이 없습니다.
+  function isDeliveryToday(r) { return SERVICES[serviceOf(r)].days.includes(new Date().getDay()) && Shift.teamOn() !== "off"; }
+  function compareByPlace(a, b) {
+    const pa = Shift.parseAddress(a.address), pb = Shift.parseAddress(b.address);
+    return String(a.area).localeCompare(String(b.area), "ko") || pa.road.localeCompare(pb.road, "ko") || pa.num - pb.num;
   }
   function escapeHtml(str) {
     return String(str || "").replace(/[&<>"']/g, c => ({
@@ -104,49 +150,91 @@
     return "https://www.google.com/maps/dir/?" + params.toString();
   }
 
-  const SERVICES = {
-    sidedish: { label: "밑반찬", days: [1, 4] },
-    lunchbox: { label: "도시락", days: [1, 2, 3, 4, 5] }
-  };
-  const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
-  const Shift = window.DeliveryShift;
-  // 근무표에서 휴일로 정한 날은 배달이 없습니다.
-  function isDeliveryToday(r) {
-    const s = SERVICES[r.service];
-    return !!s && s.days.includes(new Date().getDay()) && Shift.teamOn() !== "off";
-  }
-  function serviceTag(service) {
-    const s = SERVICES[service];
-    return s ? '<span class="chip service-' + service + '">' + s.label + '</span>' : '';
-  }
-  function todayServiceText() {
-    const day = new Date().getDay();
-    const names = Object.keys(SERVICES).filter(k => SERVICES[k].days.includes(day)).map(k => SERVICES[k].label);
-    const team = Shift.teamOn();
-    if (names.length && team === "off") return "오늘(" + WEEKDAYS[day] + ")은 근무표상 휴일이라 배달이 없어요.";
-    const teamText = team === "A" || team === "B" ? " " + team + "조가 출근해요." : (team === "" ? " 근무 조는 아직 미정이에요." : "");
-    return "오늘(" + WEEKDAYS[day] + ")은 " + (names.length ? names.join("·") + " 배달일이에요." : "배달이 없는 날이에요.") + teamText;
-  }
-
   const drivers = load(LS_DRIVERS, []);
   const recipients = load(LS_RECIPIENTS, []);
   const crews = load(LS_CREWS, []);
-  let dailyLog = load(logKey(), {});
 
-  document.getElementById("todayLabel").textContent = todayStr() + " 기준";
-  document.getElementById("todayServiceLabel").textContent = todayServiceText();
-
-  // 오늘 출근하는 2인 1조만 고를 수 있게 합니다. 근무 조가 정해지지 않은 날은 모두 보입니다.
+  // 오늘 출근하는 근무 조의 2인 1조만 고를 수 있게 합니다. 근무 조가 정해지지 않은 날은 모두 보입니다.
   const todayTeam = Shift.teamOn();
   const onDuty = todayTeam === "A" || todayTeam === "B"
     ? crews.filter(c => !Shift.crewTeam(c, drivers) || Shift.crewTeam(c, drivers) === todayTeam)
     : crews;
   const memberNames = c => (c.memberIds || []).map(id => drivers.find(d => d.id === id)).filter(Boolean).map(d => d.name).join(" · ");
+  // 오늘 보기: 우리 조 대상자 + 오늘 쉬는 교대 짝 조의 대상자 / 전체 보기: 우리 조 담당 대상자
+  function listFor(c) {
+    const today = viewSel.value !== "all";
+    return recipients
+      .filter(r => today ? (Shift.onDutyCrew(r, crews, drivers, todayTeam) === c && isDeliveryToday(r)) : r.crewId === c.id)
+      .sort(compareByPlace);
+  }
+  let dailyLog = load(logKey(), {});
+
+  document.getElementById("todayLabel").textContent = todayStr() + " 기준";
 
   const filterSel = document.getElementById("driverFilter");
   filterSel.innerHTML = '<option value="">' + (onDuty.length === crews.length ? "전체 2인 1조 보기" : "오늘 출근한 " + todayTeam + "조 전체 보기") + '</option>' +
     onDuty.map(c => '<option value="' + c.id + '">' + escapeHtml(c.name + " · " + memberNames(c)) + '</option>').join("");
-  filterSel.addEventListener("change", renderAssignment);
+  filterSel.addEventListener("change", () => { renderAssignment(); renderMap(); });
+  const viewSel = document.getElementById("viewFilter");
+  viewSel.addEventListener("change", () => { renderAssignment(); renderMap(); });
+
+  let leafletMap = null;
+  let markerLayer = null;
+
+  function addPin(lat, lng, label, cls, title) {
+    const icon = L.divIcon({
+      className: "",
+      html: '<div class="map-pin ' + cls + '" title="' + escapeHtml(title) + '">' + escapeHtml(label) + "</div>",
+      iconSize: [28, 28],
+      iconAnchor: [14, 14]
+    });
+    L.marker([lat, lng], { icon, title }).addTo(markerLayer);
+  }
+
+  function renderMap() {
+    if (typeof L === "undefined") return;
+    const mapEl = document.getElementById("deliveryMap");
+    if (!mapEl) return;
+    if (!leafletMap) {
+      leafletMap = L.map(mapEl, { attributionControl: true });
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors"
+      }).addTo(leafletMap);
+    }
+    leafletMap.invalidateSize();
+    if (markerLayer) markerLayer.remove();
+    markerLayer = L.layerGroup().addTo(leafletMap);
+
+    const points = [];
+    const originLatLng = load("smp08_delivery_origin_latlng", null);
+    if (originLatLng) {
+      addPin(originLatLng.lat, originLatLng.lng, "복지", "is-base", "서대문노인종합복지관(출발지)");
+      points.push([originLatLng.lat, originLatLng.lng]);
+    }
+
+    const selected = filterSel.value;
+    const targetCrews = selected ? onDuty.filter(c => c.id === selected) : onDuty;
+    const targetList = [].concat(...targetCrews.map(listFor)).filter(r => r.lat != null && r.lng != null);
+    targetList.forEach(r => {
+      const label = (r.name || "").slice(0, 1) || "?";
+      addPin(r.lat, r.lng, label, "is-assigned", r.name + " 님");
+      points.push([r.lat, r.lng]);
+    });
+
+    if (points.length) {
+      leafletMap.fitBounds(points, { padding: [32, 32], maxZoom: 16 });
+    } else {
+      leafletMap.setView([37.5665, 126.9780], 11);
+    }
+  }
+
+  const todayDay = new Date().getDay();
+  const todayKinds = Object.keys(SERVICES).filter(k => SERVICES[k].days.includes(todayDay)).map(k => SERVICES[k].label);
+  document.getElementById("todayNote").textContent =
+    "오늘(" + DAY_NAMES[todayDay] + ") 배달: " + (todayTeam === "off" ? "없음 (근무표상 휴일)" : todayKinds.length ? todayKinds.join(" · ") : "없음 (주말)") +
+    (todayTeam === "A" || todayTeam === "B" ? " · " + todayTeam + "조 출근" : todayTeam === "" ? " · 근무 조 미정" : "") +
+    " — 도시락은 월~금, 밑반찬은 월·목에 배달해요.";
 
   function toggleDelivered(id, checked) {
     if (checked) {
@@ -171,14 +259,8 @@
     const selected = filterSel.value;
     const targetCrews = selected ? onDuty.filter(c => c.id === selected) : onDuty;
 
-    targetCrews.forEach(c => {
-      // 우리 조 대상자 + 오늘 쉬는 교대 짝 조의 대상자, 가까운 주소 순서
-      const list = recipients
-        .filter(r => Shift.onDutyCrew(r, crews, drivers, todayTeam) === c && isDeliveryToday(r))
-        .sort((a, b) => {
-          const pa = Shift.parseAddress(a.address), pb = Shift.parseAddress(b.address);
-          return String(a.area).localeCompare(String(b.area), "ko") || pa.road.localeCompare(pb.road, "ko") || pa.num - pb.num;
-        });
+    targetCrews.forEach(d => {
+      const list = listFor(d);
       const doneCount = list.filter(r => dailyLog[r.id] && dailyLog[r.id].delivered).length;
 
       const card = document.createElement("div");
@@ -187,8 +269,8 @@
       const head = document.createElement("div");
       head.className = "driver-block-head";
       head.innerHTML =
-        '<div><strong>' + escapeHtml(c.name) + '</strong> <span class="caption-text" style="color:var(--ink-muted);">' +
-        escapeHtml(memberNames(c)) + '</span></div>' +
+        '<div><strong>' + escapeHtml(d.name) + '</strong> <span class="caption-text" style="color:var(--ink-muted);">' +
+        escapeHtml(memberNames(d)) + '</span></div>' +
         '<span class="chip ' + (list.length && doneCount === list.length ? "chip-ok" : "chip-none") + '">오늘 완료 ' + doneCount + ' / ' + list.length + '</span>';
       card.appendChild(head);
 
@@ -196,7 +278,7 @@
         const empty = document.createElement("p");
         empty.className = "caption-text";
         empty.style.color = "var(--ink-muted)";
-        empty.textContent = "오늘 배달할 곳이 없습니다.";
+        empty.textContent = viewSel.value === "today" ? "오늘 배달할 곳이 없습니다." : "배정된 배달지가 없습니다.";
         card.appendChild(empty);
       }
 
@@ -205,7 +287,7 @@
         const row = document.createElement("div");
         row.className = "delivery-row";
         row.innerHTML =
-          '<div class="info"><div><strong>' + escapeHtml(r.name) + ' 님</strong> ' + serviceTag(r.service) + '</div>' +
+          '<div class="info"><div><strong>' + escapeHtml(r.name) + ' 님</strong> ' + serviceChip(r) + '</div>' +
           '<div class="addr">' + escapeHtml(r.area) + ' · ' + escapeHtml(r.address) + '</div>' +
           (r.phone ? '<div class="addr">' + escapeHtml(r.phone) + '</div>' : '') +
           (r.note ? '<div class="note">' + escapeHtml(r.note) + '</div>' : '') + '</div>' +
@@ -224,6 +306,7 @@
   }
 
   renderAssignment();
+  renderMap();
 
 })();
 </script>
