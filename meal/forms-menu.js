@@ -101,7 +101,7 @@
     group: "식단",
     orientation: "portrait",
     params: ["programs", "week"],
-    desc: "첫 사업의 끼니별 메뉴·열량과 다른 사업(밑반찬·대체식 등) 줄을 한 장에 뽑아요.",
+    desc: "첫 사업의 끼니별 메뉴·열량과, 함께 고른 다른 사업의 줄을 한 장에 뽑아요.",
     pages: function (ctx) {
       var keys = pickPrograms(ctx && ctx.programs);
       if (!keys.length) return [emptyPage("주간 식단표", "운영하는 사업이 없어요. 기관 설정에서 사업을 켜 주세요.")];
