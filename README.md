@@ -8,4 +8,6 @@
 
 - `users.html`을 브라우저로 열면 돼요. 처음 열면 예시 자료(가린 이름·가짜 연락처)가 들어 있어요.
 - 자료는 그 브라우저에만 저장돼요. **설정 → 백업 내려받기**로 기관 PC에 보관해 주세요.
+- **파일 하나로 쓰기**: [`dist/users-standalone.html`](dist/users-standalone.html)을 내려받아 크롬·엣지로 열면 돼요. (엑셀 기능 때문에 인터넷 연결 필요)
+  - `users.html`·`users.js`·`common.css`를 고친 뒤에는 `python3 scripts/build-standalone.py`로 다시 만들어요.
 - 요구사항: [prd.md](prd.md)

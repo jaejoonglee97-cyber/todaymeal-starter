@@ -172,6 +172,7 @@
   .doc .foot { margin-top: 4mm; font-size: 11px; }
 
   /* 대화상자 */
+  #ask { width: min(460px, calc(100vw - 32px)); }
   dialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; border: 0; border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); background: var(--surface); color: var(--ink); }
   dialog::backdrop { background: rgba(30, 26, 23, 0.45); }
   .dlg-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-5) var(--space-5) var(--space-3); }
@@ -296,6 +297,7 @@
 </main>
 
 <dialog id="dlg" aria-labelledby="dlg-title"></dialog>
+<dialog id="ask" aria-label="확인"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <input type="file" id="file-in" accept=".xlsx,.xls,.csv" hidden>
 

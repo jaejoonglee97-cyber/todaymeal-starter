@@ -139,11 +139,11 @@ function capInfo(svc) {
   const level = n <= cap ? 'ok' : n <= limit ? 'warn' : 'over';
   return { cap, n, gen, max, limit, rate, level, approved, ap, left: limit - n };
 }
-function confirmCapacity(svc, type) {
+async function confirmCapacity(svc, type) {
   if (isSenior() && type === '일반') return true;
   const c = capInfo(svc);
   if (c.n + 1 <= c.limit) return true;
-  return confirm(`${SVC[svc]} 정원 ${c.cap}명의 ${c.approved ? '구청장 승인 인원' : '110%'}(${c.limit}명)를 넘어요.\n지금 ${c.n}명 → ${c.n + 1}명이 돼요. 계속할까요?`);
+  return ask(`${SVC[svc]} 정원 ${c.cap}명의 ${c.approved ? '구청장 승인 인원' : '110%'}(${c.limit}명)를 넘어요.\n지금 ${c.n}명 → ${c.n + 1}명이 돼요. 계속할까요?`);
 }
 
 /* 서비스 변경: 변경일부터 명부·출석부·정원이 새 서비스로 바뀝니다. */
@@ -553,7 +553,7 @@ function userForm(u, preset = {}) {
     if (form.rank.value) form.type.value = RANK_TYPE[form.rank.value];
   });
   form.type.addEventListener('change', () => { if (form.type.value === '일반') form.rank.value = ''; });
-  form.addEventListener('submit', e => {
+  form.addEventListener('submit', async e => {
     e.preventDefault();
     const o = Object.fromEntries(new FormData(form));
     o.mobility = form.mobility.checked;
@@ -563,7 +563,7 @@ function userForm(u, preset = {}) {
     const errs = validateUser(o);
     if (isNew && userBy(o.no)) errs.unshift('이미 있는 회원번호예요');
     if (errs.length) { $('#form-err').textContent = errs.join(' · '); return; }
-    if (o.status === '이용' && (isNew || u.status !== '이용') && !confirmCapacity(o.svc, o.type)) return;
+    if (o.status === '이용' && (isNew || u.status !== '이용') && !await confirmCapacity(o.svc, o.type)) return;
     if (isNew) { o.hist = [{ from: '', svc: o.svc }]; o.stepDates = o.status === '신청' && o.step ? { [o.step]: TODAY } : {}; S.users.push(o); }
     else { if (o.step && o.step !== u.step) u.stepDates[o.step] = TODAY; Object.assign(u, o); }
     save(); closeDialog(); toast(isNew ? '이용자를 등록했어요.' : '저장했어요.'); render();
@@ -1208,6 +1208,18 @@ function viewSettings() {
 }
 
 /* ───────── 대화상자 ───────── */
+// 브라우저 confirm() 대신 쓰는 확인 창 (미리보기 화면에서도 동작)
+function ask(msg, okLabel = '계속하기') {
+  return new Promise(resolve => {
+    const d = $('#ask');
+    d.innerHTML = `<div class="dlg-body" style="padding-top:var(--space-5)"><p class="t-card" style="white-space:pre-line">${esc(msg)}</p></div>
+      <div class="dlg-foot"><button class="btn btn-line" type="button" data-v="0">취소</button><button class="btn btn-dark" type="button" data-v="1">${esc(okLabel)}</button></div>`;
+    const done = v => { d.onclick = null; d.oncancel = null; if (d.open) d.close(); resolve(v); };
+    d.onclick = e => { const b = e.target.closest('button[data-v]'); if (b) { e.stopPropagation(); done(b.dataset.v === '1'); } };
+    d.oncancel = e => { e.preventDefault(); done(false); };
+    d.showModal(); $('button[data-v="1"]', d).focus();
+  });
+}
 function openDialog(title, body, foot) {
   const d = $('#dlg');
   d.innerHTML = `<div class="dlg-head"><h2 class="title" id="dlg-title">${title}</h2><button class="icon-btn" type="button" data-act="close" aria-label="닫기">${icon('close')}</button></div>
@@ -1226,26 +1238,26 @@ const ACT = {
   'new-user': () => userForm(null),
   'new-apply': () => userForm(null, { status: '신청', step: '1', rank: '' }),
   'edit-user': el => { closeDialog(); userForm(userBy(el.dataset.no)); },
-  'delete-user': el => {
+  'delete-user': async el => {
     const u = userBy(el.dataset.no);
-    if (!confirm(`${maskName(u.name)} 님(${u.no}) 자료와 출석 기록을 모두 지울까요? 보통은 '종결'로 바꿔 주세요.`)) return;
+    if (!await ask(`${maskName(u.name)} 님(${u.no}) 자료와 출석 기록을 모두 지울까요? 보통은 '종결'로 바꿔 주세요.`)) return;
     S.users = S.users.filter(x => x !== u);
     Object.keys(S.att).forEach(k => { if (k.endsWith('|' + u.no)) delete S.att[k]; });
     S.checks = S.checks.filter(c => c.no !== u.no); S.changes = S.changes.filter(c => c.no !== u.no);
     save(); closeDialog(); toast('지웠어요.'); render();
   },
-  'change-svc': el => {
+  'change-svc': async el => {
     const u = userBy(el.dataset.no), to = $('#chg-to').value, date = $('#chg-date').value, reason = $('#chg-reason').value;
     if (!isDate(date)) { $('#form-err').textContent = '변경일을 넣어 주세요.'; return; }
-    if (!confirmCapacity(to, u.type)) return;
-    if (!confirm(`${md(date)}부터 ${SVC[svcAt(u, date)]} → ${SVC[to]}로 바꿀까요?\n명부와 출석부·수령부가 함께 바뀌어요.`)) return;
+    if (!await confirmCapacity(to, u.type)) return;
+    if (!await ask(`${md(date)}부터 ${SVC[svcAt(u, date)]} → ${SVC[to]}로 바꿀까요?\n명부와 출석부·수령부가 함께 바뀌어요.`)) return;
     changeService(u, to, date, reason); if (reason === '거동불편') u.mobility = true;
     save(); closeDialog(); toast(`${SVC[to]}(으)로 바꿨어요.`); render();
   },
-  'start-use': el => {
+  'start-use': async el => {
     const u = userBy(el.dataset.no);
     if (!u.rank && u.type !== '일반') { toast('선정순위를 먼저 넣어 주세요.'); userForm(u); return; }
-    if (!confirmCapacity(u.svc, u.type)) return;
+    if (!await confirmCapacity(u.svc, u.type)) return;
     u.status = '이용'; u.regDate = TODAY; save(); toast('이용을 시작했어요.'); render();
   },
   'import-users': () => pickFile('users'),
@@ -1257,16 +1269,16 @@ const ACT = {
     if (next === 3 && !u.rank) { toast('가정방문 판단 후 선정순위를 골라 주세요.'); return; }
     u.step = String(next); u.stepDates[next] = TODAY; save(); render();
   },
-  'proc-ok': el => {
+  'proc-ok': async el => {
     const u = userBy(el.dataset.no), to = el.dataset.v;
     if (!u.rank && u.type !== '일반') { toast('선정순위가 없어요. 정보를 확인해 주세요.'); return; }
-    if (to === '이용' && !confirmCapacity(u.svc, u.type)) return;
+    if (to === '이용' && !await confirmCapacity(u.svc, u.type)) return;
     u.status = to; u.step = ''; if (to === '이용') u.regDate = TODAY;
     save(); toast(to === '이용' ? '적격 결정, 이용을 시작했어요.' : '적격 결정, 대기로 옮겼어요.'); render();
   },
-  'proc-reject': el => {
+  'proc-reject': async el => {
     const u = userBy(el.dataset.no);
-    if (!confirm(`${maskName(u.name)} 님을 부적격으로 종결할까요?`)) return;
+    if (!await ask(`${maskName(u.name)} 님을 부적격으로 종결할까요?`)) return;
     u.status = '종결'; u.endDate = TODAY; u.endReason = '부적격'; u.step = ''; save(); render();
   },
   'check-svc': el => { ui.checkSvc = el.dataset.v; render(); },
@@ -1306,9 +1318,9 @@ const ACT = {
   },
   'backup': () => download(new Blob([JSON.stringify(S)], { type: 'application/json' }), `오늘한끼_이용자관리_백업_${TODAY}.json`),
   'restore': () => pickFile('restore', '.json'),
-  'reset-demo': () => { if (confirm('지금 자료를 지우고 예시 자료로 바꿀까요? 먼저 백업해 두세요.')) { localStorage.removeItem(KEY); load(); toast('예시 자료로 바꿨어요.'); render(); } },
-  'wipe': () => {
-    if (!confirm('모든 이용자·출석·안부확인 자료를 지울까요? 되돌릴 수 없어요. 설정은 남아요.')) return;
+  'reset-demo': async () => { if (await ask('지금 자료를 지우고 예시 자료로 바꿀까요? 먼저 백업해 두세요.')) { try { localStorage.removeItem(KEY); } catch (e) { /* 저장소를 못 쓰는 환경 */ } S = null; S = seed(); save(); load(); toast('예시 자료로 바꿨어요.'); render(); } },
+  'wipe': async () => {
+    if (!await ask('모든 이용자·출석·안부확인 자료를 지울까요? 되돌릴 수 없어요. 설정은 남아요.')) return;
     S.users = []; S.att = {}; S.checks = []; S.changes = []; save(); toast('모든 자료를 지웠어요.'); render();
   },
 };
@@ -1351,7 +1363,7 @@ $('#file-in').addEventListener('change', async e => {
     else if (filePurpose === 'restore') {
       const data = JSON.parse(await file.text());
       if (!Array.isArray(data.users) || !data.settings) throw new Error('오늘한끼 백업 파일이 아니에요.');
-      if (!confirm(`백업의 이용자 ${data.users.length}명으로 지금 자료를 바꿀까요?`)) return;
+      if (!await ask(`백업의 이용자 ${data.users.length}명으로 지금 자료를 바꿀까요?`)) return;
       S = data; save(); load(); toast('백업을 불러왔어요.'); render();
     }
   } catch (err) { toast(err.message || '파일을 읽지 못했어요.'); }
