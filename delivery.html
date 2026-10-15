@@ -442,10 +442,9 @@
           <label for="crewCapacity">2인 1조 담당 인원</label>
           <input class="input" type="number" id="crewCapacity" min="1" max="50">
         </div>
-        <button type="button" class="btn btn-line" id="mapAssignBtn">지도 기준 자동 배정</button>
-        <button type="button" class="btn btn-primary" id="autoAssignBtn">구역 기준 자동 배정하기</button>
+        <button type="button" class="btn btn-primary" id="mapAssignBtn">지도 기준 자동 배정</button>
       </div>
-      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-2);"><strong>구역 기준</strong>은 미배정 대상자를 같은 구역 → 같은 길 → 가까운 번지 순서로 묶어, 그 구역을 맡은 2인 1조에 담당 인원만큼 넣어요. <strong>지도 기준</strong>은 좌표가 연결된 대상자를 가까운 무리로 나눠 넣어요. 둘 다 이미 배정된 대상자는 그대로 둬요.</p>
+      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-2);">좌표가 연결된 미배정 대상자를 가까운 무리로 나눠, 2인 1조마다 담당 인원만큼 넣어요. 이미 배정된 대상자는 그대로 둬요. 좌표가 없으면 위 "지도 설정"에서 먼저 주소 좌표를 연결해 주세요.</p>
       <p class="caption-text" id="autoAssignResult" style="margin:0 0 var(--space-3);" aria-live="polite"></p>
       <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">길찾기 출발지: 서대문노인종합복지관 (서울특별시 서대문구 독립문로8길 57) · "배달원용 화면"은 같은 기기·브라우저에서만 지금 데이터를 함께 봅니다.</p>
       <div class="grid-auto" style="margin-top:var(--space-3);">
@@ -624,7 +623,7 @@
     });
     return crews;
   }
-  // 구역마다 12명. 첫 골목 6명은 A조, 둘째 골목 6명은 B조의 2인 1조가 맡습니다(구역 기준 자동 배정과 같은 결과).
+  // 구역마다 12명. 첫 골목 6명은 A조, 둘째 골목 6명은 B조의 2인 1조가 맡습니다.
   function buildSampleRecipients() {
     const list = [];
     SAMPLE_AREAS.forEach(([area, road1, road2], k) => {
@@ -812,48 +811,10 @@
     return "https://www.google.com/maps/dir/?" + params.toString();
   }
 
-  // ---------- 구역 기준 자동 배정 ----------
-  // 미배정 대상자를 구역 → 길 → 번지 순서로 줄 세운 뒤, 한 명씩 가장 잘 맞는 2인 1조에 넣습니다.
-  // 점수: 조가 맡은 구역 +100, 이미 같은 구역 대상자가 있음 +50, 같은 길 +30, 이미 채우는 중인 조 +5.
-  // 그래서 가까운 주소가 한 조에 모이고, 한 조가 담당 인원을 다 채우면 같은 구역의 다음 조로 넘어갑니다.
-  // 그 구역을 맡은 조가 하나도 없을 때만 다른 구역 조에 넣습니다.
+  // 같은 구역 → 같은 길 → 가까운 번지 순서 (배달 목록을 동선 순서로 보여 줄 때 씁니다)
   function compareByPlace(a, b) {
     const pa = Shift.parseAddress(a.address), pb = Shift.parseAddress(b.address);
     return String(a.area).localeCompare(String(b.area), "ko") || pa.road.localeCompare(pb.road, "ko") || pa.num - pb.num;
-  }
-  function autoAssignByArea() {
-    const cap = getCapacity();
-    const usable = crews.filter(c => crewMembers(c).length);
-    const loadOf = {}, members = {};
-    usable.forEach(c => {
-      loadOf[c.id] = crewLoad(c.id);
-      members[c.id] = recipients.filter(r => r.crewId === c.id);
-    });
-    const pending = recipients.filter(r => !crewById(r.crewId)).sort(compareByPlace);
-    let assigned = 0, outside = 0;
-    pending.forEach(r => {
-      const road = Shift.parseAddress(r.address).road;
-      const inArea = usable.filter(c => crewAreas(c).includes(r.area));
-      const candidates = inArea.length ? inArea : usable;
-      let best = null, bestScore = -1;
-      candidates.forEach(c => {
-        if (loadOf[c.id] >= cap) return;
-        const mine = members[c.id];
-        let s = 0;
-        if (crewAreas(c).includes(r.area)) s += 100;
-        if (mine.some(x => x.area === r.area)) s += 50;
-        if (mine.some(x => x.area === r.area && Shift.parseAddress(x.address).road === road)) s += 30;
-        if (loadOf[c.id] > 0) s += 5;
-        if (s > bestScore) { best = c; bestScore = s; }
-      });
-      if (!best) return;
-      r.crewId = best.id;
-      loadOf[best.id]++;
-      members[best.id].push(r);
-      assigned++;
-      if (bestScore < 100) outside++;
-    });
-    return { assigned, left: recipients.filter(r => !crewById(r.crewId)).length, outside };
   }
   function showAssignResult(result, label) {
     document.getElementById("autoAssignResult").innerHTML =
@@ -1642,15 +1603,6 @@
     const n = parseInt(capacityInput.value, 10);
     if (n > 0) save(LS_CAPACITY, n);
     capacityInput.value = getCapacity();
-    refreshAll();
-  });
-
-  document.getElementById("autoAssignBtn").addEventListener("click", () => {
-    const result = autoAssignByArea();
-    saveRecipients();
-    if (result.outside) result.note = result.outside + "명은 그 구역을 맡은 조가 없어 다른 구역 조에 넣었어요";
-    else if (result.left) result.note = "그 구역 2인 1조의 담당 인원이 꽉 찼어요";
-    showAssignResult(result, "구역 기준");
     refreshAll();
   });
 
