@@ -13,7 +13,15 @@ orgs/                     기관 기본 설정 — 기관마다 파일 하나
   example-b.js            예시 기관 B (다른 부분만 적은 예)
 settings/                 화면별 설정 칸 — 화면 담당자마다 파일 하나
   example-attendance.js   출석·식수 견본
+  meals.js                식단·조리 (끼니, 메뉴 칸, 보존식 채취자·폐기일)
+  daily-log.js            운영일지 (일지 양식, 연간 목표, 실비 단가, 조리 인력·보건증, 밑반찬 운영)
 settings.html/.css/.js    기관 설정 화면 (공통)
+meal/                     식단·일지 구역 공통 (식단 작성·조리계획서·입고 검수·운영일지·인쇄 화면이 함께 씀)
+  store.js                저장소 MealStore — 지금은 이 브라우저, 저장 어댑터만 바꾸면 공용 저장소로
+  common.js               MealUI — 상단 메뉴, 날짜, 켜 둔 사업, 기관 설정 읽기, 사진 넣기
+  forms.js                MealForms — 인쇄 양식 등록 (각 화면이 meal/forms-<이름>.js 로 양식을 넣음)
+  meal.css / print.css    화면 공통 배치 / A4 인쇄 양식
+  sample.js               처음 열 때 넣는 가짜 예시 데이터
 ```
 
 ## 기관 설정 화면에서 정하는 것
@@ -50,7 +58,8 @@ TodayMeal.setting("attendance.closeTime");    // 내 화면 설정 값 (저장�
 
 1. 기관 이름, 사업·재원 목록, 팀·결재선, 기준 시각·일수, 목록, 보고 양식처럼 **기관마다 다를 수 있는 값은 코드에 직접 쓰지 않습니다.** 공통 값은 `TodayMeal.org()`, 내 화면 값은 `TodayMeal.setting()`에서 읽습니다.
 2. 새 값이 필요하면 먼저 "이 값은 기관 설정으로 만들까요?"를 팀과 이야기하고, 내 화면 값이면 아래처럼 `settings/<화면>.js`에 칸을 만듭니다.
-3. 영문 약속어(사업: `dining` 경로식당, `lunchbox` 도시락, `therapeutic` 치료식, `sidedish` 밑반찬, `substitute` 대체식 / 재원: `city` 시보조금, `district` 구보조금, `self` 자부담)는 모든 기관이 똑같이 씁니다. 화면에 보이는 이름만 기관마다 바뀝니다.
+3. 영문 약속어(사업: `dining` 경로식당(무료급식), `paiddining` 실비급식(실비 경로식당), `lunchbox` 도시락, `therapeutic` 치료식, `sidedish` 밑반찬, `substitute` 대체식 / 재원: `city` 시보조금, `district` 구보조금, `self` 자부담)는 모든 기관이 똑같이 씁니다. 화면에 보이는 이름만 기관마다 바뀝니다.
+   - 기관 설정에서 **끈 사업은 설정 화면 말고는 어디에도 나오지 않아야 합니다.** 사업 목록은 꼭 `TodayMeal.org().programs`(켜 둔 사업만)에서 꺼내 씁니다.
 4. 저장 키에는 기관 id를 붙입니다. 예) `todaymeal.attendance.v1.seoul-a`
 5. `core/`와 `settings.js`는 공통 담당만 고칩니다. 고칠 일이 있으면 공통 담당에게 요청합니다.
 
@@ -88,6 +97,7 @@ TodayMeal.registerSettings({
 | `text` (기본) | 글자 입력 | `placeholder` |
 | `number` | 숫자 입력 | `unit`(단위 글자), `min`, `max` |
 | `time` | 시각 고르기 | |
+| `date` | 날짜 고르기 (`YYYY-MM-DD`) | |
 | `textarea` | 여러 줄 글 | |
 | `select` | 목록에서 하나 고르기 | `options`, `empty`(비워 둘 때 글자) |
 | `radio` | 동그라미 중 하나 고르기 | `options` |

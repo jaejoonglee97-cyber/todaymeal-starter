@@ -91,6 +91,7 @@
       ],
       programs: [
         { key: "dining", name: "경로식당", on: true, alias: "경로식당", capacity: 120, days: [0, 1, 2, 3, 4], price: 3500 },
+        { key: "paiddining", name: "실비급식", on: true, alias: "실비 경로식당", capacity: 220, days: [0, 1, 2, 3, 4], price: 2000 },
         { key: "lunchbox", name: "도시락", on: true, alias: "재가 도시락 배달", capacity: 45, days: [0, 1, 2, 3, 4], price: 4500 },
         { key: "therapeutic", name: "치료식", on: true, alias: "치료식", capacity: 15, days: [0, 2, 4], price: 6500 },
         { key: "sidedish", name: "밑반찬", on: true, alias: "밑반찬 배달", capacity: 60, days: [2], price: 6000 },
@@ -477,6 +478,7 @@
         var n = "<input class='input' id='" + id + "' type='number' data-bind='" + path + "' value='" + h(v) + "'" + num() + ">";
         return lab(f.unit ? "<span class='unit'>" + n + "<span>" + h(f.unit) + "</span></span>" : n);
       case "time": return lab("<input class='input' id='" + id + "' type='time' data-bind='" + path + "' value='" + h(v) + "'>");
+      case "date": return lab("<input class='input' id='" + id + "' type='date' data-bind='" + path + "' value='" + h(v) + "'>");
       case "textarea": return lab("<textarea class='input textarea' id='" + id + "' data-bind='" + path + "' rows='3'>" + h(v) + "</textarea>");
       case "select":
         return lab("<select class='input' id='" + id + "' data-bind='" + path + "'>" + (f.empty !== undefined ? "<option value=''>" + h(f.empty) + "</option>" : "") +
