@@ -16,12 +16,24 @@ settings/                 화면별 설정 칸 — 화면 담당자마다 파일
   meals.js                식단·조리 (끼니, 메뉴 칸, 보존식 채취자·폐기일)
   daily-log.js            운영일지 (일지 양식, 연간 목표, 실비 단가, 조리 인력·보건증, 밑반찬 운영)
 settings.html/.css/.js    기관 설정 화면 (공통)
-meal/                     식단·일지 구역 공통 (식단 작성·조리계획서·입고 검수·운영일지·인쇄 화면이 함께 씀)
+meals.html                식단 작성 · 조리계획서 · 조리실 화면 (?tab=plan&view=kitchen)
+receiving.html            입고·검수 (입고 사진, 거래내역서 읽기·검수, 검수 기록)
+daily-log.html            운영일지 (사업별 일지, 위생교육·운영회의·만족도, 인력·교육)
+print.html                인쇄 (등록된 양식을 골라 A4 그대로 인쇄)
+meal/                     식단·일지 구역 공통 (위 네 화면이 함께 씀)
   store.js                저장소 MealStore — 지금은 이 브라우저, 저장 어댑터만 바꾸면 공용 저장소로
-  common.js               MealUI — 상단 메뉴, 날짜, 켜 둔 사업, 기관 설정 읽기, 사진 넣기
+  common.js               MealUI — 상단 메뉴, 날짜, 켜 둔 사업, 기관 설정 읽기, 보건증 상태, 사진 넣기
   forms.js                MealForms — 인쇄 양식 등록 (각 화면이 meal/forms-<이름>.js 로 양식을 넣음)
+  forms-menu.js           양식: 주간 식단표 · 주방 식단 · 조리계획서 · 보존식 라벨
+  forms-receiving.js      양식: 입고 물품 사진(A4 6분할) · 식재료 검수 기록
+  forms-log.js            양식: 운영일지 (무료·실비·밑반찬·기본형)
+  log-calc.js             MealLog — 일계·월계·누계·달성률·수입금액 계산 (홈 대시보드도 쓸 수 있음: MealLog.overview(날짜))
+  invoice-parse.js        InvoiceParse — 거래내역서(엑셀·CSV·PDF·사진) 읽기
   meal.css / print.css    화면 공통 배치 / A4 인쇄 양식
   sample.js               처음 열 때 넣는 가짜 예시 데이터
+vendor/pdfjs/             PDF 읽기 도구 (외부 CDN 이 막혀도 PDF 거래내역서를 읽게)
+supabase/meal.sql         식단·일지 공용 저장소 테이블 설계 (아직 화면과 연결 안 함)
+docs/meal-backend.md      위 테이블·API·저장 어댑터 설명
 ```
 
 ## 기관 설정 화면에서 정하는 것
