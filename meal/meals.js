@@ -13,7 +13,8 @@
   var U = global.MealUI, S = global.MealStore, D = U.date, h = U.h, K = global.MealMenu;
   var TAB = U.query("tab") === "plan" ? "plan" : "menu";
   var KITCHEN = TAB === "plan" && U.query("view") === "kitchen";
-  var UNITS = ["g", "ml", "kg", "L", "개", "장", "모", "봉"];
+  // 재료 단위는 기관 설정(meals.units)에서 더하고 바꿔요. 새 줄은 첫 단위로 시작해요.
+  function firstUnit() { return U.units()[0]; }
   var PHONE = global.matchMedia ? global.matchMedia("(max-width: 720px)") : null;
   var ACTS = {};          // data-act 이름 → 할 일
   var CLEAN = "바뀐 내용이 없어요", DIRTY = "저장하지 않은 내용이 있어요";
@@ -943,7 +944,7 @@
     E.isNew = !r;
     E.rec = r ? clone(r) : { id: "", name: opts.name || "", ingredients: [], steps: "", note: "" };
     E.rec.ingredients = (E.rec.ingredients || []).map(function (g) { return { name: g.name || "", amount: g.amount === null || g.amount === undefined ? "" : g.amount, unit: g.unit || "g" }; });
-    while (E.rec.ingredients.length < 3) E.rec.ingredients.push({ name: "", amount: "", unit: "g" });
+    while (E.rec.ingredients.length < 3) E.rec.ingredients.push({ name: "", amount: "", unit: firstUnit() });
     E.opener = document.activeElement;
     var d = dlg();
     d.innerHTML = editorHtml();
@@ -957,7 +958,7 @@
     if (d.open && d.close) d.close(); else d.removeAttribute("open");
   }
   function unitOptions(unit) {
-    var list = UNITS.indexOf(unit) >= 0 || !unit ? UNITS : UNITS.concat([unit]);
+    var all = U.units(), list = all.indexOf(unit) >= 0 || !unit ? all : all.concat([unit]);  // 설정에 없는 옛 단위도 그대로 보여요
     return list.map(function (u) { return "<option value='" + h(u) + "'" + (u === unit ? " selected" : "") + ">" + h(u) + "</option>"; }).join("");
   }
   function ingRows() {
@@ -1016,7 +1017,7 @@
   ACTS["editor-close"] = function () { closeEditor(); };
   ACTS["ing-add"] = function () {
     readEditor();
-    E.rec.ingredients.push({ name: "", amount: "", unit: "g" });
+    E.rec.ingredients.push({ name: "", amount: "", unit: firstUnit() });
     $("#ing-list", dlg()).innerHTML = ingRows();
     var rows = $$(".ing-row", dlg());
     $("[data-ing='name']", rows[rows.length - 1]).focus();
@@ -1025,7 +1026,7 @@
     readEditor();
     var i = Number(b.getAttribute("data-i"));
     E.rec.ingredients.splice(i, 1);
-    if (!E.rec.ingredients.length) E.rec.ingredients.push({ name: "", amount: "", unit: "g" });
+    if (!E.rec.ingredients.length) E.rec.ingredients.push({ name: "", amount: "", unit: firstUnit() });
     $("#ing-list", dlg()).innerHTML = ingRows();
     var rows = $$(".ing-row", dlg()), row = rows[Math.min(i, rows.length - 1)];
     $("[data-ing='name']", row).focus();

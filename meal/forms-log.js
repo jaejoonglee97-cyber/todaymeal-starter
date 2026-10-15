@@ -163,7 +163,7 @@
       [27.95, th("수행인력현황", { rs: 2, cs: 2 }) + td("1. 조리 : " + (log.staffCook || ""), { cs: 12, cls: "left" })],
       [56.1, td(serve, { cs: 12, cls: "left top pre" })],
       [9.95, th("밑반찬\n배달 현황\n(대체식 포함)", { rs: dataRows + 3, cs: 2, cls: "pre" }) + td("", { cs: 12, cls: "no-border" })],
-      [24.95, td("", { cls: "no-border" }) + th("배달 활동", { cs: 2 }) + th("서비스 이용자", { cs: 2 }) + td("", { cs: 2, cls: "no-border" }) + th("직접 수령", { cs: 2 }) + th("서비스 이용자", { cs: 2 }) + td("", { cls: "no-border" })]
+      [24.95, td("", { cls: "no-border" }) + th(U.deliveryTeamName(), { cs: 2 }) + th("서비스 이용자", { cs: 2 }) + td("", { cs: 2, cls: "no-border" }) + th("직접 수령", { cs: 2 }) + th("서비스 이용자", { cs: 2 }) + td("", { cls: "no-border" })]
     ];
     for (var i = 0; i < dataRows; i++) {
       var p = pairs[i] || {}, pk = pickup[i];

@@ -263,8 +263,8 @@
   // 밑반찬 배달 현황 매칭표 + 직접 수령
   function pairsHtml() {
     var lg = L.draft.log, rows = lg.pairs || [];
-    return "<div class='card-head'><div><h2 class='card-title'>배달 현황 (대체식 포함)</h2><p class='help'>배달 인원과 서비스 이용자를 짝지어 적어요. 새 일지는 직전 일지의 표를 불러와요.</p></div><span class='row'>" + srcChip("pairs") + "</span></div>" +
-      "<div class='table-wrap'><table class='data-table pair-table'><thead><tr><th scope='col'>번호</th><th scope='col'>배달 인원</th><th scope='col'>서비스 이용자</th><th scope='col'><span class='visually-hidden'>빼기</span></th></tr></thead><tbody>" +
+    return "<div class='card-head'><div><h2 class='card-title'>배달 현황 (대체식 포함)</h2><p class='help'>배달 인원과 서비스 이용자를 짝지어 적어요. 표 제목은 기관 설정 → 운영일지에서 바꿔요. 새 일지는 직전 일지의 표를 불러와요.</p></div><span class='row'>" + srcChip("pairs") + "</span></div>" +
+      "<div class='table-wrap'><table class='data-table pair-table'><thead><tr><th scope='col'>번호</th><th scope='col'>" + h(U.deliveryTeamName()) + "</th><th scope='col'>서비스 이용자</th><th scope='col'><span class='visually-hidden'>빼기</span></th></tr></thead><tbody>" +
       (rows.length ? rows.map(function (r, i) {
         return "<tr><td>" + (i + 1) + "</td>" +
           "<td><label class='visually-hidden' for='pv-" + i + "'>" + (i + 1) + "번 배달 인원</label><input class='input' id='pv-" + i + "' data-pair='" + i + "' data-pf='volunteers' value='" + h(r.volunteers) + "'></td>" +

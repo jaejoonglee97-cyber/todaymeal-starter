@@ -111,6 +111,8 @@
         title: "밑반찬 운영",
         help: "동절기에는 밑반찬 식단에 동절기 특식 칸이 더해져요. 포장 인력은 요일·주차가 맞는 줄을 먼저 불러오고, 없으면 바로 전 일지의 포장 인력을 불러와요.",
         fields: [
+          { key: "deliveryTeamName", type: "text", label: "배달표 제목", placeholder: "예) 해피투게더 배달활동",
+            help: "밑반찬 일지 배달 현황 표의 배달 인원 칸 제목이에요.", "default": "배달 활동" },
           { key: "winterStart", type: "select", label: "동절기 시작", options: MONTHS, "default": "11" },
           { key: "winterEnd", type: "select", label: "동절기 끝", options: MONTHS, "default": "2" },
           { key: "packPresets", type: "list", label: "포장 인력 미리 정하기", addLabel: "줄 추가 +",

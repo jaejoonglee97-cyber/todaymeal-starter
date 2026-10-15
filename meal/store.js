@@ -19,9 +19,9 @@
  *   행사       events[]                  = { id, kind: "hygiene"|"meeting"|"survey", date, title, people, score, summary }
  *   교육 이수  education[연도][이름]     = { A: { date, hours, place }, B: { date, hours, place } }
  *   검수       inspections[]             = { id, date, program, vendor, inspector, fileName, items: [검수 품목 …], savedAt }
- *              검수 품목 = { name, spec, qty, unit, price, amount, origin, mfgDate, expDate, temp,
+ *              검수 품목 = { name, spec, qty, unit, price, amount, origin, mfgDate, expDate, temp, storage: "chilled"|"frozen"|"room"|"",
  *                            status: "ok" 적합 | "warn" 확인 필요 | "bad" 부적합, note, needsDate }
- *   품목 기록  items[key]                = { name, needsDate, lastMfg, lastExp, lastDate, count }
+ *   품목 기록  items[key]                = { name, needsDate, lastMfg, lastExp, lastDate, count, storage }
  *   사진       photos[]                  = { id, kind: "receiving"|"log", program, date, name, blobId, width, height, at, note }
  *              사진 파일은 IndexedDB 에 따로 둬요 (MealStore.photoUrl(id) 로 꺼내요)
  */
@@ -350,6 +350,7 @@
         if (it.mfgDate || it.expDate || it.needsDate) m.needsDate = true;
         if (it.mfgDate) m.lastMfg = it.mfgDate;
         if (it.expDate) m.lastExp = it.expDate;
+        if (it.storage) m.storage = it.storage;   // 보관 방법(냉장·냉동·실온)은 다음 검수에서 먼저 골라 둬요
         m.lastDate = r.date;
       });
       return Promise.all([persist("inspections"), persist("items")]).then(function () { return r; });

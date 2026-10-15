@@ -167,6 +167,31 @@
     }
     return ["담당", "팀장", "관장"];
   }
+  // 조리계획서 재료 단위 (기관 설정 → 식단·조리). 비어 있으면 기본 단위.
+  var UNIT_DEFAULT = ["g", "ml", "kg", "L", "개", "장", "모", "봉"];
+  function units() {
+    var out = [];
+    (setting("meals.units") || []).forEach(function (r) { var u = String(r && r.unit || "").trim(); if (u && out.indexOf(u) < 0) out.push(u); });
+    return out.length ? out : UNIT_DEFAULT.slice();
+  }
+  // 입고 검수: 업체 목록, 기본 검수자, 배송 온도 기준
+  function vendors() {
+    return (setting("receiving.vendors") || []).filter(function (v) { return v && String(v.name || "").trim(); })
+      .map(function (v) { return { name: String(v.name).trim(), items: String(v.items || "").trim() }; });
+  }
+  function inspector() { return String(setting("receiving.inspector") || "").trim() || String(setting("meals.dietitian") || "").trim(); }
+  function tempLimits() {
+    var c = Number(setting("receiving.chilledMax")), f = Number(setting("receiving.frozenMax"));
+    return { chilled: isFinite(c) && setting("receiving.chilledMax") !== "" ? c : 5, frozen: isFinite(f) && setting("receiving.frozenMax") !== "" ? f : -18 };
+  }
+  // 온도 확인: storage "chilled" 냉장 | "frozen" 냉동 | "room" 실온, temp "4℃" 같은 글자
+  //   → { level: "none" | "ok" | "warn", text }
+  function tempCheck(storage, temp) {
+    var m = /-?\d+(\.\d+)?/.exec(String(temp || "")), lim = tempLimits();
+    if (!m || (storage !== "chilled" && storage !== "frozen")) return { level: "none", text: "" };
+    var t = Number(m[0]), max = storage === "chilled" ? lim.chilled : lim.frozen;
+    return t > max ? { level: "warn", text: "기준 " + max + "℃ 넘음" } : { level: "ok", text: "기준 " + max + "℃ 이하" };
+  }
   function orgName() { var o = global.TodayMeal && TodayMeal.org(); return (o && o.name) || ""; }
 
   /* ───────── 글자 ───────── */
@@ -362,7 +387,8 @@
     setting: setting, programs: programs, program: program, programName: programName, pickProgram: pickProgram,
     template: template, meals: meals, slots: slots, disposeDays: disposeDays, fyStart: fyStart, monthStart: monthStart,
     inWinter: inWinter, target: target, defaultMeal: defaultMeal, orgQuery: orgQuery, paidGroups: paidGroups, staff: staff, healthStatus: healthStatus,
-    signSteps: signSteps, orgName: orgName,
+    signSteps: signSteps, orgName: orgName, units: units, vendors: vendors, inspector: inspector, tempLimits: tempLimits, tempCheck: tempCheck,
+    deliveryTeamName: function () { return String(setting("dailylog.deliveryTeamName") || "").trim() || "배달 활동"; },
     num: num, pct: pct, maskName: maskName, maskList: maskList, splitList: splitList,
     icon: icon, header: header, toast: toast, armed: armed,
     photoPicker: photoPicker, resizeImage: resizeImage, programTabs: programTabs, boot: boot

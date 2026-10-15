@@ -16,6 +16,7 @@
   var h = U.h, D = U.date, icon = U.icon;
   var TABS = [["photos", "입고 사진"], ["invoice", "거래내역서 검수"], ["history", "검수 기록"]];
   var STATUS = [["ok", "적합", "chip-ok"], ["warn", "확인 필요", "chip-warn"], ["bad", "부적합", "chip-danger"]];
+  var STORAGE = [["", "보관 방법"], ["chilled", "냉장"], ["frozen", "냉동"], ["room", "실온"]];
   var PER_PAGE = 6;           // 입고 사진 인쇄: A4 한 장에 6장
   var TODAY = U.today();      // 주소의 ?date= 는 고른 날짜로도 쓰여서, 처음 연 날을 '오늘'로 기억해요
 
@@ -284,17 +285,18 @@
 
   /* ═════════ 2. 거래내역서 검수 ═════════ */
   function newForm() {
-    return { id: null, date: st.date, program: st.program || firstProgram(), vendor: "", inspector: "", fileName: "", items: [], savedAt: "" };
+    // 검수자는 기관 설정(입고·검수 → 기본 검수자, 없으면 식단표 영양사)으로 먼저 채워요
+    return { id: null, date: st.date, program: st.program || firstProgram(), vendor: "", inspector: U.inspector(), fileName: "", items: [], savedAt: "" };
   }
   function metaNeeds(name) { var m = str(name).trim() ? S.itemMeta(name) : null; return !!(m && m.needsDate); }
   // 검수 줄: 지난 검수에서 날짜를 적었던 품목이면 '날짜 필요'가 저절로 켜져요 (_auto). 사람이 바꾸면 _touched.
   function newRow(src) {
-    var s = src || {}, need = metaNeeds(s.name);
+    var s = src || {}, need = metaNeeds(s.name), meta = str(s.name).trim() ? S.itemMeta(s.name) : null;
     var val = function (v) { return v === 0 || v ? v : ""; };
     return {
       name: str(s.name), spec: str(s.spec), qty: val(s.qty), unit: str(s.unit), price: val(s.price), amount: val(s.amount),
       origin: str(s.origin), mfgDate: D.isDate(s.mfgDate) ? s.mfgDate : "", expDate: D.isDate(s.expDate) ? s.expDate : "",
-      temp: str(s.temp), status: statusOf(s.status || "ok")[0], note: str(s.note),
+      temp: str(s.temp), storage: str(s.storage) || (meta && meta.storage) || "", status: statusOf(s.status || "ok")[0], note: str(s.note),
       needsDate: !!s.needsDate || need, _auto: !s.needsDate && need, _touched: false
     };
   }
@@ -326,8 +328,9 @@
     var panel = $("#panel-invoice");
     if (!st.form) st.form = newForm();
     if (!U.programs().length) { panel.innerHTML = "<div id='inv-programs'></div>"; noPrograms($("#inv-programs")); return; }
-    var vendors = {};
-    S.inspections().forEach(function (x) { if (str(x.vendor).trim()) vendors[str(x.vendor).trim()] = true; });
+    var vendors = {};   // 업체명 → 설명 (기관 설정 업체 목록을 먼저, 검수한 적 있는 업체를 뒤에)
+    U.vendors().forEach(function (v) { vendors[v.name] = v.items || "기관 설정 업체"; });
+    S.inspections().forEach(function (x) { var v = str(x.vendor).trim(); if (v && vendors[v] === undefined) vendors[v] = "검수한 적 있는 업체"; });
     panel.innerHTML =
       "<div id='inv-alert' aria-live='polite'></div>" +
       "<div class='inv-top'>" +
@@ -347,7 +350,7 @@
             "<label class='field'>업체명<input class='input' data-form='vendor' list='vendor-list' autocomplete='off' placeholder='예) ○○식자재'></label>" +
             "<label class='field'>검수자<input class='input' data-form='inspector' list='staff-list' autocomplete='off' placeholder='예) 김○○'></label>" +
           "</div>" +
-          "<datalist id='vendor-list'>" + Object.keys(vendors).map(function (v) { return "<option value='" + h(v) + "'>"; }).join("") + "</datalist>" +
+          "<datalist id='vendor-list'>" + Object.keys(vendors).map(function (v) { return "<option value='" + h(v) + "'>" + h(vendors[v]) + "</option>"; }).join("") + "</datalist>" +
           "<datalist id='staff-list'>" + U.staff().map(function (p) { return "<option value='" + h(p.name) + "'>" + h(p.role) + "</option>"; }).join("") + "</datalist>" +
           "<p class='form-error' id='inv-error' role='alert'></p>" +
         "</section>" +
@@ -416,15 +419,24 @@
       "<td data-label='원산지'>" + inp("origin", "원산지") + "</td>" +
       "<td data-label='제조일자'><input class='input' type='date' data-f='mfgDate' value='" + h(r.mfgDate) + "' aria-label='" + no + "번 제조일자'></td>" +
       "<td data-label='소비기한'><input class='input' type='date' data-f='expDate' value='" + h(r.expDate) + "' aria-label='" + no + "번 소비기한'></td>" +
-      "<td data-label='온도'>" + inp("temp", "온도", " placeholder='4℃'") + "</td>" +
+      "<td data-label='온도'><div class='temp-cell'>" + inp("temp", "온도", " placeholder='4℃'") +
+        "<select class='input' data-f='storage' aria-label='" + no + "번 보관 방법'>" + STORAGE.map(function (o) {
+          return "<option value='" + o[0] + "'" + (o[0] === (r.storage || "") ? " selected" : "") + ">" + o[1] + "</option>";
+        }).join("") + "</select><span class='temp-chip'>" + tempChip(r) + "</span></div></td>" +
       "<td class='c-status' data-label='상태'><select class='input status-select is-" + s[0] + "' data-f='status' aria-label='" + no + "번 상태'>" +
         STATUS.map(function (o) { return "<option value='" + o[0] + "'" + (o[0] === s[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></td>" +
       "<td class='c-note' data-label='비고'>" + inp("note", "비고") + "</td>" +
       "<td class='c-del'><button type='button' class='icon-btn' data-act='del-row' aria-label='" + no + "번 줄 지우기'>" + icon("trash", 20) + "</button></td>" +
       "</tr>";
   }
+  // 배송 온도 칩: 냉장·냉동을 고르고 온도를 적으면 기관 설정 기준과 견줘요
+  function tempChip(r) {
+    var c = U.tempCheck(r.storage, r.temp);
+    return c.level === "warn" ? chip("chip-warn", c.text) : c.level === "ok" ? chip("chip-ok", c.text) : "";
+  }
   function refreshRow(tr, r) {
     tr.classList.toggle("is-warn", missingDate(r));
+    tr.querySelector(".temp-chip").innerHTML = tempChip(r);
     tr.querySelector(".date-chip").innerHTML = dateChip(r);
     var hint = hintText(r), p = tr.querySelector(".date-hint");
     p.textContent = hint; p.hidden = !hint;
@@ -591,7 +603,7 @@
     return {
       name: str(r.name).trim(), spec: str(r.spec).trim(), qty: num(r.qty), unit: str(r.unit).trim(),
       price: num(r.price), amount: num(r.amount), origin: str(r.origin).trim(),
-      mfgDate: r.mfgDate || "", expDate: r.expDate || "", temp: str(r.temp).trim(),
+      mfgDate: r.mfgDate || "", expDate: r.expDate || "", temp: str(r.temp).trim(), storage: str(r.storage),
       status: statusOf(r.status)[0], note: str(r.note).trim(), needsDate: !!r.needsDate
     };
   }
@@ -666,12 +678,35 @@
     if (f === "needsDate") { r.needsDate = el.checked; r._touched = true; r._auto = false; }
     else r[f] = el.value;
     if (f === "name" && !r._touched) { var need = metaNeeds(r.name); r.needsDate = need; r._auto = need; }
+    // 품목 이름을 적으면 지난 검수에서 쓴 보관 방법을 먼저 골라 둬요
+    if (f === "name" && !r.storage) {
+      var mt = str(r.name).trim() ? S.itemMeta(r.name) : null;
+      if (mt && mt.storage) { r.storage = mt.storage; tr.querySelector("[data-f=storage]").value = r.storage; }
+    }
     if (f === "status") el.className = "input status-select is-" + statusOf(el.value)[0];
     if (f === "temp" && e.type === "change" && /^-?\d+(\.\d+)?$/.test(el.value.trim())) { r.temp = el.value.trim() + "℃"; el.value = r.temp; }
+    if ((f === "temp" || f === "storage") && e.type === "change") checkTemp(tr, r, f);
     markDirty();
     refreshRow(tr, r);
     if (f === "name" || f === "status") refreshCounts();
     refreshAlert();
+  }
+
+  // 온도를 적었는데 보관 방법이 비어 있으면 짐작해서 골라요 (0℃ 미만 냉동, 10℃ 이하 냉장). 기준을 넘으면 '적합'을 '확인 필요'로 바꿔요.
+  function checkTemp(tr, r, f) {
+    var m = /-?\d+(\.\d+)?/.exec(str(r.temp));
+    if (f === "temp" && m && !r.storage) {
+      var t = Number(m[0]);
+      r.storage = t < 0 ? "frozen" : t <= 10 ? "chilled" : "";
+      tr.querySelector("[data-f=storage]").value = r.storage;
+    }
+    if (U.tempCheck(r.storage, r.temp).level === "warn" && r.status === "ok") {
+      r.status = "warn";
+      var sel = tr.querySelector("[data-f=status]");
+      sel.value = "warn"; sel.className = "input status-select is-warn";
+      refreshCounts();
+      U.toast((str(r.name).trim() || "이 품목") + " 온도가 기준보다 높아서 ‘확인 필요’로 바꿨어요");
+    }
   }
 
   /* ═════════ 3. 검수 기록 ═════════ */

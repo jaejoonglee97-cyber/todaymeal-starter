@@ -64,7 +64,8 @@
 .insp-table .w-qty { width: 128px; }
 .insp-table .w-origin { width: 96px; }
 .insp-table .w-date { width: 142px; }
-.insp-table .w-temp { width: 70px; }
+.insp-table .w-temp { width: 112px; }
+.temp-cell { display: grid; gap: var(--space-1); }
 .insp-table .w-status { width: 112px; }
 .insp-table .w-del { width: 54px; }
 .insp-table th, .insp-table td { padding: var(--space-2) var(--space-1); vertical-align: top; }

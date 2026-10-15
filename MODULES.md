@@ -13,8 +13,9 @@ orgs/                     기관 기본 설정 — 기관마다 파일 하나
   example-b.js            예시 기관 B (다른 부분만 적은 예)
 settings/                 화면별 설정 칸 — 화면 담당자마다 파일 하나
   example-attendance.js   출석·식수 견본
-  meals.js                식단·조리 (끼니, 메뉴 칸, 보존식 채취자·폐기일)
-  daily-log.js            운영일지 (일지 양식, 연간 목표, 실비 단가, 조리 인력·보건증, 밑반찬 운영)
+  meals.js                식단·조리 (끼니, 메뉴 칸, 재료 단위, 보존식 채취자·폐기일)
+  receiving.js            입고·검수 (냉장·냉동 배송 온도 기준, 기본 검수자, 업체 목록)
+  daily-log.js            운영일지 (일지 양식, 연간 목표, 실비 단가, 조리 인력·보건증, 밑반찬 운영·배달표 제목)
 settings.html/.css/.js    기관 설정 화면 (공통)
 meals.html                식단 작성 · 조리계획서 · 조리실 화면 (?tab=plan&view=kitchen)
 receiving.html            입고·검수 (입고 사진, 거래내역서 읽기·검수, 검수 기록)

@@ -22,6 +22,15 @@ TodayMeal.registerSettings({
       ]
     },
     {
+      title: "조리계획서",
+      help: "조리계획서 재료 칸에서 고를 단위예요. 줄을 더하거나 빼서 기관에서 쓰는 단위로 맞춰요.",
+      fields: [
+        { key: "units", type: "list", label: "재료 단위", addLabel: "단위 추가 +",
+          fields: [{ key: "unit", type: "text", label: "단위", placeholder: "예) 컵" }],
+          "default": [{ unit: "g" }, { unit: "ml" }, { unit: "kg" }, { unit: "L" }, { unit: "개" }, { unit: "장" }, { unit: "모" }, { unit: "봉" }] }
+      ]
+    },
+    {
       title: "보존식 라벨",
       help: "식단표를 인쇄할 때 보존식 라벨이 함께 나가요. 폐기일은 채취일에 이 일수를 더해 빨간 글자로 적혀요.",
       fields: [
