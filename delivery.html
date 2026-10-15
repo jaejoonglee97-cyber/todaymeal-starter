@@ -64,6 +64,19 @@
   .geo-fail-row:first-of-type { border-top: 0; }
   .geo-fail-row .info { flex: 1; min-width: 160px; }
 
+  .cal-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 4px; }
+  .cal-weekdays span { text-align: center; font: 700 12px/1 var(--font-sans); color: var(--ink-muted); padding: 4px 0; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal-day { aspect-ratio: 1; min-height: 44px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: inherit; color: var(--ink); cursor: pointer; }
+  .cal-day:hover { background: var(--cream-100); }
+  .cal-day.is-today { border-color: var(--brand); border-width: 2px; }
+  .cal-day.is-selected { background: var(--brand); color: #fff; }
+  .cal-day.is-blank { visibility: hidden; cursor: default; }
+  .cal-day-num { font-size: 13px; font-weight: 600; }
+  .cal-dots { display: flex; gap: 3px; }
+  .cal-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .cal-day.is-selected .cal-dot { outline: 1px solid #fff; }
+
   @media (max-width: 600px) {
     .page-head { align-items: flex-start; }
     #deliveryMap { height: 320px; }
@@ -113,7 +126,27 @@
     <div class="grid-auto section-gap" id="statGrid"></div>
 
     <div class="card section-gap">
-      <h2 class="card-title">배달원별 오늘 진행 상황</h2>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:var(--space-2);">
+        <h2 class="card-title">월간 달력</h2>
+        <div class="form-actions">
+          <button type="button" class="btn btn-line" id="calPrevBtn" aria-label="이전 달">◀</button>
+          <button type="button" class="btn btn-line" id="calTodayBtn">오늘</button>
+          <button type="button" class="btn btn-line" id="calNextBtn" aria-label="다음 달">▶</button>
+        </div>
+      </div>
+      <p class="caption-text" id="calLabel" style="color:var(--ink-muted);margin:var(--space-2) 0 var(--space-3);"></p>
+      <div class="cal-weekdays">
+        <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+      </div>
+      <div class="cal-grid" id="calendarGrid"></div>
+      <div class="map-legend" style="margin-top:var(--space-3);">
+        <span><i style="background:var(--brand-deep);"></i>도시락 배달일</span>
+        <span><i style="background:var(--purple);"></i>밑반찬 배달일</span>
+      </div>
+    </div>
+
+    <div class="card section-gap">
+      <h2 class="card-title" id="dashDriverTitle">배달원별 오늘 진행 상황</h2>
       <div class="table-wrap">
         <table>
           <thead><tr><th>배달원</th><th>담당 구역</th><th>진행</th></tr></thead>
@@ -394,6 +427,18 @@
   }
   function isDeliveryToday(r) {
     return SERVICES[serviceOf(r)].days.includes(new Date().getDay());
+  }
+  function servicesOnDate(dateStr) {
+    const dow = new Date(dateStr + "T00:00:00").getDay();
+    return Object.keys(SERVICES).filter(k => SERVICES[k].days.includes(dow));
+  }
+  function isScheduledOn(r, dateStr) {
+    return servicesOnDate(dateStr).includes(serviceOf(r));
+  }
+  function dayLabel(dateStr) {
+    const d = new Date(dateStr + "T00:00:00");
+    const dow = DAY_NAMES[d.getDay()];
+    return dateStr === todayStr() ? "오늘(" + dow + ")" : (d.getMonth() + 1) + "월 " + d.getDate() + "일(" + dow + ")";
   }
   function parseService(text) {
     const t = String(text || "").trim();
@@ -1213,35 +1258,37 @@
   }
 
   function renderDashboard() {
-    dailyLog = load(logKey(), {});
     const total = recipients.length;
     const lunchTotal = recipients.filter(r => serviceOf(r) === "lunch").length;
     const sideTotal = total - lunchTotal;
     const driverTotal = drivers.length;
     const unassigned = recipients.filter(r => !r.driverId).length;
-    const todayTargets = recipients.filter(isDeliveryToday);
-    const deliveredToday = todayTargets.filter(r => dailyLog[r.id] && dailyLog[r.id].delivered).length;
-    const rate = todayTargets.length ? Math.round((deliveredToday / todayTargets.length) * 100) : 0;
-    const dayName = DAY_NAMES[new Date().getDay()];
+
+    const dateLog = load("smp08_delivery_log_" + selectedDate, {});
+    const dateTargets = recipients.filter(r => isScheduledOn(r, selectedDate));
+    const delivered = dateTargets.filter(r => dateLog[r.id] && dateLog[r.id].delivered).length;
+    const rate = dateTargets.length ? Math.round((delivered / dateTargets.length) * 100) : 0;
+    const label = dayLabel(selectedDate);
 
     document.getElementById("statGrid").innerHTML =
       statCard("전체 대상자", total + "명") +
       statCard("도시락 (주5회, 월~금)", lunchTotal + "명") +
       statCard("밑반찬 (주2회, 월·목)", sideTotal + "명") +
-      statCard("오늘(" + dayName + ") 배달 대상", todayTargets.length + "명") +
+      statCard(label + " 배달 대상", dateTargets.length + "명") +
       statCard("배달원", driverTotal + "명") +
       statCard("미배정 인원", unassigned + "명", "yellow") +
-      statCard("오늘 배달 완료율", todayTargets.length ? rate + "%" : "배달 없음", "purple");
+      statCard(label + " 배달 완료율", dateTargets.length ? rate + "%" : "배달 없음", "purple");
 
     document.getElementById("todayLabel").textContent = todayStr() + " 기준";
+    document.getElementById("dashDriverTitle").textContent = "배달원별 " + label + " 진행 상황";
 
     const driverBody = document.getElementById("dashDriverBody");
     if (!drivers.length) {
       driverBody.innerHTML = '<tr><td colspan="3" class="caption-text" style="color:var(--ink-muted);padding:var(--space-4) 0;">등록된 배달원이 없습니다.</td></tr>';
     } else {
       driverBody.innerHTML = drivers.map(d => {
-        const list = recipients.filter(r => r.driverId === d.id && isDeliveryToday(r));
-        const done = list.filter(r => dailyLog[r.id] && dailyLog[r.id].delivered).length;
+        const list = recipients.filter(r => r.driverId === d.id && isScheduledOn(r, selectedDate));
+        const done = list.filter(r => dateLog[r.id] && dateLog[r.id].delivered).length;
         const chipClass = list.length && done === list.length ? "chip-ok" : (done > 0 ? "chip-warn" : "chip-none");
         return '<tr><td>' + escapeHtml(d.name) + '</td><td>' + escapeHtml(d.area) + '</td>' +
           '<td><span class="chip ' + chipClass + '">' + done + ' / ' + list.length + ' 완료</span></td></tr>';
@@ -1259,11 +1306,74 @@
     }
   }
 
+  // ---------- 월간 달력 ----------
+  let selectedDate = todayStr();
+  let calYear = new Date().getFullYear();
+  let calMonth = new Date().getMonth();
+
+  function dateStrOf(y, m, d) {
+    return y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+  }
+
+  function renderCalendar() {
+    document.getElementById("calLabel").textContent = calYear + "년 " + (calMonth + 1) + "월";
+    const grid = document.getElementById("calendarGrid");
+    grid.innerHTML = "";
+
+    const firstWeekday = new Date(calYear, calMonth, 1).getDay();
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    const today = todayStr();
+
+    for (let i = 0; i < firstWeekday; i++) {
+      const blank = document.createElement("div");
+      blank.className = "cal-day is-blank";
+      grid.appendChild(blank);
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = dateStrOf(calYear, calMonth, d);
+      const dow = new Date(calYear, calMonth, d).getDay();
+      const services = Object.keys(SERVICES).filter(k => SERVICES[k].days.includes(dow));
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cal-day" + (dateStr === today ? " is-today" : "") + (dateStr === selectedDate ? " is-selected" : "");
+      btn.setAttribute("aria-label", calMonth + 1 + "월 " + d + "일");
+      btn.innerHTML = '<span class="cal-day-num">' + d + '</span>' +
+        '<span class="cal-dots">' + services.map(k => '<span class="cal-dot" style="background:' + (k === "lunch" ? "var(--brand-deep)" : "var(--purple)") + ';"></span>').join("") + '</span>';
+      btn.addEventListener("click", () => {
+        selectedDate = dateStr;
+        renderCalendar();
+        renderDashboard();
+      });
+      grid.appendChild(btn);
+    }
+  }
+
+  document.getElementById("calPrevBtn").addEventListener("click", () => {
+    calMonth--;
+    if (calMonth < 0) { calMonth = 11; calYear--; }
+    renderCalendar();
+  });
+  document.getElementById("calNextBtn").addEventListener("click", () => {
+    calMonth++;
+    if (calMonth > 11) { calMonth = 0; calYear++; }
+    renderCalendar();
+  });
+  document.getElementById("calTodayBtn").addEventListener("click", () => {
+    const t = new Date();
+    calYear = t.getFullYear();
+    calMonth = t.getMonth();
+    selectedDate = todayStr();
+    renderCalendar();
+    renderDashboard();
+  });
+
   // ---------- 초기화 ----------
   fillDriverSelects();
   renderRecipients();
   renderDrivers();
   renderAssignment();
+  renderCalendar();
   renderDashboard();
 
 })();
