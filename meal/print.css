@@ -47,6 +47,11 @@
 .ft .no-border { border: 0; }
 .ft .cell-photo img { display: block; max-width: 100%; max-height: 100%; margin: 0 auto; object-fit: contain; }
 
+/* 운영일지 사진 칸 (높이는 양식이 mm 로 넣어요) */
+.log-photos { display: flex; gap: 2mm; align-items: center; justify-content: center; }
+.log-photo { flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: center; }
+.log-photo img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+
 /* 결재란 */
 .sign-box { border-collapse: collapse; table-layout: fixed; }
 .sign-box th, .sign-box td { padding: 1mm; text-align: center; vertical-align: middle; }
