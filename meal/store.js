@@ -18,7 +18,9 @@
  *   운영일지   logs[사업][날짜]          = { 일지 양식마다 다른 칸 … , savedAt }  (daily-log.js 참고)
  *   행사       events[]                  = { id, kind: "hygiene"|"meeting"|"survey", date, title, people, score, summary }
  *   교육 이수  education[연도][이름]     = { A: { date, hours, place }, B: { date, hours, place } }
- *   검수       inspections[]             = { id, date, program, vendor, fileName, items: [검수 품목 …], savedAt }
+ *   검수       inspections[]             = { id, date, program, vendor, inspector, fileName, items: [검수 품목 …], savedAt }
+ *              검수 품목 = { name, spec, qty, unit, price, amount, origin, mfgDate, expDate, temp,
+ *                            status: "ok" 적합 | "warn" 확인 필요 | "bad" 부적합, note, needsDate }
  *   품목 기록  items[key]                = { name, needsDate, lastMfg, lastExp, lastDate, count }
  *   사진       photos[]                  = { id, kind: "receiving"|"log", program, date, name, blobId, width, height, at, note }
  *              사진 파일은 IndexedDB 에 따로 둬요 (MealStore.photoUrl(id) 로 꺼내요)

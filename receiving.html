@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>입고·검수 — 오늘한끼</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="meal/meal.css">
+  <link rel="stylesheet" href="meal/print.css">
+  <link rel="stylesheet" href="meal/receiving.css">
+</head>
+<body>
+  <!-- 상단 메뉴 + 식단·일지 구역 메뉴 (MealUI.boot 가 채워요) -->
+  <div id="app-header"></div>
+
+  <!-- 첫 화면 띠 -->
+  <section class="hero-band">
+    <div class="container hero-head">
+      <div>
+        <p class="eyebrow">식단·일지 · <span id="hero-org"></span></p>
+        <h1 class="display-l">입고·검수</h1>
+        <p class="hero-desc">입고 물품 사진을 올리고, 거래내역서를 올려 품목마다 검수해요. 날짜를 확인할 품목은 노랗게 표시돼요.</p>
+      </div>
+      <div class="hero-actions">
+        <p class="save-state" id="save-state" aria-live="polite"></p>
+        <div class="hero-buttons" id="hero-buttons"></div>
+      </div>
+    </div>
+  </section>
+
+  <main class="container page-main" id="main">
+    <div class="sub-tabs recv-tabs" role="tablist" aria-label="입고·검수 메뉴" id="recv-tabs"></div>
+    <section class="recv-panel" id="panel-photos" role="tabpanel" aria-labelledby="tab-photos" tabindex="-1" hidden></section>
+    <section class="recv-panel" id="panel-invoice" role="tabpanel" aria-labelledby="tab-invoice" tabindex="-1" hidden></section>
+    <section class="recv-panel" id="panel-history" role="tabpanel" aria-labelledby="tab-history" tabindex="-1" hidden></section>
+  </main>
+
+  <!-- 공통 뼈대 -->
+  <script src="core/todaymeal.js"></script>
+  <script src="core/xlsx-read.js"></script>
+  <!-- 기관 설정 -->
+  <script src="orgs/default.js"></script>
+  <script src="orgs/example-b.js"></script>
+  <script src="settings/meals.js"></script>
+  <script src="settings/daily-log.js"></script>
+  <!-- 식단·일지 공통 -->
+  <script src="meal/store.js"></script>
+  <script src="meal/common.js"></script>
+  <script src="meal/forms.js"></script>
+  <script src="meal/sample.js"></script>
+  <!-- 이 화면 -->
+  <script src="meal/invoice-parse.js"></script>
+  <script src="meal/receiving.js"></script>
+</body>
+</html>

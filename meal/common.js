@@ -113,6 +113,11 @@
     var out = MealStore.MEALS.filter(function (m) { return setting("meals." + m[0]) === true; });
     return out.length ? out : [["lunch", "중식"]];
   }
+  // 기본 끼니: 중식을 운영하면 중식, 아니면 운영하는 첫 끼니
+  function defaultMeal() {
+    var list = meals();
+    return list.some(function (m) { return m[0] === "lunch"; }) ? "lunch" : list[0][0];
+  }
   function slots() { var n = Number(setting("meals.slots")); return n >= 3 && n <= 8 ? n : 6; }
   function disposeDays() { var n = Number(setting("meals.disposeDays")); return n > 0 ? n : 7; }
   // 회계연도 시작일 (기관 정보의 '회계연도 시작 월', 없으면 1월)
@@ -215,9 +220,13 @@
     ["log", "운영일지", "daily-log.html"],
     ["print", "인쇄", "print.html"]
   ];
-  function headerHtml(area) {
+  // 다른 화면으로 갈 때 ?org= 를 이어 붙여요
+  function orgQuery(href) {
     var keep = query("org") ? "org=" + encodeURIComponent(query("org")) : "";
-    var link = function (href) { return keep ? href + (href.indexOf("?") >= 0 ? "&" : "?") + keep : href; };
+    return keep ? href + (href.indexOf("?") >= 0 ? "&" : "?") + keep : href;
+  }
+  function headerHtml(area) {
+    var link = orgQuery;
     return "<header class='top-nav'><div class='container top-nav-inner'>" +
       "<a class='logo display-m' href='" + link("index.html") + "'>오늘한끼</a>" +
       "<nav aria-label='주 메뉴'><ul class='menu'>" +
@@ -261,6 +270,7 @@
 
   /* ───────── 사진 넣기 (끌어다 놓기 · 파일 고르기 · 카메라) ───────── */
   // container 안에 넣기 상자를 그려요. onFiles(File[]) 로 고른 사진을 받아요.
+  // opts: { title, help, accept, camera: false (카메라 단추 숨김), multiple: false (한 개만), imagesOnly, onFiles }
   function photoPicker(container, opts) {
     var o = opts || {}, id = "pp-" + Math.random().toString(36).slice(2, 8);
     container.innerHTML =
@@ -269,7 +279,7 @@
       (o.help ? "<p class='help'>" + h(o.help) + "</p>" : "") +
       "<div class='drop-actions'>" +
       "<label class='btn btn-line' for='" + id + "-file'>" + icon("file", 20) + "파일 고르기</label>" +
-      "<input class='visually-hidden' id='" + id + "-file' type='file' accept='" + h(o.accept || "image/*") + "' multiple>" +
+      "<input class='visually-hidden' id='" + id + "-file' type='file' accept='" + h(o.accept || "image/*") + "'" + (o.multiple === false ? "" : " multiple") + ">" +
       (o.camera === false ? "" : "<label class='btn btn-dark' for='" + id + "-cam'>" + icon("camera", 20) + "카메라로 찍기</label>" +
         "<input class='visually-hidden' id='" + id + "-cam' type='file' accept='image/*' capture='environment'>") +
       "</div></div>";
@@ -313,7 +323,7 @@
     var list = programs();
     if (!list.length) {
       container.innerHTML = "<div class='card empty-card'><p class='card-title'>운영하는 사업이 없어요</p>" +
-        "<p class='help'>기관 설정 → 사업에서 운영할 사업을 켜 주세요.</p><a class='btn btn-line' href='settings.html'>기관 설정 열기</a></div>";
+        "<p class='help'>기관 설정 → 사업에서 운영할 사업을 켜 주세요.</p><a class='btn btn-line' href='" + h(orgQuery("settings.html")) + "'>기관 설정 열기</a></div>";
       return;
     }
     container.innerHTML = "<div class='program-tabs' role='tablist' aria-label='" + h(label || "사업") + "'>" + list.map(function (p) {
@@ -351,7 +361,7 @@
     h: h, pad: pad, date: date, query: query, setQuery: setQuery, today: today,
     setting: setting, programs: programs, program: program, programName: programName, pickProgram: pickProgram,
     template: template, meals: meals, slots: slots, disposeDays: disposeDays, fyStart: fyStart, monthStart: monthStart,
-    inWinter: inWinter, target: target, paidGroups: paidGroups, staff: staff, healthStatus: healthStatus,
+    inWinter: inWinter, target: target, defaultMeal: defaultMeal, orgQuery: orgQuery, paidGroups: paidGroups, staff: staff, healthStatus: healthStatus,
     signSteps: signSteps, orgName: orgName,
     num: num, pct: pct, maskName: maskName, maskList: maskList, splitList: splitList,
     icon: icon, header: header, toast: toast, armed: armed,
