@@ -350,7 +350,7 @@ body { margin: 0; background: var(--cream-50); color: var(--ink); font: 400 15px
         <p class="t-label muted" id="org-line"></p>
         <h1 class="display-l">이용자 관리</h1>
       </div>
-      <p class="t-label muted">자료는 이 브라우저에 저장돼요 · 설정에서 백업할 수 있어요</p>
+      <p class="t-label muted row-gap" id="sync-line" role="status"></p>
     </div>
     <nav class="tabs" aria-label="이용자 관리 메뉴">
       <a href="#dash"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>현황</a>
@@ -376,9 +376,366 @@ body { margin: 0; background: var(--cream-50); color: var(--ink); font: 400 15px
 <input type="file" id="file-in" accept=".xlsx,.xls,.csv" hidden>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<!-- Supabase: config.js에 연결 정보가 있으면 Supabase에, 없으면 이 브라우저에 저장해요 (TEAM-SUPABASE.md) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+<script>
+/* 오늘한끼 · Supabase 연결 정보
+ *
+ * Supabase 대시보드 → Project Settings → API 에서 복사해 넣어요.
+ *   url     : Project URL
+ *   anonKey : publishable 키(sb_publishable_…) 또는 anon public 키. 브라우저에 공개돼도 되는 키예요.
+ *             secret 키(sb_secret_…)나 service_role 키는 절대 넣지 않아요.
+ *
+ * 둘 다 비어 있으면 기록은 각자 브라우저에만 저장돼요.
+ */
+window.ONUL_CONFIG = {
+  supabase: {
+    url: 'https://rqwfbnbwvbgigzwkhspc.supabase.co',
+    anonKey: 'sb_publishable_DVc6sAtzd1XNXBzkb_zv1Q_zr5M5Jjg',   // publishable 키 (공개해도 되는 키)
+  },
+};
+</script>
+<script>
+/* todaymeal.js — 오늘한끼 공통 뼈대: 기관(org) 설정을 등록하고 고르는 곳.
+ *
+ * 모든 화면은 기관마다 다른 값(기관 이름, 사업 목록, 재원, 보고 양식 …)을 코드에 직접 쓰지 않고
+ * TodayMeal.org() 에서 꺼내 씁니다. 기관마다 orgs/<기관>.js 파일 하나만 만들면 됩니다.
+ * 자세한 규칙은 MODULES.md 를 봅니다.
+ *
+ *   TodayMeal.registerOrg({ id: "default", name: "○○노인복지관", programs: [...], modules: { attendance: {...} } });
+ *   TodayMeal.registerOrg({ id: "b", extends: "default", name: "△△복지관", programs: [...] });
+ *
+ *   var org = TodayMeal.org();             // 지금 고른 기관 설정 (extends 를 모두 합친 결과)
+ *   var cfg = TodayMeal.module("attendance");  // 그 기관의 화면별 기본값 (modules.attendance)
+ *
+ * 화면별 설정 (각 화면 담당자가 settings/<화면>.js 에서 등록 → 기관 설정 화면에 자동으로 나타남):
+ *   TodayMeal.registerSettings({ key: "attendance", name: "출석·식수", cards: [{ title: "...", fields: [...] }] });
+ *   TodayMeal.setting("attendance.closeTime")  // 실무자가 저장한 값 (없으면 기본값)
+ */
+(function (global) {
+  "use strict";
+
+  var registry = {};
+  var ORG_KEY = "todaymeal.org";
+  var SETTINGS_KEY = "todaymeal.settings.v1";
+  var sections = [];
+
+  function isPlain(o) { return o !== null && typeof o === "object" && !Array.isArray(o); }
+
+  // 객체는 깊게 합치고, 배열·값은 덮어씁니다. null 을 넣으면 그 항목을 지웁니다.
+  function merge(base, over) {
+    if (!isPlain(base) || !isPlain(over)) return over === undefined ? base : over;
+    var out = {};
+    Object.keys(base).forEach(function (k) { out[k] = base[k]; });
+    Object.keys(over).forEach(function (k) {
+      if (over[k] === null) delete out[k];
+      else out[k] = merge(base[k], over[k]);
+    });
+    return out;
+  }
+
+  function resolve(id, seen) {
+    var raw = registry[id];
+    if (!raw) return null;
+    seen = seen || {};
+    if (seen[id]) throw new Error("기관 설정이 서로를 이어받고 있어요: " + id);
+    seen[id] = true;
+    var parent = raw["extends"] ? resolve(raw["extends"], seen) : null;
+    return parent ? merge(parent, raw) : raw;
+  }
+
+  function query(name) {
+    var m = new RegExp("[?&]" + name + "=([^&#]*)").exec(global.location ? global.location.search : "");
+    return m ? decodeURIComponent(m[1]) : "";
+  }
+
+  // 기관 설정 화면에서 저장한 값 (지금 기관 것만)
+  function saved() {
+    try {
+      var s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+      return s && s.orgId === api.currentId() ? s : null;
+    } catch (e) { return null; }
+  }
+  // 필드 목록에서 기본값 모으기
+  function defaultsOf(def) {
+    var out = {};
+    (def.cards || []).forEach(function (c) {
+      (c.fields || []).forEach(function (f) {
+        if (f.key) out[f.key] = f["default"] !== undefined ? JSON.parse(JSON.stringify(f["default"])) : (f.type === "list" ? [] : f.type === "checkbox" ? false : "");
+      });
+    });
+    return out;
+  }
+
+  var api = {
+    registerOrg: function (cfg) {
+      if (!cfg || !cfg.id) throw new Error("기관 설정에는 id 가 꼭 있어야 해요.");
+      registry[cfg.id] = cfg;
+    },
+    // 고르는 순서: 주소의 ?org= → 이 브라우저에서 마지막으로 고른 기관 → <html data-org> → "default"
+    currentId: function () {
+      var candidates = [query("org")];
+      try { candidates.push(localStorage.getItem(ORG_KEY)); } catch (e) { /* 무시 */ }
+      candidates.push(document.documentElement.getAttribute("data-org"), "default");
+      for (var i = 0; i < candidates.length; i++) if (candidates[i] && registry[candidates[i]]) return candidates[i];
+      return Object.keys(registry)[0];
+    },
+    setOrg: function (id) {
+      if (!registry[id]) return;
+      try { localStorage.setItem(ORG_KEY, id); } catch (e) { /* 무시 */ }
+    },
+    // 기관 설정 화면에서 저장한 기관명·사업·재원이 있으면 기관 설정 파일 위에 덮어써요.
+    org: function () {
+      var o = resolve(api.currentId()), s = saved();
+      if (!o || !s) return o;
+      var over = {};
+      if (s.org && s.org.name) over.name = s.org.name;
+      var pick = function (list) {
+        return list.filter(function (x) { return x.on; }).map(function (x) { return { key: x.key, name: x.alias || x.name }; });
+      };
+      if (s.programs) over.programs = pick(s.programs);
+      if (s.funds) over.funds = pick(s.funds);
+      return merge(o, over);
+    },
+    module: function (name) { var o = api.org(); return (o && o.modules && o.modules[name]) || {}; },
+    // 화면에 기관 고르기 목록을 보일 때 씁니다. (기관이 하나뿐이면 숨겨도 됩니다)
+    list: function () {
+      return Object.keys(registry).map(function (id) { var o = resolve(id); return { id: id, name: o.name }; });
+    },
+    /* ===== 화면별 설정 =====
+     * def: { key, name, desc, owner, order, cards: [{ title, help, fields: [필드...] }] }
+     * 필드 종류는 MODULES.md 의 '기관 설정에 내 화면 설정 넣기'를 봅니다.
+     */
+    registerSettings: function (def) {
+      if (!def || !def.key || !def.name) throw new Error("화면별 설정에는 key 와 name 이 꼭 있어야 해요.");
+      sections = sections.filter(function (x) { return x.key !== def.key; });
+      sections.push(def);
+      sections.sort(function (a, b) { return (a.order || 100) - (b.order || 100); });
+    },
+    settingsSections: function () { return sections.slice(); },
+    settingsDefaults: defaultsOf,
+    settingsKey: SETTINGS_KEY,
+    savedSettings: saved,
+    // "attendance.closeTime" → 저장한 값, 없으면 등록한 기본값
+    setting: function (path) {
+      var p = path.split("."), def = sections.filter(function (x) { return x.key === p[0]; })[0];
+      var s = saved(), mod = merge(def ? defaultsOf(def) : {}, (s && s.modules && s.modules[p[0]]) || {});
+      var v = mod;
+      for (var i = 1; i < p.length; i++) v = v === undefined || v === null ? undefined : v[p[i]];
+      return v;
+    },
+    merge: merge,
+    // "{기관명} {연도}년" 같은 글에 값 채우기
+    fill: function (text, vars) {
+      return String(text).replace(/\{([^{}]+)\}/g, function (m, k) { return vars[k] !== undefined ? vars[k] : m; });
+    }
+  };
+
+  global.TodayMeal = api;
+})(window);
+</script>
+<script>
+/* 기본 기관 설정 — 새 기관은 이 파일을 이어받아(extends: "default") 다른 부분만 적습니다.
+ * 기관마다 바뀌는 공통 값(기관 이름, 사업, 재원)이 여기 있습니다. 화면 코드에는 쓰지 않습니다.
+ * 실무자가 기관 설정 화면에서 저장한 값이 있으면 그 값이 이 파일보다 먼저 쓰입니다.
+ */
+(function () {
+  "use strict";
+
+  TodayMeal.registerOrg({
+    id: "default",
+    name: "○○노인복지관",
+
+    // 사업 (지침 용어 → 영문 약속어)
+    programs: [
+      { key: "dining", name: "경로식당" },
+      { key: "lunchbox", name: "도시락" },
+      { key: "therapeutic", name: "치료식" },
+      { key: "sidedish", name: "밑반찬" },
+      { key: "substitute", name: "대체식" }
+    ],
+    // 재원
+    funds: [
+      { key: "city", name: "시보조금" },
+      { key: "district", name: "구보조금" },
+      { key: "self", name: "자부담" }
+    ],
+
+    // 화면별 기본값이 필요하면 modules.<화면> 에 둡니다. (MODULES.md 참고)
+    modules: {}
+  });
+})();
+</script>
+<script>
+/* 오늘한끼 · 이용자 관리 저장소
+ *
+ * 화면(users.js)은 이 파일의 window.UsersDB만 불러요.
+ * - config.js에 Supabase 연결 정보가 있으면 → Supabase에 저장 (supabase/users.sql 로 만든 member_ 표 5개)
+ * - 없으면 → 이 브라우저(localStorage)에만 저장
+ *
+ * 화면은 자료 전체(S)를 메모리에 들고 있다가 save()를 부릅니다.
+ * Supabase 모드에서는 마지막으로 저장한 모습과 비교해서 바뀐 줄만 올리고 지운 줄만 지워요.
+ * 저장이 실패하면 다음 save() 때 바뀐 내용을 다시 올립니다.
+ */
+(() => {
+'use strict';
+
+const T = { settings: 'member_settings', users: 'member_users', att: 'member_attendance', checks: 'member_welfare_checks', changes: 'member_service_changes' };
+const LOCAL_KEY = 'ohk-users-v1';
+const CHUNK = 500;
+
+const cfg = window.ONUL_CONFIG && window.ONUL_CONFIG.supabase;
+const sb = cfg && cfg.url && cfg.anonKey && window.supabase ? window.supabase.createClient(cfg.url, cfg.anonKey) : null;
+const ORG = (() => { try { return (window.TodayMeal && TodayMeal.org().id) || 'default'; } catch (e) { return 'default'; } })();
+
+const nz = v => (v === '' || v === undefined ? null : v);
+const ok = ({ data, error }) => { if (error) throw error; return data; };
+const chunks = (list, n) => { const out = []; for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n)); return out; };
+
+/* ───────── 화면 모양 ↔ 표 한 줄 ───────── */
+const toUser = u => ({
+  org_id: ORG, member_no: u.no, name: u.name, birth: u.birth, gender: u.gender === '여' || u.gender === '남' ? u.gender : null,
+  address: nz(u.address), dong: nz(u.dong), phone: nz(u.phone), guardian_phone: nz(u.guardian),
+  service: u.svc, category: u.type, priority: u.rank ? +u.rank : null, select_reason: nz(u.reason),
+  status: u.status, process_step: u.step ? +u.step : null, step_dates: u.stepDates || {},
+  apply_date: nz(u.applyDate), reg_date: nz(u.regDate), end_date: nz(u.endDate), end_reason: nz(u.endReason),
+  mobility: !!u.mobility, service_history: u.hist || [], note: nz(u.note), updated_at: new Date().toISOString(),
+});
+const fromUser = r => ({
+  no: r.member_no, name: r.name, birth: r.birth || '', gender: r.gender || '', address: r.address || '', dong: r.dong || '',
+  phone: r.phone || '', guardian: r.guardian_phone || '', svc: r.service, type: r.category, rank: r.priority ? String(r.priority) : '',
+  reason: r.select_reason || '', status: r.status, step: r.process_step ? String(r.process_step) : '', stepDates: r.step_dates || {},
+  applyDate: r.apply_date || '', regDate: r.reg_date || '', endDate: r.end_date || '', endReason: r.end_reason || '',
+  mobility: !!r.mobility, hist: r.service_history && r.service_history.length ? r.service_history : [{ from: '', svc: r.service }], note: r.note || '',
+});
+const toAtt = (key, v) => {
+  const [ds, svc, no] = key.split('|');
+  const base = { org_id: ORG, att_key: key, attend_date: ds, service: svc, member_no: no, updated_at: new Date().toISOString() };
+  if (v === 'o' || v.r === 'o') return Object.assign(base, { result: '출석', reason: null, reason_etc: null, check_method: null, check_date: null, memo: null });
+  return Object.assign(base, { result: '결석', reason: nz(v.reason), reason_etc: nz(v.etc), check_method: nz(v.method), check_date: nz(v.cdate), memo: nz(v.memo) });
+};
+const fromAtt = r => r.result === '출석' ? 'o'
+  : { r: 'x', reason: r.reason || '', etc: r.reason_etc || '', method: r.check_method || '', cdate: r.check_date || '', memo: r.memo || '' };
+const toCheck = c => ({ id: String(c.id), org_id: ORG, member_no: c.no, service: nz(c.svc), absent_from: nz(c.from), check_date: c.date, method: nz(c.method), action: nz(c.action), memo: nz(c.memo) });
+const fromCheck = r => ({ id: r.id, no: r.member_no, svc: r.service || '', from: r.absent_from || '', date: r.check_date, method: r.method || '', action: r.action || '', memo: r.memo || '', at: r.created_at });
+const toChange = c => ({ id: String(c.id), org_id: ORG, member_no: c.no, from_service: nz(c.from), to_service: c.to, change_date: c.date, reason: nz(c.reason) });
+const fromChange = r => ({ id: r.id, no: r.member_no, from: r.from_service || '', to: r.to_service, date: r.change_date, reason: r.reason || '', at: (r.created_at || '').slice(0, 10) });
+
+/* ───────── 마지막으로 저장한 모습 ───────── */
+const str = v => (typeof v === 'string' ? v : JSON.stringify(v));
+function snapshot(S) {
+  return {
+    settings: JSON.stringify(S.settings),
+    users: new Map(S.users.map(u => [u.no, JSON.stringify(u)])),
+    att: new Map(Object.keys(S.att).map(k => [k, str(S.att[k])])),
+    checks: new Map(S.checks.map(c => [String(c.id), JSON.stringify(c)])),
+    changes: new Map(S.changes.map(c => [String(c.id), JSON.stringify(c)])),
+  };
+}
+function diff(prev, next) {
+  const up = [], del = [];
+  next.forEach((v, k) => { if (prev.get(k) !== v) up.push(k); });
+  prev.forEach((v, k) => { if (!next.has(k)) del.push(k); });
+  return { up, del };
+}
+
+/* ───────── Supabase ───────── */
+async function readAll(table, orderBy) {
+  const out = [];
+  for (let i = 0; ; i += 1000) {   // Supabase는 한 번에 1000줄까지만 돌려줘요
+    const rows = ok(await sb.from(table).select('*').eq('org_id', ORG).order(orderBy).range(i, i + 999));
+    out.push(...rows);
+    if (rows.length < 1000) return out;
+  }
+}
+async function upsertRows(table, rows, conflict) {
+  for (const part of chunks(rows, CHUNK)) ok(await sb.from(table).upsert(part, { onConflict: conflict }));
+}
+async function deleteRows(table, col, keys) {
+  for (const part of chunks(keys, 200)) ok(await sb.from(table).delete().eq('org_id', ORG).in(col, part));
+}
+
+let snap = null, running = null, again = false, timer = null, lastError = null, savedAt = null;
+const listeners = [];
+const emit = () => listeners.forEach(fn => fn(api.status()));
+
+async function pushNow(S) {
+  const next = snapshot(S), p = snap;
+  if (next.settings !== p.settings) ok(await sb.from(T.settings).upsert({ org_id: ORG, value: S.settings, updated_at: new Date().toISOString() }, { onConflict: 'org_id' }));
+  const byNo = new Map(S.users.map(u => [u.no, u]));
+  let d = diff(p.users, next.users);
+  await upsertRows(T.users, d.up.map(no => toUser(byNo.get(no))), 'org_id,member_no');
+  await deleteRows(T.users, 'member_no', d.del);
+  d = diff(p.att, next.att);
+  await upsertRows(T.att, d.up.map(k => toAtt(k, S.att[k])), 'org_id,att_key');
+  await deleteRows(T.att, 'att_key', d.del);
+  const byId = list => new Map(list.map(x => [String(x.id), x]));
+  const checks = byId(S.checks), changes = byId(S.changes);
+  d = diff(p.checks, next.checks);
+  await upsertRows(T.checks, d.up.map(id => toCheck(checks.get(id))), 'id');
+  await deleteRows(T.checks, 'id', d.del);
+  d = diff(p.changes, next.changes);
+  await upsertRows(T.changes, d.up.map(id => toChange(changes.get(id))), 'id');
+  await deleteRows(T.changes, 'id', d.del);
+  snap = next;
+}
+function run(getS) {
+  if (running) { again = true; return running; }
+  running = (async () => {
+    do {
+      again = false; emit();
+      try { await pushNow(getS()); lastError = null; savedAt = new Date(); }
+      catch (e) { lastError = e; console.error('[UsersDB] 저장 실패', e); break; }
+    } while (again);
+    running = null; emit();
+  })();
+  return running;
+}
+
+/* ───────── 화면에서 쓰는 것 ───────── */
+let currentS = null;
+const api = {
+  mode: sb ? 'supabase' : 'local',
+  org: ORG,
+  /** 자료 전체를 읽어요. 아무것도 없으면 null */
+  async load() {
+    if (!sb) {
+      try { const v = JSON.parse(localStorage.getItem(LOCAL_KEY)); return v && Array.isArray(v.users) ? v : null; } catch (e) { return null; }
+    }
+    const [st, users, att, checks, changes] = await Promise.all([
+      sb.from(T.settings).select('value').eq('org_id', ORG).maybeSingle().then(ok),
+      readAll(T.users, 'member_no'), readAll(T.att, 'att_key'), readAll(T.checks, 'id'), readAll(T.changes, 'id'),
+    ]);
+    const S = { settings: st ? st.value : null, users: users.map(fromUser), att: {}, checks: checks.map(fromCheck), changes: changes.map(fromChange) };
+    att.forEach(r => { S.att[r.att_key] = fromAtt(r); });
+    const empty = !st && !users.length && !att.length;
+    // 기준 모습: 설정 행이 없으면 첫 저장 때 설정을 올리도록 비워 둬요
+    snap = snapshot(Object.assign({}, S, { settings: S.settings || {} }));
+    if (!st) snap.settings = '';
+    return empty ? null : S;
+  },
+  /** Supabase가 비어 있을 때: 지금 자료 전체를 처음부터 올릴 기준을 잡아요 */
+  markEmpty() { snap = { settings: '', users: new Map(), att: new Map(), checks: new Map(), changes: new Map() }; },
+  /** 바뀐 내용을 저장해요. Supabase 모드에서는 0.4초 모았다가 올려요 */
+  save(S) {
+    currentS = S;
+    if (!sb) { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(S)); return Promise.resolve(); } catch (e) { return Promise.reject(e); } }
+    if (!snap) api.markEmpty();
+    clearTimeout(timer);
+    return new Promise(res => { timer = setTimeout(() => { timer = null; run(() => currentS).then(res); }, 400); emit(); });
+  },
+  /** 기다리는 저장을 바로 올려요 */
+  flush() { if (!sb || !currentS) return Promise.resolve(); clearTimeout(timer); timer = null; return run(() => currentS); },
+  pending() { return !!sb && (!!timer || !!running || !!lastError); },
+  status() { return { mode: api.mode, saving: !!timer || !!running, error: lastError, savedAt }; },
+  onStatus(fn) { listeners.push(fn); },
+};
+window.UsersDB = api;
+})();
+</script>
 <script>
 /* 오늘한끼 · 이용자 관리 (MVP)
- * 자료는 브라우저 localStorage에 저장합니다. 서버 DB가 정해지면 store 부분만 바꿉니다.
+ * 저장은 users-db.js(UsersDB)가 맡아요: config.js에 Supabase 연결 정보가 있으면 Supabase, 없으면 이 브라우저.
  * 데이터 필드 약속어: 경로식당 dining, 도시락 lunchbox, 밑반찬 sidedish */
 'use strict';
 
@@ -411,7 +768,6 @@ const HEAD = ['회원번호', '이름', '생년월일', '성별', '주소', '관
 const FIELD = { 회원번호: 'no', 이름: 'name', 성명: 'name', 생년월일: 'birth', 성별: 'gender', 주소: 'address', 관할동: 'dong', 연락처: 'phone',
   보호자연락처: 'guardian', 서비스유형: 'svc', 서비스: 'svc', 구분: 'type', 선정순위: 'rank', 선정사유: 'reason', 상태: 'status',
   선정절차단계: 'step', 신청일: 'applyDate', 등록일: 'regDate', 종결일: 'endDate', 종결사유: 'endReason', 거동불편: 'mobility', 비고: 'note' };
-const KEY = 'ohk-users-v1';
 
 /* ───────── 날짜 ───────── */
 const pad = n => String(n).padStart(2, '0');
@@ -470,18 +826,45 @@ function defaultSettings() {
   };
 }
 
-function load() {
-  try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
-  if (!S || !Array.isArray(S.users)) S = seed();
+const DB = window.UsersDB;
+const REMOTE = DB.mode === 'supabase';
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const emptyState = () => ({ settings: defaultSettings(), users: [], att: {}, checks: [], changes: [] });
+
+/* 자료 읽기: Supabase가 비어 있으면 빈 상태로, 브라우저 저장이 비어 있으면 예시 자료로 시작해요 */
+async function load() {
+  let data = null;
+  try { data = await DB.load(); }
+  catch (e) {
+    console.error(e);
+    view().innerHTML = `<div class="card stack"><h2 class="title">자료를 불러오지 못했어요</h2>
+      <p>인터넷 연결을 확인해 주세요. Supabase에 표를 아직 안 만들었다면 <b>supabase/users.sql</b>을 SQL Editor에서 실행해 주세요.</p>
+      <p class="t-caption">${esc(e.message || e)}</p><div><button class="btn btn-dark" type="button" data-act="reload">다시 불러오기</button></div></div>`;
+    return false;
+  }
+  S = data || (REMOTE ? emptyState() : seed());
+  normalize();
+  if (!data) save();
+  return true;
+}
+function normalize() {
   S.settings = Object.assign(defaultSettings(), S.settings);
   S.att ||= {}; S.checks ||= []; S.changes ||= [];
+  S.changes.forEach(c => { c.id ||= uid(); });
   S.users.forEach(u => { u.hist ||= [{ from: '', svc: u.svc }]; u.svc = svcAt(u, TODAY); u.stepDates ||= {}; });
-  save();
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(S)); }
-  catch (e) { toast('브라우저에 저장하지 못했어요. 설정에서 백업 파일을 내려받아 주세요.'); }
+  DB.save(S).catch(() => toast('브라우저에 저장하지 못했어요. 설정에서 백업 파일을 내려받아 주세요.'));
 }
+function syncLine(st = DB.status()) {
+  const el = $('#sync-line'); if (!el) return;
+  if (!REMOTE) { el.innerHTML = '자료는 이 브라우저에 저장돼요 · 설정에서 백업할 수 있어요'; return; }
+  const time = st.savedAt ? `${pad(st.savedAt.getHours())}:${pad(st.savedAt.getMinutes())}` : '';
+  el.innerHTML = st.error ? `<span class="chip chip-danger">저장하지 못했어요</span> 인터넷 연결을 확인해 주세요 <button class="btn btn-line" type="button" data-act="retry-save">다시 저장</button>`
+    : st.saving ? '<span class="chip chip-warn">저장 중</span> Supabase에 올리고 있어요'
+    : `<span class="chip chip-ok">Supabase</span> 함께 쓰는 저장소에 저장돼요${time ? ` · ${time} 저장됨` : ''} <button class="btn btn-line" type="button" data-act="reload">새로 불러오기</button>`;
+}
+DB.onStatus(syncLine);
 
 /* ───────── 규칙 ───────── */
 const isSenior = () => S.settings.orgType === 'senior';
@@ -533,7 +916,7 @@ function changeService(u, to, date, reason) {
   if (u.hist.length === 1 && u.hist[0].from === '' && date <= (u.regDate || '')) u.hist[0].svc = to;
   else u.hist.push({ from: date, svc: to });
   u.svc = svcAt(u, TODAY);
-  S.changes.push({ no: u.no, from, to, date, reason, at: TODAY });
+  S.changes.push({ id: uid(), no: u.no, from, to, date, reason, at: TODAY });
   return true;
 }
 
@@ -1557,7 +1940,7 @@ function viewSettings() {
   </form>
   <section class="card stack">
     <h2 class="title">자료 관리</h2>
-    <p class="muted">자료는 이 브라우저에만 저장돼요. 정기적으로 백업 파일을 내려받아 기관 PC에 보관해 주세요.</p>
+    <p class="muted">${REMOTE ? `자료는 Supabase(기관 id: ${esc(DB.org)})에 저장돼 같은 기관 직원이 함께 봐요. 예시 자료로 되돌리기·모든 자료 지우기는 모두의 자료에 적용되니 조심해 주세요.` : '자료는 이 브라우저에만 저장돼요. 정기적으로 백업 파일을 내려받아 기관 PC에 보관해 주세요.'}</p>
     <div class="row-gap">
       <button class="btn btn-dark" type="button" data-act="backup">${icon('down')}백업 내려받기</button>
       <button class="btn btn-line" type="button" data-act="restore">${icon('up')}백업 불러오기</button>
@@ -1697,7 +2080,10 @@ const ACT = {
   },
   'backup': () => download(new Blob([JSON.stringify(S)], { type: 'application/json' }), `오늘한끼_이용자관리_백업_${TODAY}.json`),
   'restore': () => pickFile('restore', '.json'),
-  'reset-demo': async () => { if (await ask('지금 자료를 지우고 예시 자료로 바꿀까요? 먼저 백업해 두세요.')) { try { localStorage.removeItem(KEY); } catch (e) { /* 저장소를 못 쓰는 환경 */ } S = null; S = seed(); save(); load(); toast('예시 자료로 바꿨어요.'); render(); } },
+  'reset-demo': async () => {
+    if (!await ask(REMOTE ? '함께 쓰는 Supabase의 이 기관 자료를 모두 지우고 예시 자료(가짜 이용자 42명)로 바꿀까요? 다른 직원 화면에도 바뀌어요. 먼저 백업해 두세요.' : '지금 자료를 지우고 예시 자료로 바꿀까요? 먼저 백업해 두세요.')) return;
+    S = seed(); normalize(); save(); toast('예시 자료로 바꿨어요.'); render();
+  },
   'wipe': async () => {
     if (!await ask('모든 이용자·출석·안부확인 자료를 지울까요? 되돌릴 수 없어요. 설정은 남아요.')) return;
     S.users = []; S.att = {}; S.checks = []; S.changes = []; save(); toast('모든 자료를 지웠어요.'); render();
@@ -1743,7 +2129,7 @@ $('#file-in').addEventListener('change', async e => {
       const data = JSON.parse(await file.text());
       if (!Array.isArray(data.users) || !data.settings) throw new Error('오늘한끼 백업 파일이 아니에요.');
       if (!await ask(`백업의 이용자 ${data.users.length}명으로 지금 자료를 바꿀까요?`)) return;
-      S = data; save(); load(); toast('백업을 불러왔어요.'); render();
+      S = data; normalize(); save(); toast('백업을 불러왔어요.'); render();
     }
   } catch (err) { toast(err.message || '파일을 읽지 못했어요.'); }
 });
@@ -1751,8 +2137,15 @@ let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTime
 window.addEventListener('hashchange', route);
 
 if (!window.XLSX) setTimeout(() => toast('엑셀 기능을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'), 300);
-load();
-route();
+ACT['reload'] = async () => { await DB.flush(); if (await load()) route(); };
+ACT['retry-save'] = () => DB.flush();
+window.addEventListener('beforeunload', e => { if (DB.pending()) { DB.flush(); e.preventDefault(); e.returnValue = ''; } });
+
+(async () => {
+  view().innerHTML = '<p class="empty">자료를 불러오는 중이에요…</p>';
+  syncLine();
+  if (await load()) route();
+})();
 </script>
 </body>
 </html>

@@ -3,7 +3,7 @@
     python3 scripts/build-standalone.py
 
 dist/users-standalone.html 이 만들어져요. 이 파일 하나만 내려받아 크롬·엣지에서 열면 돼요.
-(엑셀 기능은 인터넷에서 SheetJS를 불러오므로 인터넷 연결이 필요해요.)
+(엑셀 기능은 인터넷에서 SheetJS를, Supabase 저장은 supabase-js를 불러오므로 인터넷 연결이 필요해요.)
 """
 import pathlib, re
 
@@ -14,11 +14,14 @@ FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B
 def build():
     html = (ROOT / 'users.html').read_text(encoding='utf-8')
     css = (ROOT / 'common.css').read_text(encoding='utf-8')
-    js = (ROOT / 'users.js').read_text(encoding='utf-8')
     css = re.sub(r'@import url\([^)]*\);\s*', '', css)
-    assert '</script' not in js
     html = html.replace('<link rel="stylesheet" href="common.css">', f'{FONTS}\n<style>\n{css}</style>')
-    html = html.replace('<script src="users.js"></script>', f'<script>\n{js}</script>')
+    # 저장소 안의 스크립트(config.js, core/…, users-db.js, users.js)를 모두 파일 안에 넣어요
+    def inline(m):
+        code = (ROOT / m.group(1)).read_text(encoding='utf-8')
+        assert '</script' not in code, m.group(1)
+        return f'<script>\n{code}</script>'
+    html = re.sub(r'<script src="(?!https?:)([^"]+)"></script>', inline, html)
     out = ROOT / 'dist' / 'users-standalone.html'
     out.parent.mkdir(exist_ok=True)
     out.write_text(html, encoding='utf-8')

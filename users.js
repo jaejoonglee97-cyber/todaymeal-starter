@@ -1,5 +1,5 @@
 /* 오늘한끼 · 이용자 관리 (MVP)
- * 자료는 브라우저 localStorage에 저장합니다. 서버 DB가 정해지면 store 부분만 바꿉니다.
+ * 저장은 users-db.js(UsersDB)가 맡아요: config.js에 Supabase 연결 정보가 있으면 Supabase, 없으면 이 브라우저.
  * 데이터 필드 약속어: 경로식당 dining, 도시락 lunchbox, 밑반찬 sidedish */
 'use strict';
 
@@ -32,7 +32,6 @@ const HEAD = ['회원번호', '이름', '생년월일', '성별', '주소', '관
 const FIELD = { 회원번호: 'no', 이름: 'name', 성명: 'name', 생년월일: 'birth', 성별: 'gender', 주소: 'address', 관할동: 'dong', 연락처: 'phone',
   보호자연락처: 'guardian', 서비스유형: 'svc', 서비스: 'svc', 구분: 'type', 선정순위: 'rank', 선정사유: 'reason', 상태: 'status',
   선정절차단계: 'step', 신청일: 'applyDate', 등록일: 'regDate', 종결일: 'endDate', 종결사유: 'endReason', 거동불편: 'mobility', 비고: 'note' };
-const KEY = 'ohk-users-v1';
 
 /* ───────── 날짜 ───────── */
 const pad = n => String(n).padStart(2, '0');
@@ -91,18 +90,45 @@ function defaultSettings() {
   };
 }
 
-function load() {
-  try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
-  if (!S || !Array.isArray(S.users)) S = seed();
+const DB = window.UsersDB;
+const REMOTE = DB.mode === 'supabase';
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const emptyState = () => ({ settings: defaultSettings(), users: [], att: {}, checks: [], changes: [] });
+
+/* 자료 읽기: Supabase가 비어 있으면 빈 상태로, 브라우저 저장이 비어 있으면 예시 자료로 시작해요 */
+async function load() {
+  let data = null;
+  try { data = await DB.load(); }
+  catch (e) {
+    console.error(e);
+    view().innerHTML = `<div class="card stack"><h2 class="title">자료를 불러오지 못했어요</h2>
+      <p>인터넷 연결을 확인해 주세요. Supabase에 표를 아직 안 만들었다면 <b>supabase/users.sql</b>을 SQL Editor에서 실행해 주세요.</p>
+      <p class="t-caption">${esc(e.message || e)}</p><div><button class="btn btn-dark" type="button" data-act="reload">다시 불러오기</button></div></div>`;
+    return false;
+  }
+  S = data || (REMOTE ? emptyState() : seed());
+  normalize();
+  if (!data) save();
+  return true;
+}
+function normalize() {
   S.settings = Object.assign(defaultSettings(), S.settings);
   S.att ||= {}; S.checks ||= []; S.changes ||= [];
+  S.changes.forEach(c => { c.id ||= uid(); });
   S.users.forEach(u => { u.hist ||= [{ from: '', svc: u.svc }]; u.svc = svcAt(u, TODAY); u.stepDates ||= {}; });
-  save();
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(S)); }
-  catch (e) { toast('브라우저에 저장하지 못했어요. 설정에서 백업 파일을 내려받아 주세요.'); }
+  DB.save(S).catch(() => toast('브라우저에 저장하지 못했어요. 설정에서 백업 파일을 내려받아 주세요.'));
 }
+function syncLine(st = DB.status()) {
+  const el = $('#sync-line'); if (!el) return;
+  if (!REMOTE) { el.innerHTML = '자료는 이 브라우저에 저장돼요 · 설정에서 백업할 수 있어요'; return; }
+  const time = st.savedAt ? `${pad(st.savedAt.getHours())}:${pad(st.savedAt.getMinutes())}` : '';
+  el.innerHTML = st.error ? `<span class="chip chip-danger">저장하지 못했어요</span> 인터넷 연결을 확인해 주세요 <button class="btn btn-line" type="button" data-act="retry-save">다시 저장</button>`
+    : st.saving ? '<span class="chip chip-warn">저장 중</span> Supabase에 올리고 있어요'
+    : `<span class="chip chip-ok">Supabase</span> 함께 쓰는 저장소에 저장돼요${time ? ` · ${time} 저장됨` : ''} <button class="btn btn-line" type="button" data-act="reload">새로 불러오기</button>`;
+}
+DB.onStatus(syncLine);
 
 /* ───────── 규칙 ───────── */
 const isSenior = () => S.settings.orgType === 'senior';
@@ -154,7 +180,7 @@ function changeService(u, to, date, reason) {
   if (u.hist.length === 1 && u.hist[0].from === '' && date <= (u.regDate || '')) u.hist[0].svc = to;
   else u.hist.push({ from: date, svc: to });
   u.svc = svcAt(u, TODAY);
-  S.changes.push({ no: u.no, from, to, date, reason, at: TODAY });
+  S.changes.push({ id: uid(), no: u.no, from, to, date, reason, at: TODAY });
   return true;
 }
 
@@ -1178,7 +1204,7 @@ function viewSettings() {
   </form>
   <section class="card stack">
     <h2 class="title">자료 관리</h2>
-    <p class="muted">자료는 이 브라우저에만 저장돼요. 정기적으로 백업 파일을 내려받아 기관 PC에 보관해 주세요.</p>
+    <p class="muted">${REMOTE ? `자료는 Supabase(기관 id: ${esc(DB.org)})에 저장돼 같은 기관 직원이 함께 봐요. 예시 자료로 되돌리기·모든 자료 지우기는 모두의 자료에 적용되니 조심해 주세요.` : '자료는 이 브라우저에만 저장돼요. 정기적으로 백업 파일을 내려받아 기관 PC에 보관해 주세요.'}</p>
     <div class="row-gap">
       <button class="btn btn-dark" type="button" data-act="backup">${icon('down')}백업 내려받기</button>
       <button class="btn btn-line" type="button" data-act="restore">${icon('up')}백업 불러오기</button>
@@ -1318,7 +1344,10 @@ const ACT = {
   },
   'backup': () => download(new Blob([JSON.stringify(S)], { type: 'application/json' }), `오늘한끼_이용자관리_백업_${TODAY}.json`),
   'restore': () => pickFile('restore', '.json'),
-  'reset-demo': async () => { if (await ask('지금 자료를 지우고 예시 자료로 바꿀까요? 먼저 백업해 두세요.')) { try { localStorage.removeItem(KEY); } catch (e) { /* 저장소를 못 쓰는 환경 */ } S = null; S = seed(); save(); load(); toast('예시 자료로 바꿨어요.'); render(); } },
+  'reset-demo': async () => {
+    if (!await ask(REMOTE ? '함께 쓰는 Supabase의 이 기관 자료를 모두 지우고 예시 자료(가짜 이용자 42명)로 바꿀까요? 다른 직원 화면에도 바뀌어요. 먼저 백업해 두세요.' : '지금 자료를 지우고 예시 자료로 바꿀까요? 먼저 백업해 두세요.')) return;
+    S = seed(); normalize(); save(); toast('예시 자료로 바꿨어요.'); render();
+  },
   'wipe': async () => {
     if (!await ask('모든 이용자·출석·안부확인 자료를 지울까요? 되돌릴 수 없어요. 설정은 남아요.')) return;
     S.users = []; S.att = {}; S.checks = []; S.changes = []; save(); toast('모든 자료를 지웠어요.'); render();
@@ -1364,7 +1393,7 @@ $('#file-in').addEventListener('change', async e => {
       const data = JSON.parse(await file.text());
       if (!Array.isArray(data.users) || !data.settings) throw new Error('오늘한끼 백업 파일이 아니에요.');
       if (!await ask(`백업의 이용자 ${data.users.length}명으로 지금 자료를 바꿀까요?`)) return;
-      S = data; save(); load(); toast('백업을 불러왔어요.'); render();
+      S = data; normalize(); save(); toast('백업을 불러왔어요.'); render();
     }
   } catch (err) { toast(err.message || '파일을 읽지 못했어요.'); }
 });
@@ -1372,5 +1401,12 @@ let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTime
 window.addEventListener('hashchange', route);
 
 if (!window.XLSX) setTimeout(() => toast('엑셀 기능을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'), 300);
-load();
-route();
+ACT['reload'] = async () => { await DB.flush(); if (await load()) route(); };
+ACT['retry-save'] = () => DB.flush();
+window.addEventListener('beforeunload', e => { if (DB.pending()) { DB.flush(); e.preventDefault(); e.returnValue = ''; } });
+
+(async () => {
+  view().innerHTML = '<p class="empty">자료를 불러오는 중이에요…</p>';
+  syncLine();
+  if (await load()) route();
+})();

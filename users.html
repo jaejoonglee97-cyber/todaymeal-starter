@@ -276,7 +276,7 @@
         <p class="t-label muted" id="org-line"></p>
         <h1 class="display-l">이용자 관리</h1>
       </div>
-      <p class="t-label muted">자료는 이 브라우저에 저장돼요 · 설정에서 백업할 수 있어요</p>
+      <p class="t-label muted row-gap" id="sync-line" role="status"></p>
     </div>
     <nav class="tabs" aria-label="이용자 관리 메뉴">
       <a href="#dash"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>현황</a>
@@ -302,6 +302,12 @@
 <input type="file" id="file-in" accept=".xlsx,.xls,.csv" hidden>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<!-- Supabase: config.js에 연결 정보가 있으면 Supabase에, 없으면 이 브라우저에 저장해요 (TEAM-SUPABASE.md) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="core/todaymeal.js"></script>
+<script src="orgs/default.js"></script>
+<script src="users-db.js"></script>
 <script src="users.js"></script>
 </body>
 </html>
