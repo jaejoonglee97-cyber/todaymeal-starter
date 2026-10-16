@@ -16,16 +16,9 @@
 ## 0. 처음 한 번 (관리자)
 
 1. Supabase **Organization settings → Team → Invite**로 팀원을 초대합니다. 초대받아야 SQL Editor를 쓸 수 있습니다.
-2. 팀원마다 화면 로그인 계정을 만듭니다: **Authentication → Users → Add user** (Auto Confirm User 켜기)
-3. SQL Editor에서 직원 명단에 등록합니다. 명단에 있어야 기록을 읽고 쓸 수 있습니다.
+2. 화면에는 로그인이 없습니다. **화면 주소를 아는 사람은 누구나 기록을 보고 고칠 수 있으니** 주소는 직원끼리만 나눕니다.
 
-```sql
-insert into public.app_staff (user_id, name, role)
-select id, '이름', '직무' from auth.users where email = '팀원 이메일'
-on conflict (user_id) do update set name = excluded.name, role = excluded.role;
-```
-
-이미 만들어진 공통 표: `app_staff`(직원 명단), `meal_menus`(식단표), 위생관리 표 4개. **다시 만들거나 지우지 않습니다.**
+이미 만들어진 공통 표: `meal_menus`(식단표), 위생관리 표 4개. **다시 만들거나 지우지 않습니다.**
 
 ---
 
@@ -50,16 +43,16 @@ create table if not exists public.attendance_records (
   updated_by  uuid default auth.uid() references auth.users(id)
 );
 
--- 직원 명단에 있는 사람만 읽고 쓰기 (꼭 넣어요)
+-- 화면에서 읽고 쓸 수 있게 열기 (꼭 넣어요. 빠뜨리면 화면에서 아무것도 저장되지 않아요)
 alter table public.attendance_records enable row level security;
-drop policy if exists "직원 전체 권한" on public.attendance_records;
-create policy "직원 전체 권한" on public.attendance_records
-  for all to authenticated using (public.is_staff()) with check (public.is_staff());
+drop policy if exists "누구나 읽고 쓰기" on public.attendance_records;
+create policy "누구나 읽고 쓰기" on public.attendance_records
+  for all to anon, authenticated using (true) with check (true);
 ```
 
 ### 지켜 주세요
 
-- **`enable row level security`와 `is_staff()` 정책을 빠뜨리지 않습니다.** 빠뜨리면 로그인한 아무나, 또는 아무도 못 쓰게 됩니다.
+- **`enable row level security`와 `create policy` 두 줄을 빠뜨리지 않습니다.** 빠뜨리면 화면에서 저장이 안 됩니다.
 - 표 이름은 영어 소문자와 `_`로, 내 화면 이름을 앞에 붙입니다. 예) `delivery_routes`, `budget_items`
 - **다른 사람의 표는 고치거나 지우지 않습니다.** 바꿔야 하면 단톡방에서 먼저 말합니다.
 - `drop table`은 쓰지 않습니다. 기록이 모두 사라집니다.
@@ -69,12 +62,11 @@ create policy "직원 전체 권한" on public.attendance_records
 
 ## 2. 화면에서 Supabase 쓰기
 
-HTML 맨 아래, 내 스크립트보다 먼저 이 세 줄을 넣습니다. `login.html`, `config.js`, `db.js`는 공통 파일이라 그대로 씁니다.
+HTML 맨 아래, 내 스크립트보다 먼저 이 두 줄을 넣습니다. `config.js`는 공통 파일이라 그대로 씁니다.
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="db.js"></script>
 ```
 
 내 스크립트에서는 이렇게 씁니다.
@@ -82,10 +74,6 @@ HTML 맨 아래, 내 스크립트보다 먼저 이 세 줄을 넣습니다. `log
 ```js
 const cfg = window.ONUL_CONFIG.supabase;
 const sb = window.supabase.createClient(cfg.url, cfg.anonKey);
-
-// 로그인 확인: 직원이 아니면 로그인 화면으로
-const me = await window.HygieneDB.auth.whoAmI();
-if (me.status !== 'staff') location.replace('login.html?next=' + encodeURIComponent(location.pathname.split('/').pop()));
 
 // 읽기
 const { data, error } = await sb.from('attendance_records').select('*').eq('attend_date', '2026-10-16');
@@ -103,7 +91,7 @@ await sb.from('attendance_records').insert({ attend_date: '2026-10-16', member_i
 
 ```bash
 git checkout <내 아이디>
-git pull origin master            # 공통 파일(config.js, login.html 등) 받아오기
+git pull origin master            # 공통 파일(config.js 등) 받아오기
 # 작업 …
 git add 내화면.html 내화면.js supabase/내화면.sql
 git commit -m "출석 화면 Supabase 연결"
@@ -114,4 +102,4 @@ git push origin <내 아이디>
 
 - 올리는 것: `.html`, `.js`, `.css`, `supabase/*.sql`
 - 올리지 않는 것: secret 키, 실제 이용자 개인정보, 엑셀 원본 자료
-- `config.js`, `login.html`, `db.js`, `common.css`는 공통 파일이라 함부로 고치지 않습니다. 고쳐야 하면 먼저 말합니다.
+- `config.js`, `common.css`는 공통 파일이라 함부로 고치지 않습니다. 고쳐야 하면 먼저 말합니다.

@@ -607,10 +607,9 @@ function resetSampleForm() {
   $('sampleFormTitle').textContent = '보존식 기록 쓰기';
   $('sDate').value = ymd(TODAY);
   $('sInTime').value = hm(now());
-  // 담당자: 로그인한 직원 → 없으면 마지막 기록의 담당자
+  // 담당자: 마지막 기록의 담당자
   const last = samples[samples.length - 1];
-  const me = db?.user ? `${db.user.name} ${db.user.role}`.trim() : '';
-  if (me || last) $('sKeeper').value = me || last.keeper;
+  if (last) $('sKeeper').value = last.keeper;
   DAY_CHECKS.forEach(c => syncCheckRow(c.k));
   sf.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
   $('sampleError').hidden = true;
@@ -940,18 +939,19 @@ document.querySelector('.nav [aria-current="page"]').scrollIntoView({ block: 'ne
 (async () => {
   db = await window.HygieneDB.ready();
   if (!window.HygieneCommon.guard(db, $('saveModeNote'))) return;
+  let loadFailed = false;
   try {
     const data = await db.load();
     if (db.mode === 'local' && data.empty) { Object.assign(data, seed()); await db.seed(data).catch(() => {}); }
     await db.seedMenus(sampleMenuTable());
     ({ checklist, samples, staff } = data);
     applyChecklistConfig(data.settings?.checklist);
+    if (db.mode === 'supabase') $('saveModeNote').textContent = '기관 데이터베이스에 저장돼요.';
   } catch {
+    loadFailed = true;
     $('saveModeNote').textContent = '기록을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';
     $('saveModeNote').classList.add('error');
   }
-  if (db.mode === 'supabase') $('saveModeNote').textContent = '기관 데이터베이스에 저장돼요.';
-  else if (db.reason === 'signed-out') $('saveModeNote').textContent = '로그인 전이라 이 브라우저에만 저장돼요.';
   buildCkForm(); renderWeek(); loadDay();
   resetSampleForm(); renderSamples();
   renderHealth();
@@ -960,5 +960,7 @@ document.querySelector('.nav [aria-current="page"]').scrollIntoView({ block: 'ne
   const editId = new URLSearchParams(location.search).get('edit');
   const target = editId && samples.find(s => s.id === editId);
   if (target) { showTab('samples'); fillSampleForm(target); }
+  // 기록을 못 불러왔으면 빈 화면 위에 저장해 기존 기록·설정을 덮어쓰지 않게 잠가요
+  if (loadFailed) document.querySelectorAll('main button:not([role="tab"]), main input, main select').forEach(el => { el.disabled = true; });
 })();
 })();

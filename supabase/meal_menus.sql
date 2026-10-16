@@ -14,4 +14,5 @@ create table if not exists public.meal_menus (
 
 alter table public.meal_menus enable row level security;
 drop policy if exists "직원 전체 권한" on public.meal_menus;
-create policy "직원 전체 권한" on public.meal_menus for all to authenticated using (public.is_staff()) with check (public.is_staff());
+drop policy if exists "누구나 읽고 쓰기" on public.meal_menus;
+create policy "누구나 읽고 쓰기" on public.meal_menus for all to anon, authenticated using (true) with check (true);
