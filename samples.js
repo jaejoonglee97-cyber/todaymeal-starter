@@ -287,6 +287,7 @@ document.querySelector('.nav [aria-current="page"]')?.scrollIntoView({ block: 'n
 syncControls();
 (async () => {
   db = await window.HygieneDB.ready();
+  if (!window.HygieneCommon.guard(db, $('saveModeNote'))) return;
   $('saveModeNote').textContent = db.mode === 'supabase' ? '기관 데이터베이스의 기록이에요.' : '이 브라우저에 저장된 기록이에요.';
   try {
     const data = await db.load();

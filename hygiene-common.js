@@ -63,5 +63,38 @@ const STATE = {
   done:  { label: '폐기 완료', chip: 'chip-none' },
 };
 
-window.HygieneCommon = { WEEK, pad, ymd, parseYmd, parseDT, dtLocal, addDays, addHours, md, mdw, hm, dayDiff, esc, mask, maskPerson, TODAY, now, mondayOf, RESULT, needsAction, resultChip, DAY_CHECKS, HOLD_HOURS, sampleDue, sampleState, STATE };
+/* ───────── 로그인 확인 (모든 화면 공통) ─────────
+ * 로그인이 필요하면 로그인 화면으로 보내고 false를 돌려줘요.
+ * 쓸 수 있으면 위쪽에 이름과 로그아웃 버튼을 보여 주고 true를 돌려줘요.
+ */
+function guard(db, note) {
+  const here = location.pathname.split('/').pop() + location.search + location.hash;
+  if (db.mode === 'login' || db.mode === 'not-staff') {
+    location.replace(`login.html?${db.mode === 'not-staff' ? 'reason=not-staff&' : ''}next=${encodeURIComponent(here)}`);
+    return false;
+  }
+  if (db.mode === 'offline') {
+    if (note) { note.textContent = '기관 데이터베이스에 연결하지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'; note.classList.add('error'); }
+    document.querySelectorAll('main button, main input, main select').forEach(el => { el.disabled = true; });
+    return false;
+  }
+  if (db.mode === 'supabase' && db.user) {
+    const me = document.querySelector('.me');
+    if (me) {
+      me.querySelector('.avatar').textContent = db.user.name.slice(0, 1);
+      me.querySelector('.who').textContent = `${db.user.name} ${db.user.role}`.trim();
+    }
+    const out = document.getElementById('logoutBtn');
+    if (out) {
+      out.hidden = false;
+      out.addEventListener('click', async () => {
+        out.disabled = true;
+        try { await window.HygieneDB.auth.signOut(); } finally { location.replace('login.html'); }
+      });
+    }
+  }
+  return true;
+}
+
+window.HygieneCommon = { guard, WEEK, pad, ymd, parseYmd, parseDT, dtLocal, addDays, addHours, md, mdw, hm, dayDiff, esc, mask, maskPerson, TODAY, now, mondayOf, RESULT, needsAction, resultChip, DAY_CHECKS, HOLD_HOURS, sampleDue, sampleState, STATE };
 })();

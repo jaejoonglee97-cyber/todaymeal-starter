@@ -148,23 +148,58 @@ function remote(sb) {
   };
 }
 
-/* ───────── 어느 쪽에 저장할지 정하기 ───────── */
+/* ───────── 로그인 ─────────
+ * config.js가 비어 있으면 로그인 없이 이 브라우저에만 저장해요.
+ * config.js가 있으면 직원 명단(app_staff)에 있는 사람이 로그인해야 쓸 수 있어요.
+ */
+let client;
+function getClient() {
+  const cfg = window.ONUL_CONFIG?.supabase || {};
+  if (!cfg.url || !cfg.anonKey) return null;
+  if (!window.supabase?.createClient) throw new Error('no-library');   // 인터넷이 끊겨 라이브러리를 못 불러옴
+  return client || (client = window.supabase.createClient(cfg.url, cfg.anonKey));
+}
+// 지금 로그인한 사람이 누구인지: signed-out | not-staff | staff
+async function whoAmI(sb) {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return { status: 'signed-out' };
+  const { data, error } = await sb.from('app_staff').select('name, role').eq('user_id', session.user.id).maybeSingle();
+  if (error) throw error;
+  return data ? { status: 'staff', user: { ...data, email: session.user.email } } : { status: 'not-staff', email: session.user.email };
+}
+const auth = {
+  enabled: () => { const c = window.ONUL_CONFIG?.supabase || {}; return !!(c.url && c.anonKey); },
+  async whoAmI() { const sb = getClient(); return sb ? whoAmI(sb) : { status: 'local' }; },
+  async signIn(email, password) {
+    const sb = getClient();
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    return whoAmI(sb);
+  },
+  async signOut() { const sb = getClient(); if (sb) await sb.auth.signOut(); },
+};
+
+/* ───────── 어느 쪽에 저장할지 정하기 ─────────
+ * mode: local (이 브라우저) | supabase | login (로그인 필요) | not-staff (명단에 없음) | offline (연결 안 됨)
+ */
 let chosen;
 async function pick() {
-  const cfg = window.ONUL_CONFIG?.supabase || {};
-  if (!cfg.url || !cfg.anonKey || !window.supabase?.createClient) return local;
+  let sb;
+  try { sb = getClient(); } catch { return { mode: 'offline' }; }
+  if (!sb) return local;
   try {
-    const sb = window.supabase.createClient(cfg.url, cfg.anonKey);
-    const { data } = await sb.auth.getSession();
-    // 로그인 화면은 공통으로 따로 만들어요. 로그인 전에는 이 브라우저에만 저장해요.
-    return data?.session ? remote(sb) : Object.assign(Object.create(local), { reason: 'signed-out' });
+    const me = await whoAmI(sb);
+    if (me.status === 'signed-out') return { mode: 'login' };
+    if (me.status === 'not-staff') return { mode: 'not-staff', email: me.email };
+    return Object.assign(remote(sb), { user: me.user });
   } catch {
-    return Object.assign(Object.create(local), { reason: 'offline' });
+    return { mode: 'offline' };
   }
 }
 
 window.HygieneDB = {
   uuid,
+  auth,
   ready: () => chosen || (chosen = pick()),
 };
 })();

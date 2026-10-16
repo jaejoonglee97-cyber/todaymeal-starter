@@ -1,6 +1,6 @@
 -- 오늘한끼 · 위생관리 테이블
 -- Supabase 대시보드 → SQL Editor 에 붙여 넣고 실행해요. (여러 번 실행해도 괜찮아요)
--- 로그인한 직원만 읽고 쓸 수 있어요. 로그인하지 않은 사람은 아무것도 볼 수 없어요.
+-- 00_staff.sql 을 먼저 실행해요. 직원 명단(app_staff)에 있는 사람만 읽고 쓸 수 있어요.
 
 -- 0. 위생관리 설정: 기관 전체에 같이 적용 (예: key = 'checklist' → 점검 항목 켜기·끄기, 추가 항목)
 create table if not exists public.hygiene_settings (
@@ -55,7 +55,7 @@ create table if not exists public.health_certificates (
   updated_by uuid default auth.uid() references auth.users(id)
 );
 
--- 로그인한 직원만 읽고 쓰기
+-- 직원 명단에 있는 사람만 읽고 쓰기
 alter table public.hygiene_settings    enable row level security;
 alter table public.hygiene_checklists  enable row level security;
 alter table public.preserved_samples   enable row level security;
@@ -65,10 +65,10 @@ drop policy if exists "직원 전체 권한" on public.hygiene_settings;
 drop policy if exists "직원 전체 권한" on public.hygiene_checklists;
 drop policy if exists "직원 전체 권한" on public.preserved_samples;
 drop policy if exists "직원 전체 권한" on public.health_certificates;
-create policy "직원 전체 권한" on public.hygiene_settings    for all to authenticated using (true) with check (true);
-create policy "직원 전체 권한" on public.hygiene_checklists  for all to authenticated using (true) with check (true);
-create policy "직원 전체 권한" on public.preserved_samples   for all to authenticated using (true) with check (true);
-create policy "직원 전체 권한" on public.health_certificates for all to authenticated using (true) with check (true);
+create policy "직원 전체 권한" on public.hygiene_settings    for all to authenticated using (public.is_staff()) with check (public.is_staff());
+create policy "직원 전체 권한" on public.hygiene_checklists  for all to authenticated using (public.is_staff()) with check (public.is_staff());
+create policy "직원 전체 권한" on public.preserved_samples   for all to authenticated using (public.is_staff()) with check (public.is_staff());
+create policy "직원 전체 권한" on public.health_certificates for all to authenticated using (public.is_staff()) with check (public.is_staff());
 
 -- 보건증 스캔 파일 저장소 (공개 안 함, 10MB까지, 사진·PDF만)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -78,4 +78,5 @@ on conflict (id) do nothing;
 
 drop policy if exists "직원 보건증 파일" on storage.objects;
 create policy "직원 보건증 파일" on storage.objects for all to authenticated
-  using (bucket_id = 'health-certificates') with check (bucket_id = 'health-certificates');
+  using (bucket_id = 'health-certificates' and public.is_staff())
+  with check (bucket_id = 'health-certificates' and public.is_staff());

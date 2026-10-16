@@ -607,8 +607,10 @@ function resetSampleForm() {
   $('sampleFormTitle').textContent = '보존식 기록 쓰기';
   $('sDate').value = ymd(TODAY);
   $('sInTime').value = hm(now());
+  // 담당자: 로그인한 직원 → 없으면 마지막 기록의 담당자
   const last = samples[samples.length - 1];
-  if (last) $('sKeeper').value = last.keeper;
+  const me = db?.user ? `${db.user.name} ${db.user.role}`.trim() : '';
+  if (me || last) $('sKeeper').value = me || last.keeper;
   DAY_CHECKS.forEach(c => syncCheckRow(c.k));
   sf.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
   $('sampleError').hidden = true;
@@ -917,7 +919,7 @@ function renderSummary() {
   $('sumHealth').innerHTML = `${staff.length}<small>명 관리 중</small>`;
   $('sumHealthChips').innerHTML = (expired ? `<span class="chip chip-danger">만료 ${expired}명</span> ` : '')
     + (soon ? `<span class="chip chip-warn">30일 안 만료 ${soon}명</span> ` : '')
-    + (!expired && !soon ? '<span class="chip chip-ok">모두 유효</span> ' : '')
+    + (!staff.length ? '<span class="chip chip-none">등록된 보건증 없음</span> ' : !expired && !soon ? '<span class="chip chip-ok">모두 유효</span> ' : '')
     + (noFile ? `<span class="chip chip-none">파일 없음 ${noFile}명</span>` : '');
 
   if ($('p3hint')) $('p3hint').innerHTML = expired || soon
@@ -937,6 +939,7 @@ document.addEventListener('click', e => {
 document.querySelector('.nav [aria-current="page"]').scrollIntoView({ block: 'nearest', inline: 'center' });
 (async () => {
   db = await window.HygieneDB.ready();
+  if (!window.HygieneCommon.guard(db, $('saveModeNote'))) return;
   try {
     const data = await db.load();
     if (db.mode === 'local' && data.empty) { Object.assign(data, seed()); await db.seed(data).catch(() => {}); }
