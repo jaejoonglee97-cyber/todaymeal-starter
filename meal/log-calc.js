@@ -112,6 +112,7 @@
       if (e.score !== null && e.score !== "" && e.score !== undefined && isFinite(Number(e.score))) scores.push(Number(e.score));
     });
     out.rate = { times: U.pct(out.total.times, out.target.count), people: U.pct(out.total.people, out.target.people) };
+    out.pace = pace(date);
     if (scores.length) out.score = Math.round(scores.reduce(function (a, b) { return a + b; }, 0) / scores.length * 10) / 10;
     return out;
   }

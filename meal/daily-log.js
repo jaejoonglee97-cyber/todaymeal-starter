@@ -343,7 +343,7 @@
     var survey = kind === "survey", e = L.ev, x = ML.rateChip(st.rate.times, st.pace);
     panel.innerHTML =
       "<div class='card'><div class='card-head'><div><h2 class='card-title'>" + h(st.name) + " 실적 (" + h(from.slice(0, 4)) + " 회계연도)</h2>" +
-        "<p class='help'>적은 기록은 그날 실비 경로식당 일지의 일계·월계·누계에 자동으로 들어가요. 목표는 기관 설정 → 운영일지에서 바꿔요.</p></div>" + chip(x.cls, x.text) + "</div>" +
+        "<p class='help'>적은 기록은 그날 실비 경로식당형 일지의 일계·월계·누계에 자동으로 들어가요. 목표는 기관 설정 → 운영일지에서 바꿔요.</p></div>" + chip(x.cls, x.text) + "</div>" +
         "<dl class='kpis'>" +
           "<div><dt class='label'>연간 목표</dt><dd>" + both({ times: st.target.count, people: st.target.people }) + "</dd></div>" +
           "<div><dt class='label'>이번 달</dt><dd>" + both(st.month) + "</dd></div>" +
