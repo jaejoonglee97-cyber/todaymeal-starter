@@ -1074,7 +1074,7 @@ function viewDash() {
       ${stat('대기', cnt('대기'), '명', '적격 결정 후 자리를 기다려요')}
       ${stat('선정절차 진행', cnt('신청'), '명', '신청 ~ 적격여부 결정', '#process')}
       ${stat('이번 달 종결', endedM, '명', `${+THIS_YM.slice(5)}월 종결 처리`)}
-      ${stat('오늘 출석·수령', tot ? Math.round(o / tot * 100) : 0, '%', tot ? `${o}명 체크 · 결석 ${x}명 · 미체크 ${tot - o - x}명` : '오늘은 운영일이 아니에요', '#check')}
+      ${stat('오늘 출석·수령', tot ? Math.round(o / tot * 100) : 0, '%', tot ? `${o}명 체크 · 결석 ${x}명 · 미체크 ${tot - o - x}명` : svcs.some(svc => isOp(svc, TODAY)) ? '오늘 체크할 이용자가 없어요' : '오늘은 운영일이 아니에요', '#check')}
     </div>
   </section>
 
