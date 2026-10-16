@@ -9,15 +9,19 @@
 (function () {
   "use strict";
 
-  /* ===== 기관 설정 ===== */
-  var ORG = TodayMeal.org();
+  /* ===== 기관 설정 (Supabase 를 쓰면 로그인 뒤 org_settings 에서 읽어요) ===== */
+  var ORG, LINES, LIMIT_RATE, EXCEPTIONS, EVIDENCE, DUE_DAY, FUNDS, STORAGE_KEY;
   var S = function (k) { return TodayMeal.setting("budget." + k); };
-  var LINES = (S("lines") || []).filter(function (l) { return l.name; });
-  var LIMIT_RATE = Number(S("limitRate")) || 0;
-  var EXCEPTIONS = (S("exceptions") || []).map(function (x) { return x.name; }).filter(Boolean);
-  var EVIDENCE = (S("evidence") || []).map(function (x) { return x.name; }).filter(Boolean);
-  var DUE_DAY = Number(S("dueDay")) || 10;
-  var FUNDS = ORG.funds || [];
+  function loadConfig() {
+    ORG = TodayMeal.org();
+    LINES = (S("lines") || []).filter(function (l) { return l.name; });
+    LIMIT_RATE = Number(S("limitRate")) || 0;
+    EXCEPTIONS = (S("exceptions") || []).map(function (x) { return x.name; }).filter(Boolean);
+    EVIDENCE = (S("evidence") || []).map(function (x) { return x.name; }).filter(Boolean);
+    DUE_DAY = Number(S("dueDay")) || 10;
+    FUNDS = ORG.funds || [];
+    STORAGE_KEY = "todaymeal.budget.v6." + ORG.id;
+  }
   var SIMPLE_RECEIPT = "간이영수증";
   var CARD_SLIP = "카드매출전표";
   var STATEMENT = "거래명세서";
@@ -34,7 +38,6 @@
     { key: "therapeutic", name: "치료식", col: "therapeutic", group: "base", inspect: "식자재구매", photo: true },
     { key: "labor", name: "인건비", col: "nonfood", group: "base" }
   ];
-  var STORAGE_KEY = "todaymeal.budget.v6." + ORG.id;
 
   /* ===== 예시 자료 (가짜) ===== */
   function seed() {
@@ -119,12 +122,103 @@
     };
   }
 
-  /* ===== 저장 ===== */
-  var state = (function () {
+  /* ===== 저장 =====
+   * 로컬: 이 브라우저(localStorage)에 통째로 저장
+   * Supabase: 바뀐 기록 한 줄씩 저장 (supabase/migrations/20261016000002_budget.sql 의 표)
+   */
+  var DB = TodayMeal.db;
+  var REMOTE = !!(DB && DB.isRemote());
+  var ORG_ID = null;   // Supabase 에서 쓰는 기관 id (로그인한 직원의 기관)
+  var MY_ROLE = null;
+  var state = null;
+
+  function loadLocal() {
     try { var raw = localStorage.getItem(STORAGE_KEY); if (raw) return JSON.parse(raw); } catch (e) { /* 무시 */ }
     return seed();
+  }
+  function saveLocal() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* 무시 */ } }
+
+  // 화면 값 ↔ DB 칸 (영문 약속어)
+  var PAY = { "체크카드": "check_card", "현금": "cash", "계좌이체": "transfer", "기타 카드": "other_card" };
+  var PAY_BACK = {}; Object.keys(PAY).forEach(function (k) { PAY_BACK[PAY[k]] = k; });
+  var nul = function (v) { return v === "" || v === undefined ? null : v; };
+  var MAP = {
+    expenseToRow: function (e) {
+      return { id: e.id, org_id: ORG_ID, withdraw_date: e.withdrawDate, pay_date: nul(e.payDate), line_id: e.line, fund: e.fund, category: e.cat,
+        amount: n(e.amount), purpose: e.purpose, payee: e.payee, detail: e.detail, pay_method: PAY[e.payMethod] || "check_card",
+        ex_reason: nul(e.exReason), ex_proof: !!e.exProof, ex_reported: nul(e.exReported), inspected: !!e.inspected, photo: !!e.photo,
+        evidence: e.evidence || [], itemized: !!e.itemized, simple_submitted: nul(e.simpleSubmitted), simple_approved: nul(e.simpleApproved), note: nul(e.note) };
+    },
+    rowToExpense: function (r) {
+      return { id: r.id, withdrawDate: r.withdraw_date, payDate: r.pay_date || "", line: r.line_id, fund: r.fund, cat: r.category, amount: n(r.amount),
+        purpose: r.purpose, payee: r.payee, detail: r.detail, payMethod: PAY_BACK[r.pay_method] || "체크카드", exReason: r.ex_reason || "", exProof: r.ex_proof,
+        exReported: r.ex_reported || "", inspected: r.inspected, photo: r.photo, evidence: r.evidence || [], itemized: r.itemized,
+        simpleSubmitted: r.simple_submitted || "", simpleApproved: r.simple_approved || "", note: r.note || "" };
+    },
+    receiptToRow: function (x) { return { id: x.id, org_id: ORG_ID, received_date: x.date, line_id: x.line, fund: x.fund, kind: x.kind, amount: n(x.amount), note: nul(x.note) }; },
+    rowToReceipt: function (r) { return { id: r.id, date: r.received_date, line: r.line_id, fund: r.fund, kind: r.kind, amount: n(r.amount), note: r.note || "" }; },
+    peopleKeys: { served: "served", totalDays: "total_days", servedDays: "served_days", substitute: "substitute_days", monthTotal: "month_total", selfPaid: "self_paid" }
+  };
+
+  function loadRemote() {
+    var q = { org_id: "eq." + ORG_ID };
+    return Promise.all([
+      DB.select("budget_expenses", Object.assign({ order: "withdraw_date" }, q)),
+      DB.select("budget_receipts", Object.assign({ order: "received_date" }, q)),
+      DB.select("budget_openings", q), DB.select("budget_quarter_lines", q), DB.select("budget_people", q)
+    ]).then(function (r) {
+      var st = { expenses: r[0].map(MAP.rowToExpense), receipts: r[1].map(MAP.rowToReceipt), people: {}, years: {} };
+      var yd = function (y) { y = String(y); st.years[y] = st.years[y] || { opening: {}, applied: {}, notes: {} }; return st.years[y]; };
+      r[2].forEach(function (o) { yd(o.year).opening[o.line_id] = { base: n(o.base), special: n(o.special), interest: n(o.interest) }; });
+      r[3].forEach(function (o) {
+        var y = yd(o.year), q2 = String(o.quarter);
+        if (o.applied !== null) { y.applied[q2] = y.applied[q2] || {}; y.applied[q2][o.line_id] = o.applied; }
+        if (o.note) { y.notes[q2] = y.notes[q2] || {}; y.notes[q2][o.line_id] = o.note; }
+      });
+      r[4].forEach(function (o) {
+        var k = o.month.slice(0, 7), row = {};
+        Object.keys(MAP.peopleKeys).forEach(function (f) { if (o[MAP.peopleKeys[f]] !== null) row[f] = o[MAP.peopleKeys[f]]; });
+        st.people[k] = st.people[k] || {}; st.people[k][o.line_id] = row;
+      });
+      return st;
+    });
+  }
+
+  // 바뀐 것만 저장. 실패하면 알리고 서버 값으로 다시 그림
+  var persist = (function () {
+    function remote(p) {
+      return p.then(function () { toast("저장했어요."); }).catch(function (e) {
+        toast("저장하지 못했어요. " + e.message);
+        return loadRemote().then(function (st) { state = st; renderAll(); });
+      });
+    }
+    function local() { saveLocal(); toast("저장했어요."); return Promise.resolve(); }
+    return {
+      expense: function (e) { return REMOTE ? remote(DB.upsert("budget_expenses", MAP.expenseToRow(e), "id")) : local(); },
+      expenseDeleted: function (id) { return REMOTE ? remote(DB.remove("budget_expenses", { id: "eq." + id })) : local(); },
+      receipt: function (x) { return REMOTE ? remote(DB.upsert("budget_receipts", MAP.receiptToRow(x), "id")) : local(); },
+      receiptDeleted: function (id) { return REMOTE ? remote(DB.remove("budget_receipts", { id: "eq." + id })) : local(); },
+      opening: function (year, lineId) {
+        if (!REMOTE) return local();
+        var o = (state.years[String(year)].opening[lineId]) || {};
+        return remote(DB.upsert("budget_openings", { org_id: ORG_ID, year: year, line_id: lineId, base: n(o.base), special: n(o.special), interest: n(o.interest) }, "org_id,year,line_id"));
+      },
+      quarterLine: function (year, quarter, lineId) {
+        if (!REMOTE) return local();
+        var y = state.years[String(year)], q = String(quarter);
+        var applied = y.applied[q] && y.applied[q][lineId], note = y.notes[q] && y.notes[q][lineId];
+        return remote(DB.upsert("budget_quarter_lines", { org_id: ORG_ID, year: year, quarter: quarter, line_id: lineId,
+          applied: applied === undefined ? null : applied, note: nul(note) }, "org_id,year,quarter,line_id"));
+      },
+      people: function (ymKey, lineId) {
+        if (!REMOTE) return local();
+        var p = (state.people[ymKey] || {})[lineId] || {}, row = { org_id: ORG_ID, month: ymKey + "-01", line_id: lineId };
+        Object.keys(MAP.peopleKeys).forEach(function (f) { row[MAP.peopleKeys[f]] = p[f] === undefined ? null : p[f]; });
+        return remote(DB.upsert("budget_people", row, "org_id,month,line_id"));
+      }
+    };
   })();
-  function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* 무시 */ } }
+  function newId(prefix) { return REMOTE ? DB.uuid() : uid(prefix); }
 
   /* ===== 도우미 ===== */
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -145,11 +239,12 @@
   function toast(msg) { var t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 3000); }
 
   /* ===== 기간 ===== */
-  var period = (function () {
+  var period;
+  function startPeriod() {
     var d = new Date(), y = d.getFullYear(), m = d.getMonth() + 1, q = Math.ceil(m / 3);
     if (S("showPrevQuarter") !== false && m % 3 === 1) { q -= 1; if (q === 0) { q = 4; y -= 1; } }
     return { year: y, quarter: q, month: q * 3 - 2 };
-  })();
+  }
   function range(y, m1, m2) { return { start: y + "-" + pad(m1) + "-01", end: y + "-" + pad(m2) + "-" + pad(new Date(y, m2, 0).getDate()) }; }
   function qRange() { return range(period.year, period.quarter * 3 - 2, period.quarter * 3); }
   function mRange(m) { return range(period.year, m, m); }
@@ -314,6 +409,7 @@
         }).join("") + "</tr>";
       }).join("") + "</tbody></table></div></div>";
     $("#receipts-body").innerHTML = rcHtml + peopleHtml + openHtml;
+    lockForViewer($("#receipts-body"));
   }
 
   /* ===== 월별 정산서 ===== */
@@ -409,6 +505,7 @@
     $("#quarter-body").innerHTML = limHtml +
       "<div class='card table-card'><div class='card-head'><div><p class='help'>기관명: " + h(ORG.name) + " · (단위: 원)</p></div></div>" +
       "<div class='table-wrap'><table class='data-table form-table'>" + head + "<tbody>" + body + tot + "</tbody></table></div></div>";
+    lockForViewer($("#quarter-body"));
   }
 
   /* ===== 엑셀 ===== */
@@ -483,6 +580,17 @@
     toast("분기 정산서·월별 정산서·지출 내역을 한 파일로 내려받았어요.");
   }
 
+  // '보기만' 권한은 입력 칸을 잠가요 (저장은 서버 권한으로도 막혀 있어요)
+  function lockForViewer(root) {
+    if (MY_ROLE !== "viewer") return;
+    $$("input, select, button[data-edit-receipt]", root).forEach(function (x) { x.disabled = true; });
+  }
+  function lockDialog(form) {
+    var ro = MY_ROLE === "viewer";
+    $$("input, select", form).forEach(function (x) { x.disabled = ro; });
+    $$("button[type=submit], [id^=btn-del]", form).forEach(function (x) { x.hidden = ro || x.hidden; });
+  }
+
   /* ===== 그리기 ===== */
   function renderAll() { renderSummary(); renderLedger(); renderReceipts(); renderMonthly(); renderQuarter(); }
   var TABS = ["ledger", "receipts", "monthly", "quarter"];
@@ -523,6 +631,7 @@
     $("#dlg-expense-title").textContent = e ? "지출 기록 고치기" : "지출 기록";
     var del = $("#btn-del-expense"); del.hidden = !e; del.textContent = "지출 삭제"; delArmed = false;
     syncExpenseForm();
+    lockDialog(f);
     $("#dlg-expense").showModal();
   }
   function saveExpense(ev) {
@@ -537,7 +646,7 @@
       $("#expense-error").textContent = "통장 출금일이 지급 일시보다 빨라요. 날짜를 확인해 주세요."; f.withdrawDate.focus(); return;
     }
     var data = {
-      id: f.id.value || uid("e"), withdrawDate: f.withdrawDate.value, payDate: f.payDate.value, line: f.line.value, fund: f.fund.value, cat: f.cat.value,
+      id: f.id.value || newId("e"), withdrawDate: f.withdrawDate.value, payDate: f.payDate.value, line: f.line.value, fund: f.fund.value, cat: f.cat.value,
       amount: Math.round(n(f.amount.value)), purpose: f.purpose.value.trim(), payee: f.payee.value.trim(), detail: f.detail.value.trim(), payMethod: f.payMethod.value,
       exReason: f.exReason.value, exProof: f.exProof.checked, exReported: f.exReported.value,
       inspected: f.inspected.checked, photo: f.photo.checked, itemized: f.itemized.checked,
@@ -546,9 +655,9 @@
     };
     var i = state.expenses.findIndex(function (x) { return x.id === data.id; });
     if (i >= 0) state.expenses[i] = data; else state.expenses.push(data);
-    save(); $("#dlg-expense").close(); renderAll();
+    $("#dlg-expense").close(); renderAll();
     var is = issues(data);
-    toast(is.length ? "저장했어요. 확인할 점: " + is.join(", ") : "저장했어요.");
+    persist.expense(data).then(function () { if (is.length) toast("저장했어요. 확인할 점: " + is.join(", ")); });
   }
 
   /* ===== 교부 기록 창 ===== */
@@ -562,21 +671,45 @@
     f.amount.value = x ? x.amount : ""; f.note.value = x ? x.note : "";
     $("#dlg-receipt-title").textContent = x ? "교부 기록 고치기" : "교부 기록";
     var del = $("#btn-del-receipt"); del.hidden = !x; del.textContent = "삭제"; rDelArmed = false;
+    lockDialog(f);
     $("#dlg-receipt").showModal();
   }
   function saveReceipt(ev) {
     ev.preventDefault();
     var f = $("#form-receipt");
     if (!f.date.value || !(n(f.amount.value) > 0)) { $("#receipt-error").textContent = "입금일과 금액을 적어 주세요."; return; }
-    var data = { id: f.id.value || uid("r"), date: f.date.value, line: f.line.value, fund: f.fund.value, kind: f.kind.value, amount: Math.round(n(f.amount.value)), note: f.note.value.trim() };
+    var data = { id: f.id.value || newId("r"), date: f.date.value, line: f.line.value, fund: f.fund.value, kind: f.kind.value, amount: Math.round(n(f.amount.value)), note: f.note.value.trim() };
     var i = state.receipts.findIndex(function (x) { return x.id === data.id; });
     if (i >= 0) state.receipts[i] = data; else state.receipts.push(data);
-    save(); $("#dlg-receipt").close(); renderAll(); toast("교부 기록을 저장했어요.");
+    $("#dlg-receipt").close(); renderAll(); persist.receipt(data);
   }
 
   /* ===== 시작 ===== */
-  function init() {
+  // Supabase: 로그인 → 내 기관 → 기관 설정 → 예산 기록 / 로컬: 바로 시작
+  function boot() {
+    if (!REMOTE) { loadConfig(); state = loadLocal(); return Promise.resolve("이 브라우저에만 저장 중"); }
+    $("#ledger-table").innerHTML = "<tbody><tr><td class='empty'>Supabase 에서 불러오는 중이에요…</td></tr></tbody>";
+    return DB.ensureSession().then(function () { return DB.myOrgs(); }).then(function (orgs) {
+      if (!orgs.length) throw new Error("이 계정이 속한 기관이 없어요. 기관 관리자에게 직원 등록을 부탁해 주세요.");
+      var mine = orgs.filter(function (o) { return o.org_id === TodayMeal.currentId(); })[0] || orgs[0];
+      ORG_ID = mine.org_id; MY_ROLE = mine.role;
+      return DB.loadSettings(ORG_ID).then(function (st) {
+        if (mine.orgs && mine.orgs.name && !(st.org && st.org.name)) { st.org = st.org || {}; st.org.name = mine.orgs.name; }
+        TodayMeal.useSettings(st);
+        loadConfig();
+        if (mine.orgs && mine.orgs.name) ORG = Object.assign({}, ORG, { name: (st.org && st.org.name) || mine.orgs.name });
+        return loadRemote();
+      }).then(function (st) {
+        state = st;
+        return ["Supabase 연결", mine.display_name, { admin: "기관 관리자", staff: "담당자", viewer: "보기만" }[MY_ROLE]].filter(Boolean).join(" · ");
+      });
+    });
+  }
+  function init(dbState) {
+    period = startPeriod();
     $("#org-name").textContent = ORG.name;
+    $("#db-state").textContent = dbState;
+    if (MY_ROLE === "viewer") $$("[data-act=add-expense],[data-act=add-receipt]").forEach(function (b) { b.hidden = true; });
     var years = {}; years[new Date().getFullYear()] = 1; years[period.year] = 1;
     Object.keys(state.years).forEach(function (y) { years[y] = 1; });
     $("#sel-year").innerHTML = Object.keys(years).sort().map(function (y) { return "<option value='" + y + "'" + (Number(y) === period.year ? " selected" : "") + ">" + y + "년</option>"; }).join("");
@@ -616,20 +749,27 @@
     // 표 안에서 바로 적는 칸 (인원·이월액·비고)
     document.addEventListener("change", function (e) {
       var t = e.target, yd = yearData(), q = String(period.quarter);
+      var done;
       if (t.hasAttribute("data-people")) {
         var p = t.getAttribute("data-people").split("|"), key = ym(peopleMonth);
         state.people[key] = state.people[key] || {}; state.people[key][p[0]] = state.people[key][p[0]] || {};
         state.people[key][p[0]][p[1]] = t.value === "" ? undefined : n(t.value);
+        done = persist.people(key, p[0]);
       } else if (t.hasAttribute("data-applied")) {
-        yd.applied[q] = yd.applied[q] || {}; yd.applied[q][t.getAttribute("data-applied")] = t.value === "" ? undefined : n(t.value);
+        var al = t.getAttribute("data-applied");
+        yd.applied[q] = yd.applied[q] || {}; yd.applied[q][al] = t.value === "" ? undefined : n(t.value);
+        done = persist.quarterLine(period.year, period.quarter, al);
       } else if (t.hasAttribute("data-opening")) {
         var o = t.getAttribute("data-opening").split("|");
         yd.opening[o[0]] = yd.opening[o[0]] || {}; yd.opening[o[0]][o[1]] = n(t.value);
+        done = persist.opening(period.year, o[0]);
       } else if (t.hasAttribute("data-note")) {
-        yd.notes[q] = yd.notes[q] || {}; yd.notes[q][t.getAttribute("data-note")] = t.value.trim();
+        var nl = t.getAttribute("data-note");
+        yd.notes[q] = yd.notes[q] || {}; yd.notes[q][nl] = t.value.trim();
+        done = persist.quarterLine(period.year, period.quarter, nl);
       } else return;
-      save(); renderSummary(); renderMonthly(); renderQuarter();
-      toast("저장했어요.");
+      void done;
+      renderSummary(); renderMonthly(); renderQuarter();
     });
 
     var fe = $("#form-expense");
@@ -639,23 +779,28 @@
     $("#btn-del-expense").addEventListener("click", function () {
       if (!delArmed) { delArmed = true; this.textContent = "한 번 더 누르면 지워져요"; return; }
       var id = fe.id.value; state.expenses = state.expenses.filter(function (x) { return x.id !== id; });
-      save(); $("#dlg-expense").close(); renderAll(); toast("지출을 지웠어요.");
+      $("#dlg-expense").close(); renderAll(); persist.expenseDeleted(id);
     });
     $("#btn-del-receipt").addEventListener("click", function () {
       if (!rDelArmed) { rDelArmed = true; this.textContent = "한 번 더 누르면 지워져요"; return; }
       var id = $("#form-receipt").id.value; state.receipts = state.receipts.filter(function (x) { return x.id !== id; });
-      save(); $("#dlg-receipt").close(); renderAll(); toast("교부 기록을 지웠어요.");
+      $("#dlg-receipt").close(); renderAll(); persist.receiptDeleted(id);
     });
     $("#btn-export").addEventListener("click", exportQuarter);
     var resetArmed = false;
     $("#btn-reset").addEventListener("click", function () {
       if (!resetArmed) { resetArmed = true; this.textContent = "한 번 더 누르면 입력한 내용이 지워져요"; return; }
-      resetArmed = false; this.textContent = "예시 데이터로 되돌리기"; state = seed(); save(); renderAll();
+      resetArmed = false; this.textContent = "예시 데이터로 되돌리기"; state = seed(); saveLocal(); renderAll();
     });
+    // Supabase 를 쓸 때는 예시 데이터로 되돌리기를 숨겨요 (실제 기록이 지워지면 안 되니까요)
+    $("#btn-reset").closest(".reset-row").hidden = REMOTE;
 
     if (!LINES.length) toast("기관 설정 ‘예산·보고’에서 정산서 사업 구분을 먼저 정해 주세요.");
     renderAll();
   }
 
-  init();
+  boot().then(init).catch(function (e) {
+    $("#ledger-table").innerHTML = "<tbody><tr><td class='empty'>" + h(e.message) + "</td></tr></tbody>";
+    toast(e.message);
+  });
 })();
