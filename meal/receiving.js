@@ -17,6 +17,9 @@
   var TABS = [["photos", "입고 사진"], ["invoice", "거래내역서 검수"], ["history", "검수 기록"]];
   var STATUS = [["ok", "적합", "chip-ok"], ["warn", "확인 필요", "chip-warn"], ["bad", "부적합", "chip-danger"]];
   var STORAGE = [["", "보관 방법"], ["chilled", "냉장"], ["frozen", "냉동"], ["room", "실온"]];
+  var OKBAD = [["", "-"], ["ok", "적합"], ["bad", "부적합"]];           // 포장·품질 상태 (업체 검수서 칸)
+  var GRADE = [["good", "양호"], ["fair", "미흡"], ["bad", "불량"]];   // 검수시설·배송차량 청소 상태
+  var VEHICLE = { chilled: 10, frozen: -18 };                           // 양식에 차량 기준이 없을 때
   var PER_PAGE = 6;           // 입고 사진 인쇄: A4 한 장에 6장
   var TODAY = U.today();      // 주소의 ?date= 는 고른 날짜로도 쓰여서, 처음 연 날을 '오늘'로 기억해요
 
@@ -285,8 +288,18 @@
 
   /* ═════════ 2. 거래내역서 검수 ═════════ */
   function newForm() {
-    // 검수자는 기관 설정(입고·검수 → 기본 검수자, 없으면 식단표 영양사)으로 먼저 채워요
-    return { id: null, date: st.date, program: st.program || firstProgram(), vendor: "", inspector: U.inspector(), fileName: "", items: [], savedAt: "" };
+    // 검수자는 기관 설정(입고·검수 → 기본 검수자, 없으면 식단표 영양사), 업체는 기관 설정 업체 목록의 첫 줄로 먼저 채워요
+    var v = U.vendors()[0];
+    return { id: null, date: st.date, program: st.program || firstProgram(), vendor: v ? v.name : "", format: v ? v.format : "auto", site: "",
+      inspector: U.inspector(), fileName: "", items: [], checks: blankChecks(), savedAt: "" };
+  }
+  function blankChecks() { return { facility: "", vehicle: "", vehicleChilled: "", vehicleFrozen: "" }; }
+  function fmtOf(key) { var VF = global.VendorFormats; return (VF && (VF.get(key) || VF.get("auto"))) || { key: "auto", name: "자동으로 찾기", accept: ".xlsx,.xls,.csv,.pdf,image/*", guide: [], columns: [] }; }
+  // 특이성 글자 → 칩 (A 금지식재는 빨강, B 주의식재는 노랑, 나머지는 회색)
+  function markChip(mark) {
+    if (!mark) return "";
+    var marks = fmtOf(st.form && st.form.format).marks || {}, label = marks[mark] ? mark + " " + marks[mark] : "특이성 " + mark;
+    return chip(mark === "A" ? "chip-danger" : mark === "B" ? "chip-warn" : "chip-none", label);
   }
   function metaNeeds(name) { var m = str(name).trim() ? S.itemMeta(name) : null; return !!(m && m.needsDate); }
   // 검수 줄: 지난 검수에서 날짜를 적었던 품목이면 '날짜 필요'가 저절로 켜져요 (_auto). 사람이 바꾸면 _touched.
@@ -297,6 +310,7 @@
       name: str(s.name), spec: str(s.spec), qty: val(s.qty), unit: str(s.unit), price: val(s.price), amount: val(s.amount),
       origin: str(s.origin), mfgDate: D.isDate(s.mfgDate) ? s.mfgDate : "", expDate: D.isDate(s.expDate) ? s.expDate : "",
       temp: str(s.temp), storage: str(s.storage) || (meta && meta.storage) || "", status: statusOf(s.status || "ok")[0], note: str(s.note),
+      mark: str(s.mark), pack: s.pack === "ok" || s.pack === "bad" ? s.pack : "", quality: s.quality === "ok" || s.quality === "bad" ? s.quality : "",
       needsDate: !!s.needsDate || need, _auto: !s.needsDate && need, _touched: false
     };
   }
@@ -333,10 +347,16 @@
     S.inspections().forEach(function (x) { var v = str(x.vendor).trim(); if (v && vendors[v] === undefined) vendors[v] = "검수한 적 있는 업체"; });
     panel.innerHTML =
       "<div id='inv-alert' aria-live='polite'></div>" +
+      "<section class='card vendor-card' aria-labelledby='inv-vendor-title'>" +
+        "<div class='card-head'><div><h2 class='card-title' id='inv-vendor-title'>식자재 업체 · 첨부 안내</h2>" +
+        "<p class='help'>업체를 고르면 그 업체 검수서 파일을 어떻게 올리는지 알려 드려요. 업체와 양식은 <a href='" + h(link("settings.html")) + "'>기관 설정 → 입고·검수</a>에서 바꿔요.</p></div></div>" +
+        "<div class='vendor-body'><label class='field vendor-pick'>식자재 업체<select class='input' id='inv-vendor-pick'></select></label>" +
+        "<div class='vendor-guide' id='inv-guide' aria-live='polite'></div></div>" +
+      "</section>" +
       "<div class='inv-top'>" +
         "<section class='card inv-upload' aria-labelledby='inv-upload-title'>" +
           "<div class='card-head'><div><h2 class='card-title' id='inv-upload-title'>거래내역서 올리기</h2>" +
-          "<p class='help'>엑셀(.xlsx)·CSV·PDF·사진을 올리면 품목·규격·수량 칸을 찾아 아래 표를 채워요.</p></div></div>" +
+          "<p class='help' id='inv-upload-help'>엑셀(.xlsx·.xls)·CSV·PDF·사진을 올리면 품목·규격·수량 칸을 찾아 아래 표를 채워요.</p></div></div>" +
           "<div id='inv-picker'></div>" +
           "<div class='parse-state' id='inv-parse' aria-live='polite'></div>" +
         "</section>" +
@@ -360,23 +380,88 @@
         "<div class='card-head'><div><h2 class='card-title' id='inv-items-title'>검수 품목</h2><p class='chip-row' id='inv-counts'></p></div></div>" +
         "<p class='help insp-help'>날짜를 확인할 품목은 노란 줄로 보여요. 제조일자나 소비기한을 적으면 ‘날짜 확인됨’으로 바뀌어요.</p>" +
         "<div class='table-wrap insp-wrap'><table class='data-table insp-table'>" +
-          "<colgroup><col class='w-name'><col class='w-spec'><col class='w-qty'><col class='w-origin'><col class='w-date'><col class='w-date'><col class='w-temp'><col class='w-status'><col class='w-note'><col class='w-del'></colgroup>" +
-          "<thead><tr><th scope='col'>품목</th><th scope='col'>규격</th><th scope='col'>수량·단위</th><th scope='col'>원산지</th><th scope='col'>제조일자</th>" +
-          "<th scope='col'>소비기한</th><th scope='col'>온도</th><th scope='col'>상태</th><th scope='col'>비고</th><th scope='col'><span class='visually-hidden'>줄 지우기</span></th></tr></thead>" +
+          "<colgroup><col class='w-name'><col class='w-spec'><col class='w-qty'><col class='w-check'><col class='w-check'><col class='w-origin'><col class='w-date'><col class='w-date'><col class='w-temp'><col class='w-status'><col class='w-note'><col class='w-del'></colgroup>" +
+          "<thead><tr><th scope='col'>품목</th><th scope='col'>규격</th><th scope='col'>수량·단위</th><th scope='col'>포장 상태</th><th scope='col'>품질 상태</th><th scope='col'>원산지</th><th scope='col'>제조일자</th>" +
+          "<th scope='col'>소비기한</th><th scope='col'>온도</th><th scope='col'>상태</th><th scope='col'>조치사항·비고</th><th scope='col'><span class='visually-hidden'>줄 지우기</span></th></tr></thead>" +
           "<tbody id='inv-rows'></tbody></table></div>" +
         "<p class='empty' id='inv-empty' hidden>아직 품목이 없어요. 거래내역서를 올리거나 ‘줄 추가’를 눌러 직접 적어 주세요.</p>" +
         "<div class='table-foot'>" +
           "<button type='button' class='btn btn-line' data-act='add-row'>" + icon("plus", 20) + "줄 추가</button>" +
           "<button type='button' class='btn btn-line' data-act='new-insp'>새 검수 시작</button>" +
         "</div>" +
+      "</section>" +
+      "<section class='card checks-card' aria-labelledby='inv-checks-title'>" +
+        "<div class='card-head'><div><h2 class='card-title' id='inv-checks-title'>검수 시설 · 배송 차량</h2>" +
+        "<p class='help'>업체 검수서 아래쪽 칸이에요. 인쇄할 때 함께 나와요.</p></div></div>" +
+        "<div class='checks-grid'>" +
+          gradeField("facility", "검수시설 청소·소독 상태", "파렛트·검수대·검수장·중심온도계") +
+          gradeField("vehicle", "배송차량 내부 청소 상태", "") +
+          "<div class='field-wrap'><p class='label'>배송차량 온도</p><div class='vehicle-temps'>" +
+            "<label class='field'>냉장<span class='unit'><input class='input' data-check='vehicleChilled' inputmode='decimal' autocomplete='off'><span>℃</span></span><span class='vt-chip' data-chip='vehicleChilled'></span></label>" +
+            "<label class='field'>냉동<span class='unit'><input class='input' data-check='vehicleFrozen' inputmode='decimal' autocomplete='off'><span>℃</span></span><span class='vt-chip' data-chip='vehicleFrozen'></span></label>" +
+          "</div><p class='help' id='vehicle-rule'></p></div>" +
+        "</div>" +
       "</section>";
+    renderVendor();
+    updateInvoice();
+  }
+  function gradeField(k, label, sub) {
+    return "<fieldset class='fs'><legend class='label'>" + h(label) + (sub ? " <span class='help'>(" + h(sub) + ")</span>" : "") + "</legend><div class='check-row'>" +
+      GRADE.map(function (g) {
+        return "<label class='radio'><input type='radio' name='chk-" + k + "' value='" + g[0] + "' data-check='" + k + "'><span>" + g[1] + "</span></label>";
+      }).join("") + "</div></fieldset>";
+  }
+  // 업체 고르기 · 첨부 안내 · 올리기 상자 (고른 업체의 검수서 양식에 맞춰요)
+  function renderVendor() {
+    var sel = $("#inv-vendor-pick");
+    if (!sel) return;
+    var list = U.vendors(), f = st.form, at = -1;
+    list.forEach(function (v, i) { if (at < 0 && v.name === str(f.vendor).trim()) at = i; });
+    sel.innerHTML = list.map(function (v, i) {
+      return "<option value='" + i + "'" + (i === at ? " selected" : "") + ">" + h(v.name) + " · " + h(fmtOf(v.format).name) + "</option>";
+    }).join("") + "<option value='other'" + (at < 0 ? " selected" : "") + ">목록에 없는 업체 (자동으로 찾기)</option>";
+    var fmt = fmtOf(f.format);
+    var steps = (fmt.guide || []).map(function (t) { return "<li>" + h(t) + "</li>"; }).join("");
+    var cols = (fmt.columns || []).map(function (c) { return chip("chip-none", c); }).join(" ");
+    var marks = fmt.marks ? Object.keys(fmt.marks).map(function (k) { return k + " " + fmt.marks[k]; }).join(" · ") : "";
+    $("#inv-guide").innerHTML =
+      "<p class='guide-file'>" + icon("file", 20) + "<span>첨부할 파일: <b>" + h(fmt.fileLabel || "거래명세서 파일") + "</b></span></p>" +
+      (steps ? "<ol class='guide-steps'>" + steps + "</ol>" : "") +
+      (cols ? "<p class='help'>이런 칸이 있는 파일이에요</p><p class='chip-row'>" + cols + "</p>" : "") +
+      (marks ? "<p class='help'>특이성 표시: " + h(marks) + "</p>" : "") +
+      (list.length ? "" : "<p class='help'>기관 설정에 식자재 업체가 없어요. 올해 계약한 업체를 넣어 주세요.</p>");
+    var hasImage = /image/.test(fmt.accept || "");
+    $("#inv-upload-help").textContent = fmt.key === "auto" ? "엑셀(.xlsx·.xls)·CSV·PDF·사진을 올리면 품목·규격·수량 칸을 찾아 아래 표를 채워요."
+      : (f.vendor || fmt.vendor) + "에서 받은 " + fmt.fileLabel + "을 올리면 그 양식대로 아래 표를 채워요.";
     U.photoPicker($("#inv-picker"), {
-      title: "거래내역서를 여기로 끌어다 놓아요",
-      help: "종이 거래내역서는 ‘카메라로 찍기’로 찍어 올릴 수 있어요.",
-      accept: ".xlsx,.csv,.pdf,image/*",
+      title: fmt.key === "auto" ? "거래내역서를 여기로 끌어다 놓아요" : (f.vendor || fmt.vendor) + " 검수서 파일을 여기로 끌어다 놓아요",
+      help: hasImage ? "종이 거래내역서는 ‘카메라로 찍기’로 찍어 올릴 수 있어요." : "받은 파일을 고치지 말고 그대로 올려요.",
+      accept: fmt.accept || ".xlsx,.xls,.csv,.pdf,image/*",
+      camera: hasImage,
+      multiple: false,
       onFiles: onInvoiceFiles
     });
-    updateInvoice();
+    var vl = vehicleLimits();
+    $("#vehicle-rule").textContent = "기준: 냉장차량 " + vl.chilled + "℃ 이하, 냉동차량 " + vl.frozen + "℃ 이하";
+  }
+  function vehicleLimits() { return fmtOf(st.form.format).vehicle || VEHICLE; }
+  // 시설·차량 확인 칸에 값 채우기
+  function updateChecks() {
+    var ck = st.form.checks || (st.form.checks = blankChecks());
+    $$("[data-check]").forEach(function (el) {
+      var k = el.getAttribute("data-check");
+      if (el.type === "radio") el.checked = ck[k] === el.value;
+      else if (el.value !== str(ck[k])) el.value = str(ck[k]);
+    });
+    refreshVehicleChips();
+  }
+  function refreshVehicleChips() {
+    var ck = st.form.checks || {}, vl = vehicleLimits();
+    [["vehicleChilled", vl.chilled], ["vehicleFrozen", vl.frozen]].forEach(function (x) {
+      var el = $("[data-chip='" + x[0] + "']"), m = /-?\d+(\.\d+)?/.exec(str(ck[x[0]]));
+      if (!el) return;
+      el.innerHTML = !m ? "" : Number(m[0]) > x[1] ? chip("chip-warn", "기준 " + x[1] + "℃ 넘음") : chip("chip-ok", "기준 " + x[1] + "℃ 이하");
+    });
   }
   // 값만 다시 채워요 (탭 뼈대는 그대로)
   function updateInvoice() {
@@ -394,6 +479,7 @@
     renderParse();
     renderPending();
     renderRows();
+    updateChecks();
   }
   function renderRows(focusSel) {
     var body = $("#inv-rows");
@@ -410,12 +496,13 @@
       return "<input class='input' data-f='" + f + "' value='" + h(r[f]) + "' aria-label='" + h(no + "번 " + label) + "' autocomplete='off'" + (extra || "") + ">";
     };
     return "<tr data-i='" + i + "'" + (missingDate(r) ? " class='is-warn'" : "") + ">" +
-      "<td class='c-name' data-label='품목'>" + inp("name", "품목 이름", " placeholder='품목 이름'") +
+      "<td class='c-name' data-label='품목'>" + (r.mark ? "<span class='mark-chip'>" + markChip(r.mark) + "</span>" : "") + inp("name", "품목 이름", " placeholder='품목 이름'") +
         "<div class='date-flag'><span class='date-chip'>" + dateChip(r) + "</span>" +
         "<label class='check'><input type='checkbox' data-f='needsDate'" + (r.needsDate ? " checked" : "") + "><span class='visually-hidden'>" + no + "번 </span>날짜 필요</label></div>" +
         "<p class='help date-hint'" + (hint ? "" : " hidden") + ">" + h(hint) + "</p></td>" +
       "<td data-label='규격'>" + inp("spec", "규격") + "</td>" +
       "<td data-label='수량·단위'><div class='qty-unit'>" + inp("qty", "수량", " inputmode='decimal'") + inp("unit", "단위", " placeholder='단위'") + "</div></td>" +
+      okBadCell("pack", "포장 상태", r.pack, no) + okBadCell("quality", "품질 상태", r.quality, no) +
       "<td data-label='원산지'>" + inp("origin", "원산지") + "</td>" +
       "<td data-label='제조일자'><input class='input' type='date' data-f='mfgDate' value='" + h(r.mfgDate) + "' aria-label='" + no + "번 제조일자'></td>" +
       "<td data-label='소비기한'><input class='input' type='date' data-f='expDate' value='" + h(r.expDate) + "' aria-label='" + no + "번 소비기한'></td>" +
@@ -425,9 +512,14 @@
         }).join("") + "</select><span class='temp-chip'>" + tempChip(r) + "</span></div></td>" +
       "<td class='c-status' data-label='상태'><select class='input status-select is-" + s[0] + "' data-f='status' aria-label='" + no + "번 상태'>" +
         STATUS.map(function (o) { return "<option value='" + o[0] + "'" + (o[0] === s[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></td>" +
-      "<td class='c-note' data-label='비고'>" + inp("note", "비고") + "</td>" +
+      "<td class='c-note' data-label='조치사항·비고'>" + inp("note", "조치사항·비고") + "</td>" +
       "<td class='c-del'><button type='button' class='icon-btn' data-act='del-row' aria-label='" + no + "번 줄 지우기'>" + icon("trash", 20) + "</button></td>" +
       "</tr>";
+  }
+  // 포장·품질 상태 칸 (업체 검수서의 '포장상태'·'품질상태')
+  function okBadCell(f, label, v, no) {
+    return "<td data-label='" + label + "'><select class='input status-select is-" + (v || "none") + "' data-f='" + f + "' aria-label='" + no + "번 " + label + "'>" +
+      OKBAD.map(function (o) { return "<option value='" + o[0] + "'" + (o[0] === (v || "") ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></td>";
   }
   // 배송 온도 칩: 냉장·냉동을 고르고 온도를 적으면 기관 설정 기준과 견줘요
   function tempChip(r) {
@@ -480,8 +572,8 @@
         "<p class='help'>표는 ‘줄 추가’로 직접 적을 수 있어요.</p>";
       return;
     }
-    var r = p.result, n = r.items.length, html = "<p class='parse-line'>" +
-      (n ? chip("chip-ok", "읽기 완료") + "<span>" + name + "에서 품목 " + n + "개를 읽었어요.</span>"
+    var r = p.result, n = r.items.length, used = r.format && r.format !== "auto" ? fmtOf(r.format) : null, html = "<p class='parse-line'>" +
+      (n ? chip("chip-ok", "읽기 완료") + "<span>" + name + "에서 품목 " + n + "개를 읽었어요." + (used ? " (" + h(used.name) + " 양식)" : "") + "</span>"
         : chip("chip-warn", "확인 필요") + "<span>" + name + "에서 아직 품목을 찾지 못했어요.</span>") + "</p>";
     if (r.warnings && r.warnings.length) {
       html += "<ul class='warn-list'>" + r.warnings.map(function (w) { return "<li>" + chip("chip-warn", "안내") + "<span>" + h(w) + "</span></li>"; }).join("") + "</ul>";
@@ -518,7 +610,7 @@
     st.parse = { state: "busy", fileName: f.name, file: f };
     st.ocr = { state: "idle", pct: 0, msg: "" };
     renderParse();
-    P.parse(f, { date: st.form.date, exclude: exclude() }).then(function (r) {
+    P.parse(f, { date: st.form.date, exclude: exclude(), format: st.form.format }).then(function (r) {
       st.parse = { state: "done", fileName: f.name, file: f, result: r };
       renderParse();
       takeResult(r);
@@ -554,12 +646,17 @@
       f.items = f.items.filter(function (x) { return str(x.name).trim(); }).concat(rows);
       if (!str(f.vendor).trim()) f.vendor = r.vendor || "";
       if (!f.fileName) f.fileName = r.fileName || "";
+      if (r.site && !f.site) f.site = r.site;
     } else {
       st.form = newForm();
       st.form.program = f.program;
       st.form.inspector = f.inspector;
+      st.form.checks = f.checks || blankChecks();
       st.form.date = D.isDate(r.date) ? r.date : f.date;
-      st.form.vendor = r.vendor || "";
+      // 고른 업체와 같은 양식으로 읽었으면 기관이 적은 업체 이름을 그대로 써요 (예: 아워홈 ○○지점)
+      st.form.vendor = r.format && r.format !== "auto" && r.format === f.format && str(f.vendor).trim() ? f.vendor : (r.vendor || f.vendor || "");
+      st.form.format = r.format || f.format || "auto";
+      st.form.site = r.site || "";
       st.form.fileName = r.fileName || "";
       st.form.items = rows;
       U.setQuery({ id: "" });
@@ -604,7 +701,8 @@
       name: str(r.name).trim(), spec: str(r.spec).trim(), qty: num(r.qty), unit: str(r.unit).trim(),
       price: num(r.price), amount: num(r.amount), origin: str(r.origin).trim(),
       mfgDate: r.mfgDate || "", expDate: r.expDate || "", temp: str(r.temp).trim(), storage: str(r.storage),
-      status: statusOf(r.status)[0], note: str(r.note).trim(), needsDate: !!r.needsDate
+      status: statusOf(r.status)[0], note: str(r.note).trim(), needsDate: !!r.needsDate,
+      mark: str(r.mark), pack: r.pack || "", quality: r.quality || ""
     };
   }
   function showFormError(msg, sel) {
@@ -622,7 +720,8 @@
     if (!U.program(f.program)) return showFormError("사업을 골라 주세요.", "[data-form=program]");
     if (!str(f.vendor).trim()) return showFormError("업체명을 적어 주세요.", "[data-form=vendor]");
     if (!items.length) return showFormError("품목을 하나 이상 적어 주세요.", f.items.length ? "#inv-rows [data-f=name]" : "[data-act=add-row]");
-    var rec = { date: f.date, program: f.program, vendor: str(f.vendor).trim(), inspector: str(f.inspector).trim(), fileName: f.fileName || "", items: items.map(cleanRow) };
+    var rec = { date: f.date, program: f.program, vendor: str(f.vendor).trim(), inspector: str(f.inspector).trim(), fileName: f.fileName || "", items: items.map(cleanRow),
+      format: f.format || "auto", site: str(f.site).trim(), checks: f.checks || blankChecks() };
     if (f.id) rec.id = f.id;
     // '날짜 필요'를 일부러 끈 품목은 다음 검수부터 강조하지 않아요
     var unflag = items.filter(function (r) { return r._touched && !r.needsDate && !r.mfgDate && !r.expDate; }).map(function (r) { return str(r.name).trim(); });
@@ -656,7 +755,8 @@
   function loadInspection(id, quiet) {
     var x = S.getInspection(id);
     if (!x || !U.program(x.program)) { if (!quiet) U.toast("검수 기록을 찾지 못했어요"); return false; }
-    st.form = { id: x.id, date: x.date, program: x.program, vendor: str(x.vendor), inspector: str(x.inspector), fileName: str(x.fileName), items: (x.items || []).map(newRow), savedAt: x.savedAt || "" };
+    st.form = { id: x.id, date: x.date, program: x.program, vendor: str(x.vendor), inspector: str(x.inspector), fileName: str(x.fileName), items: (x.items || []).map(newRow), savedAt: x.savedAt || "",
+      format: x.format || (global.VendorFormats ? VendorFormats.guess(x.vendor) : "auto"), site: str(x.site), checks: x.checks || blankChecks() };
     st.dirty = false;
     st.parse = { state: "idle" };
     st.pending = null;
@@ -665,10 +765,34 @@
 
   function onInvoiceInput(e) {
     var el = e.target, k = el.getAttribute("data-form");
+    if (el.id === "inv-vendor-pick") {
+      if (e.type !== "change") return;
+      var v = U.vendors()[Number(el.value)];
+      if (v) { st.form.vendor = v.name; st.form.format = v.format; }
+      else { st.form.format = "auto"; if (U.vendors().some(function (x) { return x.name === str(st.form.vendor).trim(); })) st.form.vendor = ""; }
+      markDirty(); updateFormFields(); renderVendor();
+      U.toast((v ? v.name + " · " : "") + fmtOf(st.form.format).name + " 양식으로 읽어요");
+      return;
+    }
+    var ck = el.getAttribute("data-check");
+    if (ck) {
+      if (el.type === "radio" && !el.checked) return;
+      st.form.checks = st.form.checks || blankChecks();
+      st.form.checks[ck] = el.type !== "radio" && e.type === "change" && /^-?\d+(\.\d+)?$/.test(el.value.trim()) ? el.value.trim() + "℃" : el.value;
+      if (el.type !== "radio" && el.value !== st.form.checks[ck]) el.value = st.form.checks[ck];
+      markDirty(); refreshVehicleChips();
+      return;
+    }
     if (k) {
       st.form[k] = el.value;
       markDirty();
       if (k === "date") renderRows();
+      // 기관 설정에 있는 업체 이름을 적으면 그 업체 양식으로 바꿔요
+      if (k === "vendor") {
+        var hit = U.vendors().filter(function (x) { return x.name === el.value.trim(); })[0];
+        if (hit && hit.format !== st.form.format) { st.form.format = hit.format; renderVendor(); }
+        else if (hit) { var pick = $("#inv-vendor-pick"); if (pick) pick.value = String(U.vendors().indexOf(hit)); }
+      }
       return;
     }
     var f = el.getAttribute("data-f"), tr = el.closest("tr[data-i]");
@@ -684,6 +808,16 @@
       if (mt && mt.storage) { r.storage = mt.storage; tr.querySelector("[data-f=storage]").value = r.storage; }
     }
     if (f === "status") el.className = "input status-select is-" + statusOf(el.value)[0];
+    if (f === "pack" || f === "quality") {
+      el.className = "input status-select is-" + (el.value || "none");
+      // 포장이나 품질이 부적합이면 그 품목은 부적합이에요
+      if (el.value === "bad" && r.status !== "bad" && e.type === "change") {
+        r.status = "bad";
+        var ss = tr.querySelector("[data-f=status]"); ss.value = "bad"; ss.className = "input status-select is-bad";
+        refreshCounts();
+        U.toast((str(r.name).trim() || "이 품목") + " " + (f === "pack" ? "포장" : "품질") + "이 부적합이라 상태를 ‘부적합’으로 바꿨어요");
+      }
+    }
     if (f === "temp" && e.type === "change" && /^-?\d+(\.\d+)?$/.test(el.value.trim())) { r.temp = el.value.trim() + "℃"; el.value = r.temp; }
     if ((f === "temp" || f === "storage") && e.type === "change") checkTemp(tr, r, f);
     markDirty();
@@ -877,7 +1011,7 @@
     inv.addEventListener("change", function (e) {
       var t = e.target;
       // 체크·고르기·날짜·온도는 change 에서 받아요 (글자 칸은 input 에서 이미 받았어요)
-      if (t.type === "checkbox" || t.tagName === "SELECT" || t.type === "date" || t.getAttribute("data-f") === "temp") onInvoiceInput(e);
+      if (t.type === "checkbox" || t.type === "radio" || t.tagName === "SELECT" || t.type === "date" || t.getAttribute("data-f") === "temp" || t.hasAttribute("data-check")) onInvoiceInput(e);
     });
     $("#panel-history").addEventListener("change", function (e) {
       if (e.target.id === "hist-program") { st.hist.program = e.target.value; renderHistory(); var s = $("#hist-program"); if (s) s.focus(); }

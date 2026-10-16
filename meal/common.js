@@ -176,8 +176,14 @@
   }
   // 입고 검수: 업체 목록, 기본 검수자, 배송 온도 기준
   function vendors() {
+    var VF = global.VendorFormats;
     return (setting("receiving.vendors") || []).filter(function (v) { return v && String(v.name || "").trim(); })
-      .map(function (v) { return { name: String(v.name).trim(), items: String(v.items || "").trim() }; });
+      .map(function (v) {
+        var name = String(v.name).trim(), fmt = String(v.format || "").trim();
+        // 양식을 안 골랐으면 업체 이름으로 짐작해요 (아워홈 → 아워홈 검수서)
+        if (!fmt || (VF && !VF.get(fmt))) fmt = VF ? VF.guess(name) : "auto";
+        return { name: name, items: String(v.items || "").trim(), format: fmt };
+      });
   }
   function inspector() { return String(setting("receiving.inspector") || "").trim() || String(setting("meals.dietitian") || "").trim(); }
   function tempLimits() {

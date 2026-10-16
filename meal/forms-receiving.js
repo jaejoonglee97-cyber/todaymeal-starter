@@ -2,6 +2,7 @@
  *
  *   receiving-photos  입고 물품 사진   A4 세로, 한 장에 6장(2열 × 3행). 사진이 많으면 쪽이 저절로 늘어나요 (6장마다 1쪽).
  *   inspection-sheet  식재료 검수 기록  A4 세로, 그날 검수를 모두. 한 장에 약 25줄씩 나눠요.
+ *                     업체 검수서 양식으로 읽은 검수(예: 아워홈)는 그 업체 검수서 모양 그대로 뽑아요 (meal/vendor-formats.js).
  *
  * 인쇄 화면(print.html)이 MealForms.render(key, ctx) 로 불러요. 끈 사업의 기록은 나오지 않아요.
  */
@@ -154,8 +155,16 @@
       return S.load().then(function () {
         var on = onPrograms(), order = {};
         U.programs().forEach(function (p, i) { order[p.key] = i; });
-        var list = S.inspections().filter(function (x) { return x.date === date && on[x.program]; })
+        var all = S.inspections().filter(function (x) { return x.date === date && on[x.program]; })
           .sort(function (a, b) { return (order[a.program] - order[b.program]) || String(a.vendor || "").localeCompare(String(b.vendor || ""), "ko"); });
+        // 업체 양식으로 인쇄할 검수는 따로 떼어 그 양식대로 뽑아요
+        var VF = global.VendorFormats, vendorPages = [];
+        var list = all.filter(function (x) {
+          var fmt = VF && x.format && x.format !== "auto" ? VF.get(x.format) : null;
+          if (fmt && fmt.print) { vendorPages = vendorPages.concat(fmt.print(x)); return false; }
+          return true;
+        });
+        if (vendorPages.length && !list.length) return vendorPages;
         var itemTotal = list.reduce(function (s, x) { return s + (x.items || []).filter(function (it) { return it && String(it.name || "").trim(); }).length; }, 0);
         var total = "검수 " + list.length + "건 · 품목 " + itemTotal + "개";
         if (!list.length) {
@@ -186,7 +195,7 @@
             cont = true;
           } while (k < items.length);
         });
-        return pages.map(function (p, i) { return sheetHead(date, i === 0, total) + p.parts.join(""); });
+        return vendorPages.concat(pages.map(function (p, i) { return sheetHead(date, i === 0, total) + p.parts.join(""); }));
       });
     }
   });

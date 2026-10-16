@@ -9,6 +9,7 @@
 ## 무엇을 확인했나
 
 PostgreSQL 16에 Supabase의 `auth`·`storage`를 흉내 낸 최소 구성을 만들고 `meal.sql`을 두 번 실행했습니다(다시 실행해도 오류 없음).
+이전 버전으로 만든 데이터베이스에 새 버전을 실행해 새 칸이 더해지는 것도 확인했습니다(업체 검수서 칸).
 그다음 두 기관(관리자 1명, 담당자 1명)으로 로그인한 상태를 만들어 아래를 확인했습니다.
 
 | 확인한 것 | 결과 |
@@ -52,10 +53,11 @@ erDiagram
 | STAFF · HEALTH_CERTIFICATE | `kitchen_staff` + 뷰 `kitchen_staff_health` | 기관 설정 `dailylog.kitchenStaff` |
 | HYGIENE_TRAINING | `staff_education` (연도별 교육 1·2 이수) + `log_events` (위생교육·운영회의·만족도 조사) | `education`, `events` |
 | RECEIVING_PHOTO | `meal_photos` + 저장소 버킷 `meal-photos` | `photos` + IndexedDB |
-| (검수) | `inspections`, `inspection_items`, `item_overrides`, 뷰 `item_history` | `inspections`, `items` |
+| (검수) | `inspections` (업체 검수서 양식 `format`, 사업장 `site`, 검수시설·배송차량 `checks`), `inspection_items` (특이성 `mark`, 포장 `pack`·품질 `quality`, 보관 방법 `storage`), `item_overrides`, 뷰 `item_history` | `inspections`, `items` |
 | SAMPLE_MEAL_INSPECTION | 이 설계에는 없음 — 위생관리 화면(`kikikim378` 브랜치)의 `preserved_samples`가 맡음 | — |
 | 기관 설정 | `org_settings` (`section`: `org`, `meals`, `dailylog` …) | `todaymeal.settings.v1` |
 
+- 식자재 업체는 기관마다 1년 입찰로 달라서, 업체별 검수서 양식은 화면 코드(`meal/vendor-formats.js`)에 두고 기관은 기관 설정에서 업체와 양식만 고릅니다. 지금 있는 양식: 아워홈 검수서(.xls), 자동으로 찾기.
 - 위생관리 화면은 `meal_menus`(메뉴 날짜, `'경로식당 중식'` 같은 이름, 메뉴 배열)를 읽습니다. 같은 모양을 `daily_meals_for_hygiene` 뷰로 냅니다. 이름이 겹치지 않게 식단 표 이름은 `daily_meals`로 했습니다.
 - 운영일지 계산 규칙(화면의 `meal/log-calc.js`와 같음): 식수가 1명 이상인 날을 1회, 월계는 그달 1일부터, 누계는 회계연도 시작 월(`org_settings` `org.fyStart`, 기본 1월)부터. SQL 함수 `meal_log_stats(org, program, date)`가 같은 값을 돌려줍니다.
 

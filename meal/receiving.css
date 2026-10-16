@@ -58,9 +58,30 @@
 .insp-card .card-head { margin-bottom: var(--space-2); }
 .insp-help { margin: 0 0 var(--space-3); }
 .chip-row { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin: var(--space-1) 0 0; }
-.insp-table { min-width: 1120px; table-layout: fixed; }
+.insp-table { min-width: 1390px; table-layout: fixed; }
+.insp-table .w-check { width: 104px; }
+.mark-chip { display: block; margin-bottom: var(--space-1); }
+
+/* 식자재 업체 · 첨부 안내 */
+.recv-panel > *, .vendor-card > *, .vendor-body > *, .checks-card > * { min-width: 0; }   /* 긴 안내 글이 화면 폭을 밀지 않게 */
+.vendor-card { display: grid; gap: var(--space-3); }
+.vendor-card .card-head { margin-bottom: 0; }
+.vendor-body { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.vendor-guide { display: grid; gap: var(--space-2); padding: var(--space-4); min-width: 0; }
+.vendor-guide p { margin: 0; }
+.guide-file { display: flex; align-items: center; gap: var(--space-2); }
+.guide-steps { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-1); }
+
+/* 검수 시설 · 배송 차량 */
+.checks-card { display: grid; gap: var(--space-3); }
+.checks-card .card-head { margin-bottom: 0; }
+.checks-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4); align-items: start; }
+.checks-grid .check-row { gap: var(--space-1) var(--space-4); }
+.vehicle-temps { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.vehicle-temps .unit .input { width: 96px; }
+.vt-chip { min-height: 24px; }
 .insp-table .w-name { width: 200px; }
-.insp-table .w-spec { width: 84px; }
+.insp-table .w-spec { width: 144px; }
 .insp-table .w-qty { width: 128px; }
 .insp-table .w-origin { width: 96px; }
 .insp-table .w-date { width: 142px; }
@@ -94,6 +115,7 @@
 .hist-actions { display: flex; align-items: center; gap: var(--space-2); }
 
 @media (max-width: 900px) {
+  .vendor-body { grid-template-columns: minmax(0, 1fr); }
   .photo-layout { grid-template-columns: minmax(0, 1fr); }
   .photo-layout .photo-main, .photo-layout .photo-status { grid-column: auto; grid-row: auto; }
 }
@@ -151,6 +173,10 @@
 .status-select.is-ok { background-color: var(--success-bg); color: var(--success-fg); }
 .status-select.is-warn { background-color: var(--warn-bg); color: var(--warn-fg); }
 .status-select.is-bad { background-color: var(--danger-bg); color: var(--danger-fg); }
+.status-select.is-none { background-color: var(--surface); color: var(--ink-soft); font-weight: 400; }
+.vendor-guide { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--cream-50); }
+.guide-file { font: 400 15px/22px var(--font-sans); color: var(--ink); }
+.vendor-card .help a { color: var(--brand); font-weight: 700; }
 .status-select option { background-color: var(--surface); color: var(--ink); }
 .date-flag .check { font: 700 13px/18px var(--font-sans); color: var(--ink-soft); }
 

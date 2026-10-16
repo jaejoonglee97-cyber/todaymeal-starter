@@ -53,6 +53,15 @@
 .log-photo { flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: center; }
 .log-photo img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
 
+/* 업체 검수서 (예: 아워홈) */
+.vendor-head td { vertical-align: middle; }
+.form-title.vendor-title { letter-spacing: .6em; font: 700 27px/32px var(--font-sans); }
+.center { text-align: center; }
+.vendor-items th { font-size: 12px; line-height: 16px; padding: 0.5mm; }
+.vendor-items td { padding: 0.5mm 1mm; }
+.vendor-foot th { width: 18mm; }
+.vendor-sign { margin-top: 2mm; }
+
 /* 결재란 */
 .sign-box { border-collapse: collapse; table-layout: fixed; }
 .sign-box th, .sign-box td { padding: 1mm; text-align: center; vertical-align: middle; }

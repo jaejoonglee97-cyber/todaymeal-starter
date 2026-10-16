@@ -14,7 +14,7 @@ orgs/                     기관 기본 설정 — 기관마다 파일 하나
 settings/                 화면별 설정 칸 — 화면 담당자마다 파일 하나
   example-attendance.js   출석·식수 견본
   meals.js                식단·조리 (끼니, 메뉴 칸, 재료 단위, 보존식 채취자·폐기일)
-  receiving.js            입고·검수 (냉장·냉동 배송 온도 기준, 기본 검수자, 업체 목록)
+  receiving.js            입고·검수 (냉장·냉동 배송 온도 기준, 기본 검수자, 식자재 업체와 업체별 검수서 양식)
   daily-log.js            운영일지 (일지 양식, 연간 목표, 실비 단가, 조리 인력·보건증, 밑반찬 운영·배달표 제목)
 settings.html/.css/.js    기관 설정 화면 (공통)
 meals.html                식단 작성 · 조리계획서 · 조리실 화면 (?tab=plan&view=kitchen)
@@ -29,7 +29,9 @@ meal/                     식단·일지 구역 공통 (위 네 화면이 함께
   forms-receiving.js      양식: 입고 물품 사진(A4 6분할) · 식재료 검수 기록
   forms-log.js            양식: 운영일지 (무료·실비·밑반찬·기본형)
   log-calc.js             MealLog — 일계·월계·누계·달성률·수입금액 계산 (홈 대시보드도 쓸 수 있음: MealLog.overview(날짜))
-  invoice-parse.js        InvoiceParse — 거래내역서(엑셀·CSV·PDF·사진) 읽기
+  invoice-parse.js        InvoiceParse — 거래내역서(엑셀 .xlsx·.xls·CSV·PDF·사진) 읽기
+  xls-read.js             XlsRead — 예전 엑셀(.xls) 칸 읽기 (외부 라이브러리 없음)
+  vendor-formats.js       VendorFormats — 식자재 업체별 검수서 양식 (아워홈 검수서: 읽기·첨부 안내·그 양식 그대로 인쇄)
   meal.css / print.css    화면 공통 배치 / A4 인쇄 양식
   sample.js               처음 열 때 넣는 가짜 예시 데이터
 vendor/pdfjs/             PDF 읽기 도구 (외부 CDN 이 막혀도 PDF 거래내역서를 읽게)

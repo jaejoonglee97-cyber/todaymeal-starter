@@ -1,7 +1,9 @@
 /* meal/invoice-parse.js — 거래내역서(엑셀·CSV·PDF·사진)에서 품목 줄을 읽어요 (InvoiceParse)
  *
- *   InvoiceParse.parse(file, { date: "2026-10-15", exclude: ["○○노인복지관"] }).then(function (r) {
- *     r.kind      // "xlsx" | "csv" | "pdf" | "image"
+ *   InvoiceParse.parse(file, { date: "2026-10-15", exclude: ["○○노인복지관"], format: "ourhome" }).then(function (r) {
+ *     r.kind      // "xlsx" | "xls" | "csv" | "pdf" | "image"
+ *     r.format    // 읽은 업체 양식 (meal/vendor-formats.js). opts.format 으로 고른 양식을 먼저 써 보고,
+ *                 // 아니면 아는 업체 양식인지 알아보고, 그래도 아니면 머리글을 찾아 읽어요 ("auto")
  *     r.vendor    // 업체명 (공급자·상호·업체명 옆 칸, 없으면 파일 이름)
  *     r.date      // 거래일·납품일·일자 칸, 없으면 opts.date
  *     r.items     // [{ name, spec, qty, unit, price, amount, origin, mfgDate, expDate }]
@@ -15,6 +17,7 @@
  *
  * 외부 도구는 필요할 때만 불러요: PDF → pdf.js (저장소의 vendor/pdfjs, 없으면 cdnjs), 사진 글자 읽기 → tesseract.js (jsdelivr)
  * 엑셀은 core/xlsx-read.js 와 같은 방법(ZIP 목록 + DecompressionStream)으로 직접 읽어요. 거래내역서는 길어서 칸 수 제한을 크게 뒀어요.
+ * 예전 엑셀(.xls)은 meal/xls-read.js 로 읽어요. 이름만 .xls 이고 속은 .xlsx·HTML 표인 파일도 읽어요.
  */
 (function (global) {
   "use strict";
@@ -641,6 +644,55 @@
     return "";
   }
 
+  /* ───────── 엑셀(.xlsx·.xls) 시트들 ───────── */
+  // 이름은 .xls 인데 속은 .xlsx(ZIP)나 HTML 표인 파일도 있어서, 앞부분 글자를 보고 골라 읽어요
+  function readSheets(buf, kind) {
+    var b = new Uint8Array(buf);
+    if (b[0] === 0x50 && b[1] === 0x4B) return readXlsx(buf);
+    if (b[0] === 0xD0 && b[1] === 0xCF) {
+      if (!global.XlsRead) return Promise.reject(new Error("예전 엑셀(.xls) 읽기 도구가 없어요. 화면을 새로 고쳐 주세요."));
+      try { return Promise.resolve(global.XlsRead.read(buf).sheets.filter(function (s) { return !s.hidden; })); } catch (e) { return Promise.reject(e); }
+    }
+    var head = decodeText(buf.slice(0, Math.min(buf.byteLength, 2048))).replace(/^\ufeff/, "").trim().toLowerCase();
+    if (head.charAt(0) === "<") return Promise.resolve(htmlSheets(decodeText(buf)));
+    return Promise.reject(new Error(kind === "xls" ? "예전 엑셀(.xls) 파일이 아니에요. 업체에서 받은 파일을 그대로 올려 주세요." : "엑셀 파일(.xlsx)이 아니에요."));
+  }
+  // HTML 표 → 시트 (표마다 하나)
+  function htmlSheets(text) {
+    var doc = new DOMParser().parseFromString(text, "text/html");
+    return Array.prototype.slice.call(doc.querySelectorAll("table")).map(function (t, i) {
+      return { name: "표 " + (i + 1), rows: Array.prototype.slice.call(t.rows).map(function (tr) {
+        return Array.prototype.slice.call(tr.cells).map(function (td) { return clean(td.textContent); });
+      }) };
+    });
+  }
+  // 시트들 → 결과: 고른 업체 양식 → (아니면) 알아본 업체 양식 → (아니면) 머리글 찾기
+  function fromSheets(sheets, base, formatKey) {
+    var VF = global.VendorFormats, want = VF && formatKey && formatKey !== "auto" ? VF.get(formatKey) : null, i, r;
+    if (want && want.parse) {
+      for (i = 0; i < sheets.length; i++) {
+        r = want.parse(sheets[i].rows, base);
+        if (r && r.items.length) return r;
+      }
+    }
+    if (VF) {
+      for (i = 0; i < sheets.length; i++) {
+        var d = VF.detect(sheets[i].rows);
+        if (!d || !d.def.parse || (want && d.def.key === want.key)) continue;
+        r = d.def.parse(sheets[i].rows, base);
+        if (r && r.items.length) {
+          if (want) r.warnings.unshift("고른 업체(" + want.vendor + ")의 " + want.name + "가 아니라 " + d.def.name + " 양식이에요. 업체를 다시 확인해 주세요.");
+          return r;
+        }
+      }
+    }
+    var results = sheets.map(function (s) { return fromGrid(s.rows, base); });
+    var pick = results.filter(function (x) { return x.items.length; })[0] || results.filter(function (x) { return x.headerFound; })[0] || results[0];
+    pick.format = "auto";
+    if (want) pick.warnings.unshift(want.name + " 양식이 아니에요. " + want.vendor + "에서 받은 " + want.fileLabel + "인지 확인해 주세요." + (pick.items.length ? " 일반 거래명세서로 읽었어요." : ""));
+    return pick;
+  }
+
   /* 파일 하나 읽기 → Promise<{ kind, fileName, vendor, date, items, warnings, needsOcr, headerFound }>
    * opts: { date: 못 찾으면 쓸 날짜, exclude: [우리 기관 이름 …] } */
   function parse(file, opts) {
@@ -652,20 +704,17 @@
       return r;
     };
     if (!file) return Promise.reject(new Error("파일이 없어요."));
-    if (kind === "xls") return Promise.reject(new Error("예전 엑셀(.xls)은 읽을 수 없어요. 엑셀에서 ‘다른 이름으로 저장 → Excel 통합 문서(.xlsx)’로 바꿔 올려 주세요."));
-    if (!kind) return Promise.reject(new Error("읽을 수 없는 파일이에요. 엑셀(.xlsx)·CSV·PDF·사진만 올릴 수 있어요."));
+    if (!kind) return Promise.reject(new Error("읽을 수 없는 파일이에요. 엑셀(.xlsx·.xls)·CSV·PDF·사진만 올릴 수 있어요."));
     if (kind === "image") {
       return Promise.resolve(done({ vendor: "", date: o.date || "", items: [], headerFound: false,
         warnings: ["사진은 글자를 바로 읽을 수 없어요. ‘사진 글자 읽기’를 눌러 보거나 ‘줄 추가’로 직접 적어 주세요."] }, { needsOcr: true }));
     }
     return file.arrayBuffer().then(function (buf) {
-      if (kind === "csv") return done(fromGrid(parseCsv(decodeText(buf)), base));
-      if (kind === "xlsx") {
-        return readXlsx(buf).then(function (sheets) {
+      if (kind === "csv") return done(fromSheets([{ rows: parseCsv(decodeText(buf)) }], base, o.format));
+      if (kind === "xlsx" || kind === "xls") {
+        return readSheets(buf, kind).then(function (sheets) {
           if (!sheets.length) throw new Error("엑셀 파일에 시트가 없어요.");
-          var results = sheets.map(function (s) { return fromGrid(s.rows, base); });
-          var pick = results.filter(function (r) { return r.items.length; })[0] || results.filter(function (r) { return r.headerFound; })[0] || results[0];
-          return done(pick);
+          return done(fromSheets(sheets, base, o.format));
         });
       }
       // PDF: 글자가 있으면 줄·칸으로 나눠 읽고, 없으면(스캔) 사진 글자 읽기를 권해요

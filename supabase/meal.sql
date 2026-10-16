@@ -195,6 +195,10 @@ create table if not exists public.inspections (
   vendor       text not null default '',
   inspector    text not null default '',
   file_name    text not null default '',
+  format       text not null default 'auto',        -- 업체 검수서 양식 (meal/vendor-formats.js: ourhome 아워홈 검수서 · auto 자동으로 찾기)
+  site         text not null default '',            -- 업체 검수서의 '사업장'
+  checks       jsonb not null default '{}'::jsonb check (jsonb_typeof(checks) = 'object'),
+                                                    -- { facility, vehicle: good|fair|bad, vehicleChilled, vehicleFrozen: '3℃' }
   saved_at     timestamptz not null default now(),
   updated_by   uuid default auth.uid() references auth.users(id),
   unique (id, org_id)
@@ -218,11 +222,24 @@ create table if not exists public.inspection_items (
   exp_date      date,                   -- 소비기한
   temp          text not null default '',
   status        text not null default 'ok' check (status in ('ok', 'warn', 'bad')),  -- 적합 · 확인 필요 · 부적합
-  note          text not null default '',
+  note          text not null default '',             -- 조치사항·비고
   needs_date    boolean not null default false,
+  mark          text not null default '',             -- 업체 특이성 글자 (아워홈: A 금지 · B 주의 · C 전처리 · E 친환경 · S 간소화 · P 자사상품)
+  pack          text not null default '' check (pack in ('', 'ok', 'bad')),       -- 포장 상태
+  quality       text not null default '' check (quality in ('', 'ok', 'bad')),    -- 품질 상태
+  storage       text not null default '' check (storage in ('', 'chilled', 'frozen', 'room')),  -- 보관 방법
   foreign key (inspection_id, org_id) references public.inspections (id, org_id) on delete cascade
 );
 create index if not exists inspection_items_key_idx on public.inspection_items (org_id, name_key);
+
+-- 예전에 이 파일로 만든 표에도 새 칸을 더해요 (여러 번 실행해도 괜찮아요)
+alter table public.inspections add column if not exists format text not null default 'auto';
+alter table public.inspections add column if not exists site text not null default '';
+alter table public.inspections add column if not exists checks jsonb not null default '{}'::jsonb;
+alter table public.inspection_items add column if not exists mark text not null default '';
+alter table public.inspection_items add column if not exists pack text not null default '';
+alter table public.inspection_items add column if not exists quality text not null default '';
+alter table public.inspection_items add column if not exists storage text not null default '';
 
 -- 품목을 '날짜 필요 아님'으로 직접 바꾼 기록 (검수 화면에서 '날짜 필요'를 끈 경우)
 create table if not exists public.item_overrides (
@@ -241,7 +258,9 @@ select i.org_id, it.name_key,
   (array_agg(it.mfg_date order by i.inspect_date desc, i.saved_at desc) filter (where it.mfg_date is not null))[1] as last_mfg,
   (array_agg(it.exp_date order by i.inspect_date desc, i.saved_at desc) filter (where it.exp_date is not null))[1] as last_exp,
   max(i.inspect_date) as last_date,
-  count(*)::int as count
+  count(*)::int as count,
+  -- 새 칸은 뷰 맨 뒤에 더해요 (create or replace view 는 있던 칸 순서를 못 바꿔요)
+  (array_agg(it.storage order by i.inspect_date desc, i.saved_at desc) filter (where it.storage <> ''))[1] as storage
 from public.inspection_items it
 join public.inspections i on i.id = it.inspection_id
 left join public.item_overrides o on o.org_id = i.org_id and o.name_key = it.name_key
