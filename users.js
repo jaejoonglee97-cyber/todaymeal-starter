@@ -65,7 +65,7 @@ function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = 
 
 /* ───────── 저장소 ───────── */
 let S;
-const ui = { svcFilter: 'all', year: +TODAY.slice(0, 4), showNames: false, search: '', fStatus: '', fSvc: '', fType: '',
+const ui = { svcFilter: 'all', year: +TODAY.slice(0, 4), showNames: false, search: '', fStatus: '', fSvc: '', fRank: '',
   checkDate: TODAY, checkSvc: 'dining', docType: 'roster', docSvc: 'dining', docMonth: THIS_YM, docBasis: 'today', reportMask: true };
 
 function defaultSettings() {
@@ -488,7 +488,7 @@ function drawBars(svg, items) {
 function viewUsers() {
   const q = ui.search.trim();
   const list = S.users.filter(u => (!q || u.name.includes(q) || u.no.includes(q)) && (!ui.fStatus || u.status === ui.fStatus)
-    && (!ui.fSvc || u.svc === ui.fSvc) && (!ui.fType || u.type === ui.fType)).sort(byNo);
+    && (!ui.fSvc || u.svc === ui.fSvc) && rankMatch(u, ui.fRank)).sort(byNo);
   const bad = isSenior() ? [] : S.users.filter(u => u.type === '일반' && u.status !== '종결');
   view().innerHTML = `
   <section>
@@ -502,28 +502,40 @@ function viewUsers() {
         <button class="btn btn-line" type="button" data-act="export-users">목록 엑셀 내려받기</button>
       </div>
     </div>
-    ${bad.length ? `<p class="notice" style="margin-bottom:var(--space-4)">${icon('info')}종합사회복지관은 일반 어르신이 이용할 수 없어요. 구분이 '일반'인 분 ${bad.length}명을 확인해 주세요.</p>` : ''}
+    ${bad.length ? `<p class="notice" style="margin-bottom:var(--space-4)">${icon('info')}종합사회복지관은 일반 어르신이 이용할 수 없어요. '일반 이용'으로 등록된 분 ${bad.length}명을 확인해 주세요.</p>` : ''}
     <div class="card">
       <div class="toolbar" style="margin-bottom:var(--space-4)">
         <label class="field">이름·회원번호 찾기<input class="input" type="search" data-chg="search" value="${esc(ui.search)}" placeholder="예) M0012"></label>
         <label class="field">상태<select class="input" data-chg="fStatus"><option value="">전체</option>${STATUS.map(s => `<option ${ui.fStatus === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
         <label class="field">서비스<select class="input" data-chg="fSvc"><option value="">전체</option>${SVC_KEYS.map(k => `<option value="${k}" ${ui.fSvc === k ? 'selected' : ''}>${SVC[k]}</option>`).join('')}</select></label>
-        <label class="field">구분<select class="input" data-chg="fType"><option value="">전체</option>${TYPES.map(t => `<option ${ui.fType === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label class="field">선정순위<select class="input" data-chg="fRank"><option value="">전체</option>${RANK_FILTER().map(([v, t]) => `<option value="${v}" ${ui.fRank === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label class="check"><input type="checkbox" data-chg="names" ${ui.showNames ? 'checked' : ''}>이름 전체 보기</label>
       </div>
       ${list.length ? `<div class="table-wrap"><table>
-        <thead><tr><th>회원번호</th><th>이름</th><th>생년월일</th><th>서비스</th><th>구분</th><th>선정순위</th><th>상태</th><th>등록일</th><th>종결일</th><th>관할동</th><th></th></tr></thead>
+        <thead><tr><th>회원번호</th><th>이름</th><th>생년월일</th><th>서비스</th><th>선정순위</th><th>상태</th><th>등록일</th><th>종결일</th><th>관할동</th><th></th></tr></thead>
         <tbody>${list.map(u => `<tr>
           <td>${esc(u.no)}</td><td>${showName(u)} 님</td><td>${esc(u.birth)} <span class="muted">(${age(u.birth)}세)</span></td>
           <td>${SVC[u.svc]}${u.hist.length > 1 ? ' <span class="chip chip-warn">변경</span>' : ''}</td>
-          <td>${!isSenior() && u.type === '일반' ? '<span class="chip chip-danger">일반 · 확인 필요</span>' : esc(u.type)}</td>
-          <td>${u.rank ? u.rank + '순위' : '-'}</td>
+          <td>${rankLabel(u)}</td>
           <td><span class="chip ${STATUS_CHIP[u.status]}">${u.status}${u.status === '신청' && u.step ? ` ${u.step}단계` : ''}</span></td>
           <td>${esc(u.regDate) || '-'}</td><td>${esc(u.endDate) || '-'}</td><td>${esc(u.dong)}</td>
           <td><button class="btn btn-line" type="button" data-act="edit-user" data-no="${esc(u.no)}">보기·수정</button></td></tr>`).join('')}
         </tbody></table></div>` : '<p class="empty">찾는 이용자가 없어요.</p>'}
     </div>
   </section>`;
+}
+
+/* 목록에서는 개인정보인 구분(수급자·차상위 등) 대신 선정순위만 보여요. 구분은 이용자 상세와 명부에만 나와요. */
+function rankLabel(u) {
+  if (u.type === '일반') return isSenior() ? '일반 이용' : '<span class="chip chip-danger">일반 · 확인 필요</span>';
+  return u.rank ? `${u.rank}순위` : '<span class="muted">미정</span>';
+}
+const RANK_FILTER = () => [['1', '1순위'], ['2', '2순위'], ['3', '3순위'], ['4', '4순위'], ...(isSenior() ? [['general', '일반 이용']] : []), ['none', '미정 (선정 전)']];
+function rankMatch(u, f) {
+  if (!f) return true;
+  if (f === 'general') return u.type === '일반';
+  if (f === 'none') return u.type !== '일반' && !u.rank;
+  return u.type !== '일반' && u.rank === f;
 }
 
 function userForm(u, preset = {}) {
@@ -1359,7 +1371,7 @@ const CHG = {
   'search': el => { ui.search = el.value; render(); const s = $('[data-chg="search"]'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); },
   'fStatus': el => { ui.fStatus = el.value; render(); },
   'fSvc': el => { ui.fSvc = el.value; render(); },
-  'fType': el => { ui.fType = el.value; render(); },
+  'fRank': el => { ui.fRank = el.value; render(); },
   'proc-rank': el => { const u = userBy(el.dataset.no); u.rank = el.value; if (u.rank && u.type !== '일반') u.type = RANK_TYPE[u.rank]; save(); },
   'check-date': el => { if (isDate(el.value)) { ui.checkDate = el.value > TODAY ? TODAY : el.value; render(); } },
   'abs': el => {
