@@ -41,9 +41,30 @@
   .map-legend { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-2); }
   .map-legend span { display: inline-flex; align-items: center; gap: 6px; }
   .map-legend i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+
+  .pin-wrap { max-width: 360px; margin: 0 auto; padding-top: var(--space-7); }
 </style>
 </head>
 <body>
+
+<!-- PIN 입력 전 -->
+<main class="container pin-wrap" id="pinScreen">
+  <div class="card">
+    <h1 class="title" style="margin:0 0 var(--space-4);">배달원 로그인</h1>
+    <form id="pinForm">
+      <div class="field section-gap">
+        <label for="pinInput">공유 PIN</label>
+        <input class="input" type="password" inputmode="numeric" id="pinInput" autocomplete="off" required>
+      </div>
+      <p class="caption-text" id="pinError" style="color:var(--danger-fg);min-height:16px;"></p>
+      <button type="submit" class="btn btn-primary" style="width:100%;">입장</button>
+    </form>
+    <p class="caption-text" style="color:var(--ink-muted);margin-top:var(--space-4);">PIN은 복지관 담당자에게 문의해주세요.</p>
+  </div>
+</main>
+
+<!-- PIN 입력 후 -->
+<div id="appRoot" hidden>
 
 <header class="top-bar">
   <div class="container">
@@ -86,205 +107,15 @@
     <p class="caption-text" style="color:var(--ink-muted);margin-top:var(--space-2);">오늘 배달 요일에 해당하는 대상자만 지도에 표시돼요.</p>
   </div>
 
+  <button type="button" class="btn btn-line" id="refreshBtn" style="margin-bottom:var(--space-4);">새로고침</button>
   <div id="assignmentBody"></div>
 </main>
 
+</div>
+
 <script src="vendor/leaflet/leaflet.js"></script>
-<script>
-(function () {
-  "use strict";
-
-  const LS_RECIPIENTS = "smp08_delivery_recipients";
-  const LS_DRIVERS = "smp08_delivery_drivers";
-  const logKey = () => "smp08_delivery_log_" + todayStr();
-
-  function todayStr() {
-    const d = new Date();
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  }
-  function timeStr() {
-    const d = new Date();
-    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-  }
-  function load(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch (e) {
-      return fallback;
-    }
-  }
-  function save(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
-  }
-
-  // lunch: 도시락 주5회(월~금), side: 밑반찬 주2회(월·목)
-  const SERVICES = {
-    lunch: { label: "도시락", days: [1, 2, 3, 4, 5], dayText: "월~금", chip: "chip-lunch" },
-    side:  { label: "밑반찬", days: [1, 4],          dayText: "월·목", chip: "chip-side" }
-  };
-  const DAY_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
-  function serviceOf(r) { return SERVICES[r.service] ? r.service : "lunch"; }
-  function serviceChip(r) {
-    const s = SERVICES[serviceOf(r)];
-    return '<span class="chip ' + s.chip + '">' + s.label + ' · ' + s.dayText + '</span>';
-  }
-  function isDeliveryToday(r) { return SERVICES[serviceOf(r)].days.includes(new Date().getDay()); }
-  function escapeHtml(str) {
-    return String(str || "").replace(/[&<>"']/g, c => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    }[c]));
-  }
-
-  const ORIGIN_ADDRESS = "서울특별시 서대문구 독립문로8길 57";
-  function mapsDirectionsUrl(destination) {
-    const params = new URLSearchParams({ api: "1", origin: ORIGIN_ADDRESS, destination: destination, travelmode: "driving" });
-    return "https://www.google.com/maps/dir/?" + params.toString();
-  }
-
-  const drivers = load(LS_DRIVERS, []);
-  const recipients = load(LS_RECIPIENTS, []);
-  let dailyLog = load(logKey(), {});
-
-  document.getElementById("todayLabel").textContent = todayStr() + " 기준";
-
-  const filterSel = document.getElementById("driverFilter");
-  filterSel.innerHTML = '<option value="">전체 배달원 보기</option>' +
-    drivers.map(d => '<option value="' + d.id + '">' + escapeHtml(d.name) + '</option>').join("");
-  filterSel.addEventListener("change", () => { renderAssignment(); renderMap(); });
-  const viewSel = document.getElementById("viewFilter");
-  viewSel.addEventListener("change", () => { renderAssignment(); renderMap(); });
-
-  let leafletMap = null;
-  let markerLayer = null;
-
-  function addPin(lat, lng, label, cls, title) {
-    const icon = L.divIcon({
-      className: "",
-      html: '<div class="map-pin ' + cls + '" title="' + escapeHtml(title) + '">' + escapeHtml(label) + "</div>",
-      iconSize: [28, 28],
-      iconAnchor: [14, 14]
-    });
-    L.marker([lat, lng], { icon, title }).addTo(markerLayer);
-  }
-
-  function renderMap() {
-    if (typeof L === "undefined") return;
-    const mapEl = document.getElementById("deliveryMap");
-    if (!mapEl) return;
-    if (!leafletMap) {
-      leafletMap = L.map(mapEl, { attributionControl: true });
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap contributors"
-      }).addTo(leafletMap);
-    }
-    leafletMap.invalidateSize();
-    if (markerLayer) markerLayer.remove();
-    markerLayer = L.layerGroup().addTo(leafletMap);
-
-    const points = [];
-    const originLatLng = load("smp08_delivery_origin_latlng", null);
-    if (originLatLng) {
-      addPin(originLatLng.lat, originLatLng.lng, "복지", "is-base", "서대문노인종합복지관(출발지)");
-      points.push([originLatLng.lat, originLatLng.lng]);
-    }
-
-    const selected = filterSel.value;
-    const targetList = recipients.filter(r => r.lat != null && r.lng != null &&
-      (viewSel.value === "all" || isDeliveryToday(r)) && (!selected || r.driverId === selected));
-    targetList.forEach(r => {
-      const label = (r.name || "").slice(0, 1) || "?";
-      addPin(r.lat, r.lng, label, "is-assigned", r.name + " 님");
-      points.push([r.lat, r.lng]);
-    });
-
-    if (points.length) {
-      leafletMap.fitBounds(points, { padding: [32, 32], maxZoom: 16 });
-    } else {
-      leafletMap.setView([37.5665, 126.9780], 11);
-    }
-  }
-
-  const todayDay = new Date().getDay();
-  const todayKinds = Object.keys(SERVICES).filter(k => SERVICES[k].days.includes(todayDay)).map(k => SERVICES[k].label);
-  document.getElementById("todayNote").textContent =
-    "오늘(" + DAY_NAMES[todayDay] + ") 배달: " + (todayKinds.length ? todayKinds.join(" · ") : "없음 (주말)") +
-    " — 도시락은 월~금, 밑반찬은 월·목에 배달해요.";
-
-  function toggleDelivered(id, checked) {
-    if (checked) {
-      dailyLog[id] = { delivered: true, time: timeStr() };
-    } else {
-      delete dailyLog[id];
-    }
-    save(logKey(), dailyLog);
-    renderAssignment();
-  }
-
-  function renderAssignment() {
-    dailyLog = load(logKey(), {});
-    const body = document.getElementById("assignmentBody");
-    body.innerHTML = "";
-
-    if (!drivers.length) {
-      body.innerHTML = '<div class="card"><p class="caption-text" style="color:var(--ink-muted);">아직 등록된 배달원이 없어요. 관리자 화면(delivery.html)에서 먼저 등록해주세요.</p></div>';
-      return;
-    }
-
-    const selected = filterSel.value;
-    const targetDrivers = selected ? drivers.filter(d => d.id === selected) : drivers;
-
-    targetDrivers.forEach(d => {
-      const list = recipients.filter(r => r.driverId === d.id && (viewSel.value === "all" || isDeliveryToday(r)));
-      const doneCount = list.filter(r => dailyLog[r.id] && dailyLog[r.id].delivered).length;
-
-      const card = document.createElement("div");
-      card.className = "card driver-block";
-
-      const head = document.createElement("div");
-      head.className = "driver-block-head";
-      head.innerHTML =
-        '<div><strong>' + escapeHtml(d.name) + '</strong> <span class="caption-text" style="color:var(--ink-muted);">' +
-        escapeHtml(d.vehicle || "") + (d.vehicle ? " · " : "") + escapeHtml(d.phone || "") + '</span></div>' +
-        '<span class="chip ' + (list.length && doneCount === list.length ? "chip-ok" : "chip-none") + '">오늘 완료 ' + doneCount + ' / ' + list.length + '</span>';
-      card.appendChild(head);
-
-      if (!list.length) {
-        const empty = document.createElement("p");
-        empty.className = "caption-text";
-        empty.style.color = "var(--ink-muted)";
-        empty.textContent = viewSel.value === "today" ? "오늘 배달할 곳이 없습니다." : "배정된 배달지가 없습니다.";
-        card.appendChild(empty);
-      }
-
-      list.forEach(r => {
-        const done = dailyLog[r.id] && dailyLog[r.id].delivered;
-        const row = document.createElement("div");
-        row.className = "delivery-row";
-        row.innerHTML =
-          '<div class="info"><div><strong>' + escapeHtml(r.name) + ' 님</strong> ' + serviceChip(r) + '</div>' +
-          '<div class="addr">' + escapeHtml(r.area) + ' · ' + escapeHtml(r.address) + '</div>' +
-          (r.phone ? '<div class="addr">' + escapeHtml(r.phone) + '</div>' : '') +
-          (r.note ? '<div class="note">' + escapeHtml(r.note) + '</div>' : '') + '</div>' +
-          '<span class="chip ' + (done ? "chip-ok" : "chip-none") + '">' + (done ? "완료 " + escapeHtml(dailyLog[r.id].time) : "대기") + '</span>' +
-          '<a class="btn btn-line" style="padding:0 12px;" target="_blank" rel="noopener" href="' + mapsDirectionsUrl(r.area + " " + r.address) + '">길찾기</a>' +
-          '<label class="check-label"><input type="checkbox" data-check="' + r.id + '" ' + (done ? "checked" : "") + '> 배달완료</label>';
-        card.appendChild(row);
-      });
-
-      body.appendChild(card);
-    });
-
-    body.querySelectorAll("[data-check]").forEach(cb => {
-      cb.addEventListener("change", () => toggleDelivered(cb.dataset.check, cb.checked));
-    });
-  }
-
-  renderAssignment();
-  renderMap();
-
-})();
-</script>
+<script src="vendor/supabase/supabase.js"></script>
+<script src="js/supabase-config.js"></script>
+<script src="js/driver.js"></script>
 </body>
 </html>
