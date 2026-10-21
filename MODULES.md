@@ -8,11 +8,16 @@
 core/                     공통 뼈대 (모든 화면이 함께 씀 — 공통 담당만 고침)
   todaymeal.js            기관 설정 등록·선택·읽기 (TodayMeal)
   xlsx-read.js            올린 엑셀(.xlsx)의 글자·병합 읽기 (XlsxRead)
+  xlsx-lite.js            엑셀(.xlsx) 파일 만들기 — 병합·테두리·제목 (XlsxLite)
+  db-config.js            저장 위치 설정: local(브라우저) / supabase
+  db.js                   Supabase 연결: 로그인, 표 읽기·쓰기 (TodayMeal.db)
+supabase/                 Supabase 표 정의 (migrations/*.sql)와 설정 방법 (README.md)
 orgs/                     기관 기본 설정 — 기관마다 파일 하나
   default.js              기본 설정 (기관 이름, 사업, 재원)
   example-b.js            예시 기관 B (다른 부분만 적은 예)
 settings/                 화면별 설정 칸 — 화면 담당자마다 파일 하나
   attendance.js           출석·식수 (화면별 설정 견본으로 봐도 돼요)
+  budget.js               예산·보고 (사업 구분, 7% 한도, 체크카드 예외 사유, 증빙 종류)
 settings.html/.css/.js    기관 설정 화면 (공통)
 ```
 
@@ -94,6 +99,7 @@ TodayMeal.registerSettings({
 | `checkbox` | 켜기·끄기 | |
 | `days` | 요일 고르기 (월=0 … 일=6) | |
 | `list` | 줄을 더하고 빼는 표 | `fields`(줄 안의 칸들), `addLabel` |
+| `id` | 화면에 안 보이는 줄 고유번호 (`list` 안에서만) | 줄을 추가하면 자동으로 만들어짐. 이름이 바뀌어도 기록이 끊기지 않게 할 때 씀 |
 
 - 모든 칸에 `key`, `label`, `"default"`, `help`(설명)를 적을 수 있습니다.
 - `options`는 `["가", "나"]`, `[["값", "보일 글자"], ...]`, 또는 기관 설정에서 가져오는 이름 `"programs"`(운영 사업) `"funds"`(재원) `"teams"`(팀) `"staff"`(직원) 중 하나를 씁니다.
@@ -116,8 +122,15 @@ TodayMeal.registerOrg({
 - 객체는 깊게 합치고, 배열(`programs` 등)은 통째로 바꿉니다. 값에 `null`을 넣으면 그 항목을 지웁니다.
 - 기관 고르기: 주소에 `?org=seoul-a`를 붙이거나, 마지막으로 고른 기관이 그 브라우저에 기억됩니다.
 
+## 데이터 저장 (Supabase)
+
+- 저장소는 **Supabase**입니다. 표 정의와 설정 방법은 [supabase/README.md](supabase/README.md)에 있습니다.
+- `core/db-config.js`가 `local`이면 브라우저에만, `supabase`면 Supabase에 저장합니다. 화면 코드는 같은 함수로 둘 다 지원합니다.
+- 새 화면의 표는 `supabase/migrations/`에 새 SQL 파일로 추가하고, 모든 표에 `org_id`와 행 수준 보안(RLS)을 넣습니다.
+- 예: 예산·보고(`budget.js`)는 로그인 → 내 기관 → 기관 설정(`org_settings`) → 예산 기록 순서로 읽고, 바뀐 기록만 한 줄씩 저장합니다.
+
 ## 아직 안 되는 것 (미리보기 단계)
 
-- **공용 저장소**: 지금 설정은 그 브라우저에만 저장됩니다. 같은 기관 직원이 함께 쓰려면 공용 저장소(예: Google 스프레드시트)가 필요하고, 정해지면 `core/todaymeal.js`의 저장·읽기 부분만 바뀝니다.
+- **기관 설정 화면의 Supabase 저장**: 표(`org_settings`)와 읽기(`TodayMeal.db.loadSettings`)는 준비됐고, 기관 설정 화면(`settings.js`)의 저장 버튼을 Supabase에 연결하는 일이 남았습니다. (공통 작업)
 - **채운 엑셀 내려받기**: 보고 양식은 채운 모습을 화면에서 미리 보는 데까지 됩니다. 원본 서식을 지키며 값을 채워 저장하는 기능은 다음 단계입니다.
 - 한글(.hwp)·예전 엑셀(.xls) 양식은 아직 올릴 수 없습니다.
