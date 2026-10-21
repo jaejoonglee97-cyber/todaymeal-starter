@@ -16,9 +16,10 @@
   .service-nav { background: var(--cream-100); border-bottom: 1px solid var(--line); }
   .service-nav .container { display: flex; align-items: center; gap: var(--space-6); min-height: 64px; flex-wrap: wrap; padding-top: var(--space-3); padding-bottom: var(--space-3); }
   .service-nav .logo { font: 700 20px/1 var(--font-sans); color: var(--ink); text-decoration: none; }
-  .service-nav .menu { display: flex; gap: var(--space-5); list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
+  .service-nav .menu { display: flex; gap: var(--space-5); list-style: none; margin: 0; padding: 0; flex-wrap: wrap; flex: 1; }
   .service-nav .menu a { color: var(--ink-soft); text-decoration: none; font: 700 14px/1 var(--font-sans); padding: 10px 2px; border-bottom: 3px solid transparent; display: inline-block; }
   .service-nav .menu a.active { color: var(--brand); border-bottom-color: var(--brand); }
+  .service-nav .account { font-size: 13px; color: var(--ink-muted); display: flex; align-items: center; gap: var(--space-3); }
 
   .page-head { padding: var(--space-6) 0 var(--space-4); display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: var(--space-3); }
   .reveal-row { display: flex; justify-content: flex-end; margin-bottom: var(--space-4); }
@@ -51,7 +52,6 @@
   .list-plain { margin: 0; padding-left: 20px; }
   .list-plain li { margin-bottom: 4px; }
 
-
   #deliveryMap { height: 420px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--line); }
   .map-pin { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-pill); color: #fff; font: 700 11px/1 var(--font-sans); border: 2px solid var(--surface); box-shadow: var(--shadow-card); }
   .map-pin.is-assigned { background: var(--brand); }
@@ -77,6 +77,41 @@
   .cal-dot { width: 6px; height: 6px; border-radius: 50%; }
   .cal-day.is-selected .cal-dot { outline: 1px solid #fff; }
 
+  .login-wrap { max-width: 420px; margin: 0 auto; padding-top: var(--space-7); }
+  .status-banner { margin-top: var(--space-5); }
+
+  /* 근무 조 표시(상태가 아닌 소속이라 상태 칩 색 대신 검정·흰 바탕으로 구분하고 글자를 함께 씁니다). */
+  .chip.team-A { background: var(--ink); color: var(--surface); }
+  .chip.team-B { background: var(--surface); color: var(--ink); border: 1px solid var(--ink-soft); padding: 3px 9px; }
+  .cal-team { font: 700 11px/1 var(--font-sans); color: var(--ink-soft); }
+  .cal-day.is-selected .cal-team { color: inherit; }
+
+  .shift-toolbar { display: flex; align-items: flex-end; gap: var(--space-3); flex-wrap: wrap; margin: var(--space-4) 0; }
+  .shift-toolbar .field { width: 150px; }
+  .month-nav { display: flex; align-items: center; gap: var(--space-2); }
+  .month-nav .title { min-width: 160px; text-align: center; }
+  .tally { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-4); }
+  .tally .chip { font-size: 13px; padding: 6px 12px; }
+
+  .shift-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); }
+  .shift-cal .dow { text-align: center; font: 700 13px/18px var(--font-sans); color: var(--ink-soft); padding: var(--space-1) 0; }
+  .shift-day { min-height: 64px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--ink);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: var(--space-1); font: 700 15px/1.2 var(--font-sans); cursor: pointer; }
+  .shift-day small { font: 700 13px/16px var(--font-sans); }
+  .shift-day.is-A { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  .shift-day.is-B { background: var(--surface); color: var(--ink); border: 2px solid var(--ink-soft); }
+  .shift-day.is-off { background: var(--cream-100); color: var(--ink-soft); }
+  .shift-day.is-none { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bg); }
+  .shift-day.is-today { outline: 3px solid var(--brand); outline-offset: 1px; }
+  .shift-day:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+  .shift-day.weekend { background: transparent; border-style: dashed; color: var(--ink-muted); cursor: default; font-weight: 400; }
+
+  .roster-filter { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-3); }
+  .roster-select { min-height: 44px; max-width: 170px; }
+  .crew-members { color: var(--ink-muted); font-size: 13px; }
+  .assign-toolbar { display: flex; align-items: flex-end; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-3); }
+  .assign-toolbar .field { width: 150px; }
+
   @media (max-width: 600px) {
     .page-head { align-items: flex-start; }
     #deliveryMap { height: 320px; }
@@ -84,6 +119,29 @@
 </style>
 </head>
 <body>
+
+<!-- 로그인 전 화면 -->
+<main class="container login-wrap" id="loginScreen">
+  <div class="card">
+    <h1 class="title" style="margin:0 0 var(--space-4);">배달 관리 로그인</h1>
+    <form id="loginForm">
+      <div class="field section-gap">
+        <label for="loginEmail">이메일</label>
+        <input class="input" type="email" id="loginEmail" autocomplete="username" required>
+      </div>
+      <div class="field section-gap">
+        <label for="loginPassword">비밀번호</label>
+        <input class="input" type="password" id="loginPassword" autocomplete="current-password" required>
+      </div>
+      <p class="caption-text" id="loginError" style="color:var(--danger-fg);min-height:16px;"></p>
+      <button type="submit" class="btn btn-primary" style="width:100%;">로그인</button>
+    </form>
+    <p class="caption-text" style="color:var(--ink-muted);margin-top:var(--space-4);">계정이 없으면 관리자에게 문의해주세요. (Supabase 대시보드 → Authentication → Users 에서 직원 계정을 만들 수 있어요.)</p>
+  </div>
+</main>
+
+<!-- 로그인 후 화면 -->
+<div id="appRoot" hidden>
 
 <header class="service-nav">
   <div class="container">
@@ -97,6 +155,10 @@
       <li><a href="#" class="active" aria-current="page">배달</a></li>
       <li><a href="#">예산·보고</a></li>
     </ul>
+    <div class="account">
+      <span id="accountEmail"></span>
+      <button type="button" class="btn btn-line" id="logoutBtn" style="padding:0 12px;min-height:36px;">로그아웃</button>
+    </div>
   </div>
 </header>
 
@@ -109,8 +171,12 @@
     </div>
   </div>
 
+  <div class="card status-banner" id="loadingBanner">
+    <p style="margin:0;">데이터를 불러오는 중이에요…</p>
+  </div>
+
   <div class="reveal-row" style="gap:var(--space-2);flex-wrap:wrap;">
-    <button type="button" class="btn btn-line" id="sampleResetBtn">샘플 데이터 다시 불러오기</button>
+    <button type="button" class="btn btn-line" id="sampleResetBtn">샘플 데이터 넣기</button>
     <button type="button" class="btn btn-line" id="revealToggle">이름 전체 보기</button>
   </div>
 
@@ -118,6 +184,7 @@
     <button type="button" class="btn btn-dark tab-btn" data-tab="dashboard">대시보드</button>
     <button type="button" class="btn btn-line tab-btn" data-tab="recipients">대상자 관리</button>
     <button type="button" class="btn btn-line tab-btn" data-tab="drivers">배달원 관리</button>
+    <button type="button" class="btn btn-line tab-btn" data-tab="shift">근무 조 편성</button>
     <button type="button" class="btn btn-line tab-btn" data-tab="assignment">배달 배정·현황</button>
   </nav>
 
@@ -142,14 +209,16 @@
       <div class="map-legend" style="margin-top:var(--space-3);">
         <span><i style="background:var(--brand-deep);"></i>도시락 배달일</span>
         <span><i style="background:var(--purple);"></i>밑반찬 배달일</span>
+        <span><span class="chip team-A">A조</span> <span class="chip team-B">B조</span> 그날 출근하는 근무 조</span>
       </div>
     </div>
 
     <div class="card section-gap">
-      <h2 class="card-title" id="dashDriverTitle">배달원별 오늘 진행 상황</h2>
+      <h2 class="card-title" id="dashDriverTitle">2인 1조별 오늘 진행 상황</h2>
+      <p class="caption-text" style="color:var(--ink-muted);margin:var(--space-1) 0 var(--space-2);">그날 출근하는 근무 조의 2인 1조만 보여요. 쉬는 조의 대상자는 교대 짝 조가 배달해요.</p>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>배달원</th><th>담당 구역</th><th>진행</th></tr></thead>
+          <thead><tr><th>2인 1조</th><th>구성원</th><th>담당 구역</th><th>진행</th></tr></thead>
           <tbody id="dashDriverBody"></tbody>
         </table>
       </div>
@@ -185,8 +254,8 @@
             <input class="input" type="text" id="rPhone" placeholder="010-0000-0000">
           </div>
           <div class="field">
-            <label for="rDriver">담당 배달원</label>
-            <select class="input" id="rDriver"><option value="">미배정</option></select>
+            <label for="rCrew">담당 2인 1조</label>
+            <select class="input" id="rCrew"><option value="">미배정</option></select>
           </div>
           <div class="field">
             <label for="rService">서비스 구분 *</label>
@@ -224,8 +293,8 @@
           <input class="input" type="text" id="recipientSearch" placeholder="이름, 구역, 주소로 검색">
         </div>
         <div class="field">
-          <label for="recipientFilterDriver">배달원</label>
-          <select class="input" id="recipientFilterDriver"><option value="">전체 배달원</option></select>
+          <label for="recipientFilterCrew">2인 1조</label>
+          <select class="input" id="recipientFilterCrew"><option value="">전체 조</option></select>
         </div>
         <div class="field">
           <label for="recipientFilterService">서비스 구분</label>
@@ -239,7 +308,7 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>이름</th><th>구분</th><th>구역</th><th>주소</th><th>연락처</th><th>배정 상태</th><th>특이사항</th><th></th></tr>
+            <tr><th>이름</th><th>구분</th><th>구역</th><th>주소</th><th>연락처</th><th>담당 조</th><th>특이사항</th><th></th></tr>
           </thead>
           <tbody id="recipientTableBody"></tbody>
         </table>
@@ -270,7 +339,16 @@
             <label for="dVehicle">이동수단</label>
             <input class="input" type="text" id="dVehicle" placeholder="예: 다마스, 도보, 자전거">
           </div>
+          <div class="field">
+            <label for="dTeam">근무 조</label>
+            <select class="input" id="dTeam">
+              <option value="">조 없음</option>
+              <option value="A">A조</option>
+              <option value="B">B조</option>
+            </select>
+          </div>
         </div>
+        <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-4);">2인 1조 묶기와 교대 짝은 <strong>근무 조 편성</strong> 화면에서 해요.</p>
         <div class="form-actions">
           <button type="submit" class="btn btn-primary">배달원 저장</button>
           <button type="button" class="btn btn-line" id="driverFormCancel" style="display:none;">취소</button>
@@ -288,15 +366,70 @@
           <button type="button" class="btn btn-line" style="color:var(--danger-fg);" id="driverClearBtn">목록 전체 삭제</button>
         </div>
       </div>
-      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">엑셀 첫 줄은 <strong>이름, 연락처, 담당구역, 이동수단</strong> 순서여야 해요. 이름이 비어 있는 줄은 건너뜁니다.</p>
+      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">엑셀 첫 줄은 <strong>이름, 연락처, 담당구역, 이동수단, 조</strong> 순서여야 해요. 조에는 <strong>A</strong> 또는 <strong>B</strong>를 적어요(비워도 돼요). 이름이 비어 있는 줄은 건너뜁니다.</p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>이름</th><th>연락처</th><th>담당 구역</th><th>이동수단</th><th>배정 인원 (도시락·밑반찬)</th><th></th></tr>
+            <tr><th>이름</th><th>근무 조</th><th>2인 1조</th><th>연락처</th><th>담당 구역</th><th>이동수단</th><th></th></tr>
           </thead>
           <tbody id="driverTableBody"></tbody>
         </table>
       </div>
+    </div>
+  </section>
+
+  <!-- 근무 조 편성 -->
+  <section class="tab-panel" id="tab-shift">
+    <div class="card section-gap">
+      <div class="driver-block-head">
+        <h2 class="card-title">A·B조 근무표</h2>
+        <div class="month-nav">
+          <button type="button" class="btn btn-line" id="shiftPrev" aria-label="이전 달">‹</button>
+          <span class="title" id="shiftMonthLabel"></span>
+          <button type="button" class="btn btn-line" id="shiftNext" aria-label="다음 달">›</button>
+        </div>
+      </div>
+      <p class="caption-text" style="color:var(--ink-muted);margin:0;">평일마다 한 조만 출근해요. 기본 근무일을 넘는 남은 날도 A조와 B조가 번갈아 나가요. 날짜를 누를 때마다 <strong>A조 → B조 → 휴일 → 미정</strong> 순서로 바뀌고 바로 저장돼요. 휴일에는 배달이 없어요.</p>
+      <div class="shift-toolbar">
+        <div class="field">
+          <label for="shiftTarget">한 조 기본 근무일 (월)</label>
+          <input class="input" type="number" id="shiftTarget" min="1" max="23">
+        </div>
+        <div class="field">
+          <label for="shiftStart">첫 근무 조</label>
+          <select class="input" id="shiftStart">
+            <option value="A">A조부터</option>
+            <option value="B">B조부터</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary" id="shiftAutoBtn">근무표 번갈아 채우기</button>
+      </div>
+      <div class="tally" id="shiftTally"></div>
+      <div class="shift-cal" id="shiftCalendar"></div>
+      <p class="caption-text" id="shiftSavedNote" style="color:var(--ink-muted);margin:var(--space-3) 0 0;"></p>
+    </div>
+
+    <div class="card">
+      <div class="driver-block-head">
+        <h2 class="card-title">2인 1조 편성 <span class="caption-text" id="rosterCountSub" style="color:var(--ink-muted);font-weight:400;"></span></h2>
+        <div class="form-actions">
+          <button type="button" class="btn btn-line" id="crewAddBtn">빈 2인 1조 추가</button>
+          <button type="button" class="btn btn-dark" id="crewAutoBtn">2인 1조 자동 묶기</button>
+        </div>
+      </div>
+      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">같은 근무 조의 배달원 두 명이 한 조가 돼요. 자동 묶기는 조에 안 든 배달원을 같은 구역끼리 먼저 묶고, 교대 짝이 없는 A조·B조 2인 1조를 같은 구역끼리 이어요. 내 조가 쉬는 날에는 교대 짝 조가 내 대상자에게 배달해요.</p>
+      <div class="roster-filter" role="group" aria-label="근무 조로 걸러 보기">
+        <button type="button" class="btn btn-dark roster-tab" data-team="">전체</button>
+        <button type="button" class="btn btn-line roster-tab" data-team="A">A조</button>
+        <button type="button" class="btn btn-line roster-tab" data-team="B">B조</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>2인 1조</th><th>근무 조</th><th>구성원 1</th><th>구성원 2</th><th>담당 구역</th><th>교대 짝 조</th><th>담당 대상자 (도시락·밑반찬)</th><th></th></tr></thead>
+          <tbody id="rosterBody"></tbody>
+        </table>
+      </div>
+      <p class="caption-text" id="crewlessNote" style="color:var(--ink-muted);margin:var(--space-3) 0 0;"></p>
     </div>
   </section>
 
@@ -310,7 +443,7 @@
           <input class="input" type="text" id="kakaoKeyInput" placeholder="카카오디벨로퍼스에서 발급받은 REST API 키">
         </div>
       </div>
-      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">이 키는 이 브라우저에만 저장돼요(깃허브에는 올라가지 않습니다). <a href="https://developers.kakao.com/" target="_blank" rel="noopener">카카오디벨로퍼스</a>에서 애플리케이션을 만들고 "REST API 키"를 복사해서 붙여넣어주세요.</p>
+      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">이 키는 Supabase의 settings 표에 저장돼서 로그인한 직원이면 누구나 같은 키를 써요(깃허브에는 올라가지 않습니다). <a href="https://developers.kakao.com/" target="_blank" rel="noopener">카카오디벨로퍼스</a>에서 애플리케이션을 만들고 "REST API 키"를 복사해서 붙여넣어주세요.</p>
       <div class="form-actions">
         <button type="button" class="btn btn-line" id="kakaoKeySave">키 저장</button>
         <button type="button" class="btn btn-line" id="geocodeBtn">주소 좌표 연결하기</button>
@@ -335,11 +468,19 @@
         <h2 class="card-title">배달 배정 현황</h2>
         <div class="form-actions">
           <a class="btn btn-line" href="driver.html" target="_blank">배달원용 화면 열기</a>
-          <button type="button" class="btn btn-line" id="mapAssignBtn">지도 기준 자동 배정</button>
-          <button type="button" class="btn btn-primary" id="autoAssignBtn">구역 기준 자동 배정하기</button>
+          <button type="button" class="btn btn-line" id="unassignAllBtn">배정 모두 풀기</button>
         </div>
       </div>
-      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">길찾기 출발지: 서대문노인종합복지관 (서울특별시 서대문구 독립문로8길 57) · "배달원용 화면"은 같은 기기·브라우저에서만 지금 데이터를 함께 봅니다.
+      <div class="assign-toolbar">
+        <div class="field">
+          <label for="crewCapacity">2인 1조 담당 인원</label>
+          <input class="input" type="number" id="crewCapacity" min="1" max="50">
+        </div>
+        <button type="button" class="btn btn-primary" id="mapAssignBtn">지도 기준 자동 배정</button>
+      </div>
+      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-2);">좌표가 연결된 미배정 대상자를 가까운 무리로 나눠, 2인 1조마다 담당 인원만큼 넣어요. 이미 배정된 대상자는 그대로 둬요. 좌표가 없으면 위 "지도 설정"에서 먼저 주소 좌표를 연결해 주세요.</p>
+      <p class="caption-text" id="autoAssignResult" style="margin:0 0 var(--space-3);" aria-live="polite"></p>
+      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">길찾기 출발지: 서대문노인종합복지관 (서울특별시 서대문구 독립문로8길 57) · "배달원용 화면"은 공유 PIN을 입력하면 누구나 실시간으로 같은 데이터를 봅니다.</p>
       <div class="grid-auto" style="margin-top:var(--space-3);">
         <div class="field">
           <label for="assignView">보기</label>
@@ -364,1019 +505,13 @@
 
 </main>
 
+</div>
 
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>
-<script>
-(function () {
-  "use strict";
-
-  const LS_RECIPIENTS = "smp08_delivery_recipients";
-  const LS_DRIVERS = "smp08_delivery_drivers";
-  const logKey = () => "smp08_delivery_log_" + todayStr();
-
-  let showFull = false;
-
-  function todayStr() {
-    const d = new Date();
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  }
-  function timeStr() {
-    const d = new Date();
-    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-  }
-  function uid() {
-    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  }
-  function load(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch (e) {
-      return fallback;
-    }
-  }
-  function save(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
-  }
-  function escapeHtml(str) {
-    return String(str || "").replace(/[&<>"']/g, c => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    }[c]));
-  }
-  function maskName(name) {
-    const trimmed = (name || "").trim();
-    if (!trimmed) return "";
-    return trimmed[0] + "○○ 님";
-  }
-  function displayName(name) {
-    return escapeHtml(showFull ? name + " 님" : maskName(name));
-  }
-
-  // ---------- 서비스 구분 ----------
-  // lunch: 도시락 주5회(월~금), side: 밑반찬 주2회(월·목)
-  const SERVICES = {
-    lunch: { label: "도시락", days: [1, 2, 3, 4, 5], dayText: "월~금", chip: "chip-lunch" },
-    side:  { label: "밑반찬", days: [1, 4],          dayText: "월·목", chip: "chip-side" }
-  };
-  const DAY_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
-  function serviceOf(r) { return SERVICES[r.service] ? r.service : "lunch"; }
-  function serviceChip(r) {
-    const s = SERVICES[serviceOf(r)];
-    return '<span class="chip ' + s.chip + '">' + s.label + ' · ' + s.dayText + '</span>';
-  }
-  function isDeliveryToday(r) {
-    return SERVICES[serviceOf(r)].days.includes(new Date().getDay());
-  }
-  function servicesOnDate(dateStr) {
-    const dow = new Date(dateStr + "T00:00:00").getDay();
-    return Object.keys(SERVICES).filter(k => SERVICES[k].days.includes(dow));
-  }
-  function isScheduledOn(r, dateStr) {
-    return servicesOnDate(dateStr).includes(serviceOf(r));
-  }
-  function dayLabel(dateStr) {
-    const d = new Date(dateStr + "T00:00:00");
-    const dow = DAY_NAMES[d.getDay()];
-    return dateStr === todayStr() ? "오늘(" + dow + ")" : (d.getMonth() + 1) + "월 " + d.getDate() + "일(" + dow + ")";
-  }
-  function parseService(text) {
-    const t = String(text || "").trim();
-    return /반찬/.test(t) ? "side" : "lunch";
-  }
-
-  // ---------- 샘플 데이터 (배달원 30명, 대상자 30명 · 모두 가상 정보) ----------
-  const SEED_VERSION = "2";
-  const LS_SEED = "smp08_delivery_seed_version";
-
-  function buildSampleDrivers() {
-    const rows = [
-      ["김영호", "충현동", "다마스"], ["이순자", "충현동", "도보"],
-      ["박정민", "천연동", "도보"], ["최미경", "천연동", "자전거"],
-      ["정동훈", "북아현동", "다마스"], ["강은숙", "북아현동", "도보"],
-      ["조성철", "신촌동", "승용차"], ["윤혜진", "신촌동", "도보"],
-      ["장기석", "연희동", "다마스"], ["임경희", "연희동", "승용차"],
-      ["한상우", "홍제1동", "다마스"], ["오지영", "홍제1동", "도보"],
-      ["서병철", "홍제2동", "오토바이"], ["신옥자", "홍제2동", "도보"],
-      ["권태호", "홍제3동", "승용차"], ["황미란", "홍제3동", "도보"],
-      ["안재민", "홍은1동", "다마스"], ["송정희", "홍은1동", "도보"],
-      ["류성민", "홍은2동", "오토바이"], ["전명숙", "홍은2동", "도보"],
-      ["홍준기", "남가좌1동", "다마스"], ["고영미", "남가좌1동", "자전거"],
-      ["문상철", "남가좌2동", "승용차"], ["양선희", "남가좌2동", "도보"],
-      ["배동수", "북가좌1동", "다마스"], ["백현숙", "북가좌1동", "도보"],
-      ["허진우", "북가좌2동", "오토바이"], ["남궁희", "북가좌2동", "도보"],
-      ["노승현", "충현동, 천연동", "승용차"], ["하은정", "연희동, 신촌동", "다마스"]
-    ];
-    return rows.map((r, i) => {
-      const n = String(i + 1).padStart(2, "0");
-      return { id: "sd" + n, name: r[0], phone: "010-2101-00" + n, area: r[1], vehicle: r[2] };
-    });
-  }
-
-  function buildSampleRecipients() {
-    // [이름, 구역, 주소, 구분, 담당 배달원 번호(0=미배정), 특이사항, 연락처 유무]
-    const rows = [
-      ["김순례", "충현동", "충정로 23길 15", "lunch", 1, "계단 2층", true],
-      ["이옥분", "충현동", "충정로 25길 7", "side", 2, "", true],
-      ["박복순", "천연동", "통일로 29길 8", "lunch", 3, "귀가 어두우심, 문 두드리고 크게 불러주세요", false],
-      ["최말자", "천연동", "통일로 27길 11-3", "lunch", 4, "", true],
-      ["정영길", "북아현동", "북아현로 14길 22", "side", 5, "개 있음, 대문 밖 보관함 이용", true],
-      ["강금례", "북아현동", "북아현로 22길 5", "lunch", 6, "저염식", true],
-      ["조남순", "신촌동", "연세로 5다길 9", "lunch", 7, "", false],
-      ["윤기순", "신촌동", "신촌로 12길 30", "side", 8, "오전 11시 이후 방문", true],
-      ["장춘자", "연희동", "연희로 11길 18", "lunch", 9, "엘리베이터 없음, 4층", true],
-      ["임덕수", "연희동", "연희맛로 17-4", "lunch", 10, "", true],
-      ["한정순", "연희동", "연희로 25길 6", "side", 30, "지난번 반찬통 회수 필요", true],
-      ["오상례", "홍제1동", "홍제내길 41", "lunch", 11, "", true],
-      ["서막례", "홍제1동", "통일로 37길 12", "side", 12, "새우 알레르기", false],
-      ["신복동", "홍제2동", "홍제내2길 8", "lunch", 13, "대문 비밀번호 1357", true],
-      ["권순덕", "홍제2동", "통일로 40길 3", "lunch", 14, "", true],
-      ["황영자", "홍제3동", "세검정로 1길 25", "lunch", 15, "경사로 미끄러움 주의", true],
-      ["안봉순", "홍제3동", "세검정로 6길 14", "side", 16, "", true],
-      ["송길자", "홍은1동", "홍은중앙로 3길 19", "lunch", 17, "부재 시 옆집(102호)에 맡김", true],
-      ["류정애", "홍은1동", "홍은중앙로 7길 6", "side", 18, "", false],
-      ["전갑순", "홍은2동", "홍은중앙로 10길 11", "lunch", 19, "고양이 2마리", true],
-      ["홍귀남", "홍은2동", "홍은중앙로 12길 4", "side", 20, "", true],
-      ["고순임", "남가좌1동", "모래내로 15길 20", "side", 21, "전화 후 방문", true],
-      ["문영순", "남가좌1동", "모래내로 19길 8", "lunch", 22, "", true],
-      ["양만석", "남가좌2동", "가좌로 7길 13", "lunch", 23, "보청기 사용", true],
-      ["배점례", "남가좌2동", "가좌로 11길 2", "side", 24, "", true],
-      ["백순이", "북가좌1동", "증가로 10길 16", "lunch", 25, "저염식", false],
-      ["허정자", "북가좌1동", "증가로 14길 9", "side", 26, "", true],
-      ["남분이", "북가좌2동", "수색로 6길 21", "lunch", 0, "신규 대상자", true],
-      ["노금순", "충현동", "충정로 31길 4", "side", 0, "신규 대상자", true],
-      ["하성자", "홍제3동", "세검정로 4길 7", "lunch", 0, "", true]
-    ];
-    return rows.map((r, i) => {
-      const n = String(i + 1).padStart(2, "0");
-      return {
-        id: "sr" + n, name: r[0], area: r[1], address: r[2], service: r[3],
-        driverId: r[4] ? "sd" + String(r[4]).padStart(2, "0") : "",
-        note: r[5], phone: r[6] ? "010-3201-00" + n : ""
-      };
-    });
-  }
-
-  function loadSample() {
-    save(LS_DRIVERS, buildSampleDrivers());
-    save(LS_RECIPIENTS, buildSampleRecipients());
-    save(LS_SEED, SEED_VERSION);
-  }
-
-  if (load(LS_SEED, null) !== SEED_VERSION) loadSample();
-
-  let drivers = load(LS_DRIVERS, buildSampleDrivers());
-  let recipients = load(LS_RECIPIENTS, buildSampleRecipients());
-  recipients.forEach(r => { if (!SERVICES[r.service]) r.service = "lunch"; });
-
-  // 확인창이 막힌 환경에서도 동작하도록 "두 번 눌러 확인" 방식 사용
-  const sampleResetBtn = document.getElementById("sampleResetBtn");
-  let sampleArmed = null;
-  sampleResetBtn.addEventListener("click", () => {
-    if (!sampleArmed) {
-      sampleResetBtn.textContent = "한 번 더 누르면 지금 목록이 샘플로 바뀌어요";
-      sampleResetBtn.style.color = "var(--danger-fg)";
-      sampleArmed = setTimeout(() => {
-        sampleArmed = null;
-        sampleResetBtn.textContent = "샘플 데이터 다시 불러오기";
-        sampleResetBtn.style.color = "";
-      }, 4000);
-      return;
-    }
-    clearTimeout(sampleArmed);
-    sampleArmed = null;
-    sampleResetBtn.textContent = "샘플 데이터 다시 불러오기";
-    sampleResetBtn.style.color = "";
-    loadSample();
-    drivers = load(LS_DRIVERS, []);
-    recipients = load(LS_RECIPIENTS, []);
-    renderRecipients();
-    renderDrivers();
-    renderAssignment();
-    renderDashboard();
-    renderMap();
-  });
-
-  let dailyLog = load(logKey(), {});
-
-  function saveRecipients() { save(LS_RECIPIENTS, recipients); }
-  function saveDrivers() { save(LS_DRIVERS, drivers); }
-  function saveLog() { save(logKey(), dailyLog); }
-
-  function driverName(id) {
-    const d = drivers.find(x => x.id === id);
-    return d ? d.name : "";
-  }
-  function assignedCount(driverId) {
-    return recipients.filter(r => r.driverId === driverId).length;
-  }
-
-  // ---------- 길찾기(구글 지도) ----------
-  const ORIGIN_ADDRESS = "서울특별시 서대문구 독립문로8길 57";
-  function mapsDirectionsUrl(destination) {
-    const params = new URLSearchParams({
-      api: "1",
-      origin: ORIGIN_ADDRESS,
-      destination: destination,
-      travelmode: "driving"
-    });
-    return "https://www.google.com/maps/dir/?" + params.toString();
-  }
-
-
-  // ---------- 지도 · 지오코딩 · 지도 기준 자동 배정 ----------
-  const LS_KAKAO_KEY = "smp08_delivery_kakao_key";
-  const LS_ORIGIN_LATLNG = "smp08_delivery_origin_latlng";
-
-  const kakaoKeyInput = document.getElementById("kakaoKeyInput");
-  kakaoKeyInput.value = localStorage.getItem(LS_KAKAO_KEY) || "";
-  document.getElementById("kakaoKeySave").addEventListener("click", () => {
-    localStorage.setItem(LS_KAKAO_KEY, kakaoKeyInput.value.trim());
-    alert("카카오 API 키를 저장했어요.");
-  });
-
-  async function kakaoGeocode(address, key) {
-    const res = await fetch("https://dapi.kakao.com/v2/local/search/address.json?query=" + encodeURIComponent(address), {
-      headers: { Authorization: "KakaoAK " + key }
-    });
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const data = await res.json();
-    const doc = data.documents && data.documents[0];
-    if (!doc) return null;
-    return { lat: parseFloat(doc.y), lng: parseFloat(doc.x) };
-  }
-
-  function renderGeocodeFails(fails) {
-    const box = document.getElementById("geocodeFails");
-    if (!fails.length) { box.innerHTML = ""; return; }
-    box.innerHTML = '<p class="caption-text" style="color:var(--danger-fg);margin:0 0 var(--space-2);">주소를 찾지 못했어요 (' + fails.length + '건) — 주소를 다듬은 뒤 다시 눌러주세요.</p>' +
-      fails.map(f => '<div class="geo-fail-row"><div class="info"><strong>' + escapeHtml(f.name) + '</strong><div class="addr" style="color:var(--ink-muted);font-size:12px;">' + escapeHtml(f.area + " " + f.address) + '</div></div></div>').join("");
-  }
-
-  document.getElementById("geocodeBtn").addEventListener("click", async () => {
-    const key = (localStorage.getItem(LS_KAKAO_KEY) || "").trim();
-    const status = document.getElementById("geocodeStatus");
-    if (!key) { status.textContent = "먼저 카카오 API 키를 저장해주세요."; return; }
-
-    if (!load(LS_ORIGIN_LATLNG, null)) {
-      try {
-        const originLatLng = await kakaoGeocode(ORIGIN_ADDRESS, key);
-        if (originLatLng) save(LS_ORIGIN_LATLNG, originLatLng);
-      } catch (e) { /* 출발지 변환 실패는 무시하고 계속 진행 */ }
-    }
-
-    const targets = recipients.filter(r => r.lat == null || r.lng == null);
-    if (!targets.length) { status.textContent = "모든 대상자의 좌표가 이미 연결돼 있어요."; renderMap(); return; }
-
-    const fails = [];
-    let done = 0;
-    for (const r of targets) {
-      status.textContent = "좌표 연결 중… (" + (done + 1) + " / " + targets.length + ")";
-      try {
-        const point = await kakaoGeocode((r.area + " " + r.address).trim(), key);
-        if (point) { r.lat = point.lat; r.lng = point.lng; } else { fails.push(r); }
-      } catch (e) {
-        fails.push(r);
-      }
-      done++;
-    }
-    saveRecipients();
-    status.textContent = "완료 — 성공 " + (targets.length - fails.length) + "건, 실패 " + fails.length + "건";
-    renderGeocodeFails(fails);
-    renderMap();
-  });
-
-  function haversine(lat1, lng1, lat2, lng2) {
-    const R = 6371000;
-    const toRad = d => d * Math.PI / 180;
-    const dLat = toRad(lat2 - lat1);
-    const dLng = toRad(lng2 - lng1);
-    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
-
-  function kmeansClusters(points, k, iterations) {
-    iterations = iterations || 8;
-    if (k <= 0 || !points.length) return [];
-    k = Math.min(k, points.length);
-    const sorted = points.slice().sort((a, b) => a.lat - b.lat);
-    let centroids = [];
-    for (let i = 0; i < k; i++) {
-      const idx = Math.round(i * (sorted.length - 1) / Math.max(1, k - 1));
-      centroids.push({ lat: sorted[idx].lat, lng: sorted[idx].lng });
-    }
-    let assignment = new Array(points.length).fill(0);
-    for (let iter = 0; iter < iterations; iter++) {
-      for (let i = 0; i < points.length; i++) {
-        let best = 0, bestD = Infinity;
-        for (let c = 0; c < k; c++) {
-          const d = haversine(points[i].lat, points[i].lng, centroids[c].lat, centroids[c].lng);
-          if (d < bestD) { bestD = d; best = c; }
-        }
-        assignment[i] = best;
-      }
-      const sums = Array.from({ length: k }, () => ({ lat: 0, lng: 0, n: 0 }));
-      points.forEach((p, i) => { const c = assignment[i]; sums[c].lat += p.lat; sums[c].lng += p.lng; sums[c].n++; });
-      centroids = sums.map((s, c) => s.n ? { lat: s.lat / s.n, lng: s.lng / s.n } : centroids[c]);
-    }
-    const clusters = Array.from({ length: k }, () => []);
-    points.forEach((p, i) => clusters[assignment[i]].push(p));
-    return clusters;
-  }
-
-  document.getElementById("mapAssignBtn").addEventListener("click", () => {
-    if (!drivers.length) { alert("배달원을 먼저 등록해주세요."); return; }
-    const withCoords = recipients.filter(r => !r.driverId && r.lat != null && r.lng != null);
-    const withoutCoords = recipients.filter(r => !r.driverId && (r.lat == null || r.lng == null)).length;
-    if (!withCoords.length) { alert("좌표가 연결된 미배정 대상자가 없어요. 먼저 '주소 좌표 연결하기'를 눌러주세요."); return; }
-
-    const clusters = kmeansClusters(withCoords.map(r => ({ id: r.id, lat: r.lat, lng: r.lng })), drivers.length);
-    const load_ = drivers.map(d => ({ id: d.id, count: assignedCount(d.id) }));
-    clusters.sort((a, b) => b.length - a.length).forEach(cluster => {
-      load_.sort((a, b) => a.count - b.count);
-      const target = load_[0];
-      cluster.forEach(p => {
-        const r = recipients.find(x => x.id === p.id);
-        if (r) r.driverId = target.id;
-      });
-      target.count += cluster.length;
-    });
-    saveRecipients();
-    renderAssignment();
-    renderRecipients();
-    renderDashboard();
-    renderMap();
-    alert(withCoords.length + "명을 지도 기준으로 자동 배정했어요." + (withoutCoords ? " (좌표 없는 " + withoutCoords + "명은 제외)" : ""));
-  });
-
-  let leafletMap = null;
-  let markerLayer = null;
-
-  function addPin(lat, lng, label, cls, title) {
-    const icon = L.divIcon({
-      className: "",
-      html: '<div class="map-pin ' + cls + '" title="' + escapeHtml(title) + '">' + escapeHtml(label) + "</div>",
-      iconSize: [28, 28],
-      iconAnchor: [14, 14]
-    });
-    L.marker([lat, lng], { icon, title }).addTo(markerLayer);
-  }
-
-  function renderMap() {
-    if (typeof L === "undefined") return;
-    const mapEl = document.getElementById("deliveryMap");
-    if (!mapEl) return;
-    if (!leafletMap) {
-      leafletMap = L.map(mapEl, { attributionControl: true });
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap contributors"
-      }).addTo(leafletMap);
-    }
-    leafletMap.invalidateSize();
-    if (markerLayer) markerLayer.remove();
-    markerLayer = L.layerGroup().addTo(leafletMap);
-
-    const points = [];
-    const originLatLng = load(LS_ORIGIN_LATLNG, null);
-    if (originLatLng) {
-      addPin(originLatLng.lat, originLatLng.lng, "복지", "is-base", "서대문노인종합복지관(출발지)");
-      points.push([originLatLng.lat, originLatLng.lng]);
-    }
-    recipients.forEach(r => {
-      if (r.lat == null || r.lng == null) return;
-      const label = (r.name || "").slice(0, 1) || "?";
-      const cls = r.driverId ? "is-assigned" : "is-unassigned";
-      const title = (showFull ? r.name + " 님" : maskName(r.name)) + (r.driverId ? " · " + driverName(r.driverId) : " · 미배정");
-      addPin(r.lat, r.lng, label, cls, title);
-      points.push([r.lat, r.lng]);
-    });
-
-    if (points.length) {
-      leafletMap.fitBounds(points, { padding: [32, 32], maxZoom: 16 });
-    } else {
-      leafletMap.setView([37.5665, 126.9780], 11);
-    }
-  }
-
-  // ---------- 엑셀 업로드 ----------
-  function downloadTemplate(headers, sampleRow, fileName) {
-    const ws = XLSX.utils.aoa_to_sheet([headers, sampleRow]);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "시트1");
-    XLSX.writeFile(wb, fileName);
-  }
-
-  function readExcelRows(file, onRows) {
-    const isCsv = /\.csv$/i.test(file.name);
-    const reader = new FileReader();
-    reader.onload = e => {
-      const wb = isCsv
-        ? XLSX.read(e.target.result, { type: "string" })
-        : XLSX.read(new Uint8Array(e.target.result), { type: "array" });
-      const sheet = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
-      onRows(rows);
-    };
-    if (isCsv) reader.readAsText(file, "utf-8");
-    else reader.readAsArrayBuffer(file);
-  }
-
-  function cell(row, key) {
-    return String(row[key] ?? "").trim();
-  }
-
-  document.getElementById("recipientTemplateBtn").addEventListener("click", () => {
-    downloadTemplate(["이름", "구역", "주소", "연락처", "구분", "특이사항"], ["김철수", "연희동", "연희로 11길 18", "010-0000-0000", "도시락", "계단 3층"], "대상자_양식.xlsx");
-  });
-
-  document.getElementById("recipientExcelInput").addEventListener("change", e => {
-    const file = e.target.files[0];
-    if (!file) return;
-    readExcelRows(file, rows => {
-      let added = 0, skipped = 0;
-      rows.forEach(row => {
-        const name = cell(row, "이름");
-        const area = cell(row, "구역");
-        const address = cell(row, "주소");
-        if (!name || !area || !address) { skipped++; return; }
-        recipients.push({
-          id: uid(), name, area, address,
-          phone: cell(row, "연락처"),
-          service: parseService(cell(row, "구분")),
-          note: cell(row, "특이사항"),
-          driverId: ""
-        });
-        added++;
-      });
-      saveRecipients();
-      renderRecipients();
-      renderDashboard();
-      alert("대상자 " + added + "명을 추가했어요." + (skipped ? " (이름·구역·주소가 없는 " + skipped + "줄은 건너뜀)" : ""));
-      e.target.value = "";
-    });
-  });
-
-  document.getElementById("recipientClearBtn").addEventListener("click", () => {
-    if (!recipients.length) return;
-    if (!confirm("대상자 목록 " + recipients.length + "건을 모두 삭제할까요? 되돌릴 수 없어요.")) return;
-    recipients = [];
-    saveRecipients();
-    renderRecipients();
-    renderDashboard();
-  });
-
-  document.getElementById("driverTemplateBtn").addEventListener("click", () => {
-    downloadTemplate(["이름", "연락처", "담당구역", "이동수단"], ["김배달", "010-0000-0000", "연희동, 신촌동", "다마스"], "배달원_양식.xlsx");
-  });
-
-  document.getElementById("driverExcelInput").addEventListener("change", e => {
-    const file = e.target.files[0];
-    if (!file) return;
-    readExcelRows(file, rows => {
-      let added = 0, skipped = 0;
-      rows.forEach(row => {
-        const name = cell(row, "이름");
-        if (!name) { skipped++; return; }
-        drivers.push({
-          id: uid(), name,
-          phone: cell(row, "연락처"),
-          area: cell(row, "담당구역"),
-          vehicle: cell(row, "이동수단")
-        });
-        added++;
-      });
-      saveDrivers();
-      renderDrivers();
-      renderRecipients();
-      renderDashboard();
-      alert("배달원 " + added + "명을 추가했어요." + (skipped ? " (이름이 없는 " + skipped + "줄은 건너뜀)" : ""));
-      e.target.value = "";
-    });
-  });
-
-  document.getElementById("driverClearBtn").addEventListener("click", () => {
-    if (!drivers.length) return;
-    if (!confirm("배달원 목록 " + drivers.length + "건을 모두 삭제할까요? 배정된 대상자는 미배정 상태가 돼요.")) return;
-    recipients.forEach(r => { r.driverId = ""; });
-    drivers = [];
-    saveDrivers();
-    saveRecipients();
-    renderDrivers();
-    renderRecipients();
-    renderDashboard();
-  });
-
-  // ---------- 이름 전체 보기 토글 ----------
-  const revealToggle = document.getElementById("revealToggle");
-  revealToggle.addEventListener("click", () => {
-    showFull = !showFull;
-    revealToggle.textContent = showFull ? "이름 가리기" : "이름 전체 보기";
-    renderRecipients();
-    renderAssignment();
-    renderDashboard();
-    renderMap();
-  });
-
-  // ---------- 화면 전환 ----------
-  const tabButtons = document.querySelectorAll(".tab-btn");
-  tabButtons.forEach(btn => {
-    btn.addEventListener("click", () => {
-      tabButtons.forEach(b => { b.classList.remove("btn-dark"); b.classList.add("btn-line"); });
-      btn.classList.remove("btn-line");
-      btn.classList.add("btn-dark");
-      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-      document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
-      if (btn.dataset.tab === "dashboard") renderDashboard();
-      if (btn.dataset.tab === "assignment") { renderAssignment(); renderMap(); }
-    });
-  });
-  tabButtons[0].classList.remove("btn-line");
-  tabButtons[0].classList.add("btn-dark");
-
-  // ---------- 대상자 관리 ----------
-  const recipientForm = document.getElementById("recipientForm");
-  const recipientFormCancel = document.getElementById("recipientFormCancel");
-
-  function fillDriverSelects() {
-    const selects = [document.getElementById("rDriver"), document.getElementById("recipientFilterDriver")];
-    selects.forEach(sel => {
-      const keepValue = sel.value;
-      const isFilter = sel.id === "recipientFilterDriver";
-      sel.innerHTML = isFilter ? '<option value="">전체 배달원</option>' : '<option value="">미배정</option>';
-      drivers.forEach(d => {
-        const opt = document.createElement("option");
-        opt.value = d.id;
-        opt.textContent = d.name;
-        sel.appendChild(opt);
-      });
-      sel.value = keepValue;
-    });
-  }
-
-  recipientForm.addEventListener("submit", e => {
-    e.preventDefault();
-    const id = document.getElementById("recipientId").value;
-    const data = {
-      name: document.getElementById("rName").value.trim(),
-      area: document.getElementById("rArea").value.trim(),
-      address: document.getElementById("rAddress").value.trim(),
-      phone: document.getElementById("rPhone").value.trim(),
-      driverId: document.getElementById("rDriver").value,
-      service: document.getElementById("rService").value,
-      note: document.getElementById("rNote").value.trim()
-    };
-    if (!data.name || !data.area || !data.address) return;
-
-    if (id) {
-      const idx = recipients.findIndex(r => r.id === id);
-      if (idx > -1) recipients[idx] = { ...recipients[idx], ...data };
-    } else {
-      recipients.push({ id: uid(), ...data });
-    }
-    saveRecipients();
-    resetRecipientForm();
-    renderRecipients();
-    renderDashboard();
-  });
-
-  recipientFormCancel.addEventListener("click", resetRecipientForm);
-
-  function resetRecipientForm() {
-    recipientForm.reset();
-    document.getElementById("recipientId").value = "";
-    document.getElementById("recipientFormTitle").textContent = "대상자 등록";
-    recipientFormCancel.style.display = "none";
-  }
-
-  function editRecipient(id) {
-    const r = recipients.find(x => x.id === id);
-    if (!r) return;
-    document.getElementById("recipientId").value = r.id;
-    document.getElementById("rName").value = r.name;
-    document.getElementById("rArea").value = r.area;
-    document.getElementById("rAddress").value = r.address;
-    document.getElementById("rPhone").value = r.phone;
-    document.getElementById("rDriver").value = r.driverId || "";
-    document.getElementById("rService").value = serviceOf(r);
-    document.getElementById("rNote").value = r.note;
-    document.getElementById("recipientFormTitle").textContent = "대상자 정보 수정";
-    recipientFormCancel.style.display = "inline-flex";
-    document.getElementById("tab-recipients").scrollIntoView({ behavior: "smooth" });
-  }
-
-  function deleteRecipient(id) {
-    if (!confirm("이 대상자를 삭제할까요?")) return;
-    recipients = recipients.filter(r => r.id !== id);
-    saveRecipients();
-    renderRecipients();
-    renderDashboard();
-  }
-
-  document.getElementById("recipientSearch").addEventListener("input", renderRecipients);
-  document.getElementById("recipientFilterDriver").addEventListener("change", renderRecipients);
-  document.getElementById("recipientFilterService").addEventListener("change", renderRecipients);
-
-  function renderRecipients() {
-    fillDriverSelects();
-    const keyword = document.getElementById("recipientSearch").value.trim().toLowerCase();
-    const filterDriver = document.getElementById("recipientFilterDriver").value;
-    const filterService = document.getElementById("recipientFilterService").value;
-    const tbody = document.getElementById("recipientTableBody");
-    tbody.innerHTML = "";
-
-    const filtered = recipients.filter(r => {
-      const matchKeyword = !keyword || [r.name, r.area, r.address].some(v => (v || "").toLowerCase().includes(keyword));
-      const matchDriver = !filterDriver || r.driverId === filterDriver;
-      const matchService = !filterService || serviceOf(r) === filterService;
-      return matchKeyword && matchDriver && matchService;
-    });
-
-    const lunchN = recipients.filter(r => serviceOf(r) === "lunch").length;
-    document.getElementById("recipientCountSub").textContent =
-      "전체 " + recipients.length + "명(도시락 " + lunchN + " · 밑반찬 " + (recipients.length - lunchN) + ") 중 " + filtered.length + "명 표시";
-
-    if (!filtered.length) {
-      tbody.innerHTML = '<tr><td colspan="8" class="caption-text" style="color:var(--ink-muted);padding:var(--space-4) 0;">등록된 대상자가 없습니다.</td></tr>';
-      return;
-    }
-
-    filtered.forEach(r => {
-      const chip = r.driverId
-        ? '<span class="chip chip-ok">' + escapeHtml(driverName(r.driverId)) + '</span>'
-        : '<span class="chip chip-none">미배정</span>';
-      const tr = document.createElement("tr");
-      tr.innerHTML =
-        '<td>' + displayName(r.name) + '</td>' +
-        '<td style="white-space:nowrap;">' + serviceChip(r) + '</td>' +
-        '<td>' + escapeHtml(r.area) + '</td>' +
-        '<td>' + escapeHtml(r.address) + '</td>' +
-        '<td>' + escapeHtml(r.phone) + '</td>' +
-        '<td>' + chip + '</td>' +
-        '<td>' + escapeHtml(r.note) + '</td>' +
-        '<td style="white-space:nowrap;">' +
-          '<button type="button" class="btn btn-line" style="padding:0 12px;" data-edit="' + r.id + '">수정</button> ' +
-          '<button type="button" class="btn btn-line" style="padding:0 12px;color:var(--danger-fg);" data-del="' + r.id + '">삭제</button>' +
-        '</td>';
-      tbody.appendChild(tr);
-    });
-
-    tbody.querySelectorAll("[data-edit]").forEach(b => b.addEventListener("click", () => editRecipient(b.dataset.edit)));
-    tbody.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => deleteRecipient(b.dataset.del)));
-  }
-
-  // ---------- 배달원 관리 ----------
-  const driverForm = document.getElementById("driverForm");
-  const driverFormCancel = document.getElementById("driverFormCancel");
-
-  driverForm.addEventListener("submit", e => {
-    e.preventDefault();
-    const id = document.getElementById("driverId").value;
-    const data = {
-      name: document.getElementById("dName").value.trim(),
-      phone: document.getElementById("dPhone").value.trim(),
-      area: document.getElementById("dArea").value.trim(),
-      vehicle: document.getElementById("dVehicle").value.trim()
-    };
-    if (!data.name) return;
-
-    if (id) {
-      const idx = drivers.findIndex(d => d.id === id);
-      if (idx > -1) drivers[idx] = { ...drivers[idx], ...data };
-    } else {
-      drivers.push({ id: uid(), ...data });
-    }
-    saveDrivers();
-    resetDriverForm();
-    renderDrivers();
-    renderRecipients();
-    renderDashboard();
-  });
-
-  driverFormCancel.addEventListener("click", resetDriverForm);
-
-  function resetDriverForm() {
-    driverForm.reset();
-    document.getElementById("driverId").value = "";
-    document.getElementById("driverFormTitle").textContent = "배달원 등록";
-    driverFormCancel.style.display = "none";
-  }
-
-  function editDriver(id) {
-    const d = drivers.find(x => x.id === id);
-    if (!d) return;
-    document.getElementById("driverId").value = d.id;
-    document.getElementById("dName").value = d.name;
-    document.getElementById("dPhone").value = d.phone;
-    document.getElementById("dArea").value = d.area;
-    document.getElementById("dVehicle").value = d.vehicle;
-    document.getElementById("driverFormTitle").textContent = "배달원 정보 수정";
-    driverFormCancel.style.display = "inline-flex";
-    document.getElementById("tab-drivers").scrollIntoView({ behavior: "smooth" });
-  }
-
-  function deleteDriver(id) {
-    const count = assignedCount(id);
-    if (count > 0 && !confirm("이 배달원에게 배정된 대상자가 " + count + "명 있습니다. 미배정 상태로 변경하고 삭제할까요?")) return;
-    recipients.forEach(r => { if (r.driverId === id) r.driverId = ""; });
-    drivers = drivers.filter(d => d.id !== id);
-    saveDrivers();
-    saveRecipients();
-    renderDrivers();
-    renderRecipients();
-    renderDashboard();
-  }
-
-  function renderDrivers() {
-    const tbody = document.getElementById("driverTableBody");
-    document.getElementById("driverCountSub").textContent = "총 " + drivers.length + "명";
-
-    if (!drivers.length) {
-      tbody.innerHTML = '<tr><td colspan="6" class="caption-text" style="color:var(--ink-muted);padding:var(--space-4) 0;">등록된 배달원이 없습니다.</td></tr>';
-      return;
-    }
-
-    tbody.innerHTML = "";
-    drivers.forEach(d => {
-      const tr = document.createElement("tr");
-      tr.innerHTML =
-        '<td>' + escapeHtml(d.name) + '</td>' +
-        '<td>' + escapeHtml(d.phone) + '</td>' +
-        '<td>' + escapeHtml(d.area) + '</td>' +
-        '<td>' + escapeHtml(d.vehicle) + '</td>' +
-        '<td>' + assignedCount(d.id) + '명 <span class="caption-text" style="color:var(--ink-muted);">(' +
-          recipients.filter(r => r.driverId === d.id && serviceOf(r) === "lunch").length + '·' +
-          recipients.filter(r => r.driverId === d.id && serviceOf(r) === "side").length + ')</span></td>' +
-        '<td style="white-space:nowrap;">' +
-          '<button type="button" class="btn btn-line" style="padding:0 12px;" data-edit="' + d.id + '">수정</button> ' +
-          '<button type="button" class="btn btn-line" style="padding:0 12px;color:var(--danger-fg);" data-del="' + d.id + '">삭제</button>' +
-        '</td>';
-      tbody.appendChild(tr);
-    });
-
-    tbody.querySelectorAll("[data-edit]").forEach(b => b.addEventListener("click", () => editDriver(b.dataset.edit)));
-    tbody.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => deleteDriver(b.dataset.del)));
-  }
-
-  // ---------- 배달 배정 및 현황 ----------
-  document.getElementById("autoAssignBtn").addEventListener("click", () => {
-    let changed = 0;
-    recipients.forEach(r => {
-      if (r.driverId) return;
-      const match = drivers.find(d => (d.area || "").split(",").map(s => s.trim()).includes(r.area));
-      if (match) { r.driverId = match.id; changed++; }
-    });
-    if (changed) saveRecipients();
-    renderAssignment();
-    renderRecipients();
-    renderDashboard();
-    renderMap();
-  });
-
-  document.getElementById("assignView").addEventListener("change", renderAssignment);
-  document.getElementById("assignService").addEventListener("change", renderAssignment);
-
-  function toggleDelivered(id, checked) {
-    if (checked) {
-      dailyLog[id] = { delivered: true, time: timeStr() };
-    } else {
-      delete dailyLog[id];
-    }
-    saveLog();
-    renderAssignment();
-    renderDashboard();
-  }
-
-  function assignFromRow(recipientId, driverId) {
-    const r = recipients.find(x => x.id === recipientId);
-    if (!r) return;
-    r.driverId = driverId;
-    saveRecipients();
-    renderAssignment();
-    renderRecipients();
-    renderDashboard();
-    renderMap();
-  }
-
-  function renderAssignment() {
-    dailyLog = load(logKey(), {});
-    const body = document.getElementById("assignmentBody");
-    body.innerHTML = "";
-
-    const view = document.getElementById("assignView").value;
-    const svcFilter = document.getElementById("assignService").value;
-    const visible = r => (view === "all" || isDeliveryToday(r)) && (!svcFilter || serviceOf(r) === svcFilter);
-    const todayDay = new Date().getDay();
-    const todayKinds = Object.keys(SERVICES).filter(k => SERVICES[k].days.includes(todayDay)).map(k => SERVICES[k].label);
-    document.getElementById("assignTodayNote").textContent =
-      "오늘(" + DAY_NAMES[todayDay] + ") 배달: " + (todayKinds.length ? todayKinds.join(" · ") : "없음 (주말)") +
-      " — 도시락은 월~금, 밑반찬은 월·목에 배달해요.";
-
-    if (!drivers.length) {
-      body.innerHTML = '<p class="caption-text" style="color:var(--ink-muted);">먼저 배달원 관리 화면에서 배달원을 등록해주세요.</p>';
-      return;
-    }
-
-    drivers.forEach(d => {
-      const list = recipients.filter(r => r.driverId === d.id && visible(r));
-      const doneCount = list.filter(r => dailyLog[r.id] && dailyLog[r.id].delivered).length;
-
-      const block = document.createElement("div");
-      block.className = "driver-block";
-
-      const head = document.createElement("div");
-      head.className = "driver-block-head";
-      head.innerHTML =
-        '<div><strong>' + escapeHtml(d.name) + '</strong> <span class="caption-text" style="color:var(--ink-muted);">' +
-        escapeHtml(d.vehicle || "") + (d.vehicle ? " · " : "") + escapeHtml(d.phone || "") + '</span></div>' +
-        '<span class="chip ' + (list.length && doneCount === list.length ? "chip-ok" : "chip-none") + '">오늘 완료 ' + doneCount + ' / ' + list.length + '</span>';
-      block.appendChild(head);
-
-      if (!list.length) {
-        const empty = document.createElement("p");
-        empty.className = "caption-text";
-        empty.style.color = "var(--ink-muted)";
-        empty.textContent = view === "today" ? "오늘 배달할 대상자가 없습니다." : "배정된 대상자가 없습니다.";
-        block.appendChild(empty);
-      }
-
-      list.forEach(r => {
-        const done = dailyLog[r.id] && dailyLog[r.id].delivered;
-        const row = document.createElement("div");
-        row.className = "delivery-row";
-        row.innerHTML =
-          '<div class="info"><div><strong>' + displayName(r.name) + '</strong> ' + serviceChip(r) + '</div>' +
-          '<div class="addr">' + escapeHtml(r.area) + ' · ' + escapeHtml(r.address) + '</div>' +
-          (r.note ? '<div class="note">' + escapeHtml(r.note) + '</div>' : '') + '</div>' +
-          '<span class="chip ' + (done ? "chip-ok" : "chip-none") + '">' + (done ? "완료 " + escapeHtml(dailyLog[r.id].time) : "대기") + '</span>' +
-          '<a class="btn btn-line" style="padding:0 12px;" target="_blank" rel="noopener" href="' + mapsDirectionsUrl(r.area + " " + r.address) + '">길찾기</a>' +
-          '<label class="check-label"><input type="checkbox" data-check="' + r.id + '" ' + (done ? "checked" : "") + '> 배달완료</label>';
-        block.appendChild(row);
-      });
-
-      body.appendChild(block);
-    });
-
-    const unassigned = recipients.filter(r => !r.driverId && (!svcFilter || serviceOf(r) === svcFilter));
-    const unassignedBlock = document.createElement("div");
-    unassignedBlock.className = "driver-block";
-    unassignedBlock.innerHTML = '<div class="driver-block-head"><strong>미배정</strong><span class="chip chip-warn">' + unassigned.length + '명</span></div>';
-    if (!unassigned.length) {
-      unassignedBlock.innerHTML += '<p class="caption-text" style="color:var(--ink-muted);">미배정 대상자가 없습니다.</p>';
-    } else {
-      unassigned.forEach(r => {
-        const row = document.createElement("div");
-        row.className = "delivery-row";
-        const options = ['<option value="">배달원 선택</option>'].concat(
-          drivers.map(d => '<option value="' + d.id + '">' + escapeHtml(d.name) + '</option>')
-        ).join("");
-        row.innerHTML =
-          '<div class="info"><div><strong>' + displayName(r.name) + '</strong> ' + serviceChip(r) + '</div>' +
-          '<div class="addr">' + escapeHtml(r.area) + ' · ' + escapeHtml(r.address) + '</div></div>' +
-          '<select class="input" data-assign="' + r.id + '" style="max-width:180px;">' + options + '</select>';
-        unassignedBlock.appendChild(row);
-      });
-    }
-    body.appendChild(unassignedBlock);
-
-    body.querySelectorAll("[data-check]").forEach(cb => {
-      cb.addEventListener("change", () => toggleDelivered(cb.dataset.check, cb.checked));
-    });
-    body.querySelectorAll("[data-assign]").forEach(sel => {
-      sel.addEventListener("change", () => { if (sel.value) assignFromRow(sel.dataset.assign, sel.value); });
-    });
-  }
-
-  // ---------- 대시보드 ----------
-  function statCard(label, value, variant) {
-    const cls = variant === "yellow" ? "card-yellow" : variant === "purple" ? "card-purple" : "card";
-    const capColor = (variant === "yellow" || variant === "purple") ? "inherit" : "var(--ink-muted)";
-    return '<div class="' + cls + '">' +
-      '<p style="margin:0 0 4px;font:600 12px/16px var(--font-sans);color:' + capColor + ';">' + label + '</p>' +
-      '<p class="display-m" style="margin:0;">' + value + '</p>' +
-      '</div>';
-  }
-
-  function renderDashboard() {
-    const total = recipients.length;
-    const lunchTotal = recipients.filter(r => serviceOf(r) === "lunch").length;
-    const sideTotal = total - lunchTotal;
-    const driverTotal = drivers.length;
-    const unassigned = recipients.filter(r => !r.driverId).length;
-
-    const dateLog = load("smp08_delivery_log_" + selectedDate, {});
-    const dateTargets = recipients.filter(r => isScheduledOn(r, selectedDate));
-    const delivered = dateTargets.filter(r => dateLog[r.id] && dateLog[r.id].delivered).length;
-    const rate = dateTargets.length ? Math.round((delivered / dateTargets.length) * 100) : 0;
-    const label = dayLabel(selectedDate);
-
-    document.getElementById("statGrid").innerHTML =
-      statCard("전체 대상자", total + "명") +
-      statCard("도시락 (주5회, 월~금)", lunchTotal + "명") +
-      statCard("밑반찬 (주2회, 월·목)", sideTotal + "명") +
-      statCard(label + " 배달 대상", dateTargets.length + "명") +
-      statCard("배달원", driverTotal + "명") +
-      statCard("미배정 인원", unassigned + "명", "yellow") +
-      statCard(label + " 배달 완료율", dateTargets.length ? rate + "%" : "배달 없음", "purple");
-
-    document.getElementById("todayLabel").textContent = todayStr() + " 기준";
-    document.getElementById("dashDriverTitle").textContent = "배달원별 " + label + " 진행 상황";
-
-    const driverBody = document.getElementById("dashDriverBody");
-    if (!drivers.length) {
-      driverBody.innerHTML = '<tr><td colspan="3" class="caption-text" style="color:var(--ink-muted);padding:var(--space-4) 0;">등록된 배달원이 없습니다.</td></tr>';
-    } else {
-      driverBody.innerHTML = drivers.map(d => {
-        const list = recipients.filter(r => r.driverId === d.id && isScheduledOn(r, selectedDate));
-        const done = list.filter(r => dateLog[r.id] && dateLog[r.id].delivered).length;
-        const chipClass = list.length && done === list.length ? "chip-ok" : (done > 0 ? "chip-warn" : "chip-none");
-        return '<tr><td>' + escapeHtml(d.name) + '</td><td>' + escapeHtml(d.area) + '</td>' +
-          '<td><span class="chip ' + chipClass + '">' + done + ' / ' + list.length + ' 완료</span></td></tr>';
-      }).join("");
-    }
-
-    const unassignedList = recipients.filter(r => !r.driverId);
-    const unassignedBox = document.getElementById("dashUnassigned");
-    if (!unassignedList.length) {
-      unassignedBox.innerHTML = '<p class="caption-text" style="color:var(--ink-muted);">미배정 대상자가 없습니다.</p>';
-    } else {
-      unassignedBox.innerHTML = '<ul class="list-plain">' +
-        unassignedList.map(r => '<li>' + displayName(r.name) + ' · ' + escapeHtml(r.area) + ' ' + serviceChip(r) + '</li>').join("") +
-        '</ul>';
-    }
-  }
-
-  // ---------- 월간 달력 ----------
-  let selectedDate = todayStr();
-  let calYear = new Date().getFullYear();
-  let calMonth = new Date().getMonth();
-
-  function dateStrOf(y, m, d) {
-    return y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
-  }
-
-  function renderCalendar() {
-    document.getElementById("calLabel").textContent = calYear + "년 " + (calMonth + 1) + "월";
-    const grid = document.getElementById("calendarGrid");
-    grid.innerHTML = "";
-
-    const firstWeekday = new Date(calYear, calMonth, 1).getDay();
-    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
-    const today = todayStr();
-
-    for (let i = 0; i < firstWeekday; i++) {
-      const blank = document.createElement("div");
-      blank.className = "cal-day is-blank";
-      grid.appendChild(blank);
-    }
-
-    for (let d = 1; d <= daysInMonth; d++) {
-      const dateStr = dateStrOf(calYear, calMonth, d);
-      const dow = new Date(calYear, calMonth, d).getDay();
-      const services = Object.keys(SERVICES).filter(k => SERVICES[k].days.includes(dow));
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "cal-day" + (dateStr === today ? " is-today" : "") + (dateStr === selectedDate ? " is-selected" : "");
-      btn.setAttribute("aria-label", calMonth + 1 + "월 " + d + "일");
-      btn.innerHTML = '<span class="cal-day-num">' + d + '</span>' +
-        '<span class="cal-dots">' + services.map(k => '<span class="cal-dot" style="background:' + (k === "lunch" ? "var(--brand-deep)" : "var(--purple)") + ';"></span>').join("") + '</span>';
-      btn.addEventListener("click", () => {
-        selectedDate = dateStr;
-        renderCalendar();
-        renderDashboard();
-      });
-      grid.appendChild(btn);
-    }
-  }
-
-  document.getElementById("calPrevBtn").addEventListener("click", () => {
-    calMonth--;
-    if (calMonth < 0) { calMonth = 11; calYear--; }
-    renderCalendar();
-  });
-  document.getElementById("calNextBtn").addEventListener("click", () => {
-    calMonth++;
-    if (calMonth > 11) { calMonth = 0; calYear++; }
-    renderCalendar();
-  });
-  document.getElementById("calTodayBtn").addEventListener("click", () => {
-    const t = new Date();
-    calYear = t.getFullYear();
-    calMonth = t.getMonth();
-    selectedDate = todayStr();
-    renderCalendar();
-    renderDashboard();
-  });
-
-  // ---------- 초기화 ----------
-  fillDriverSelects();
-  renderRecipients();
-  renderDrivers();
-  renderAssignment();
-  renderCalendar();
-  renderDashboard();
-
-})();
-</script>
+<script src="vendor/supabase/supabase.js"></script>
+<script src="js/supabase-config.js"></script>
+<script src="delivery-shift.js"></script>
+<script src="js/delivery.js"></script>
 </body>
 </html>
