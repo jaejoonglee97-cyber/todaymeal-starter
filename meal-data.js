@@ -133,14 +133,32 @@ D[33].name = D[4].name; D[33].age = D[4].age + 5;                               
 D[11].plan = { from: addDays(TODAY, -5), to: addDays(TODAY, 6), reason: '입원' };         // 사전 결석
 [30, 41, 55].forEach(i => { D[i].decline = addDays(TODAY, -28); D[i].rate = 0.95; });     // 최근 4주 사이 출석이 줄어든 분
 
+// 가짜 관할 동주민센터 (이용자 관리의 예시 주민센터와 같아요). 나중에 이용자 관리 설정의 주민센터 목록을 읽어요
+const CENTERS = [
+  { dong: '○○1동', phone: '02-0000-0001' }, { dong: '○○2동', phone: '02-0000-0002' },
+  { dong: '△△1동', phone: '02-0000-0003' }, { dong: '△△2동', phone: '02-0000-0004' },
+];
 // 가짜 연락처: 가운데 번호를 0000으로 둬서 실제 번호와 섞이지 않게 해요
 function contactOf(p) {
-  const n = (p.id * 7919) % 9000 + 1000, g = (p.id * 104729) % 9000 + 1000;
+  const n = (p.id * 7919) % 9000 + 1000, g = (p.id * 104729) % 9000 + 1000, c = CENTERS[p.id % CENTERS.length];
   return {
     phone: `010-0000-${n}`,
     guardian: p.id % 5 === 0 ? null : { rel: ['딸', '아들', '며느리', '조카'][p.id % 4], phone: `010-0000-${g}` },
-    area: '○○동',
+    area: c.dong, center: c,
   };
+}
+
+// 메모 자동 가림: 주민등록번호·전화번호·계좌번호처럼 보이는 숫자와 이용자 이름을 *** 로 바꿔요 (이용자 관리와 같은 규칙)
+function anonymize(text) {
+  let t = String(text || '');
+  t = t.replace(/\d{6}\s*-?\s*[1-4]\d{6}/g, '***');
+  t = t.replace(/0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}/g, '***');
+  t = t.replace(/\d{2,6}-\d{2,6}-\d{2,7}/g, '***');
+  t = t.replace(/\d{9,}/g, '***');
+  for (const prog of Object.keys(people)) {
+    for (const p of people[prog]) if (p.name && p.name.length >= 2) t = t.split(p.name).join('***');
+  }
+  return t;
 }
 
 const isActive = (p, d) => dayDiff(d, p.start) >= 0 && (!p.end || dayDiff(d, p.end) <= 0);
@@ -211,6 +229,12 @@ function dayCounts(prog, d) {
    check  { id, prog, personId, since, stage, stageAt, absences[], note, auto, log[], doneAt, result }
    note   { id, prog, personId, at, method, content, follow, by } — 상담 내용은 담당자·관리자만 봐요 */
 const STAGE = { call: '전화', visit: '방문', agency: '기관', done: '확인' };
+const METHOD_OF = { call: '유선', visit: '방문', agency: '유선' };          // 안부확인 보고서의 확인방법
+const ACTIONS = ['이상 없음', '재방문 필요', '주민센터 연계', '병원·119 연계'];  // 이용자 관리와 같은 조치 목록
+// 안부확인 시작 기준: 기관 설정 → 출석·식수 (settings/attendance.js). day1 결석 당일 · day2 2일 이상 연속
+function welfareStart() {
+  try { return (window.TodayMeal && window.TodayMeal.setting('attendance.welfareStart')) || 'day1'; } catch (e) { return 'day1'; }
+}
 const STAGE_ORDER = { agency: 1, visit: 2, call: 3, done: 4 };
 const checks = [];
 const notes = [];
@@ -218,21 +242,37 @@ let nextCheckId = 100, nextNoteId = 100;
 const openCheckFor = (prog, pid) => checks.find(c => c.prog === prog && c.personId === pid && c.stage !== 'done');
 
 // 오늘 결석·미수령인데 사유를 모르면 '전화' 단계 안부확인을 만들어요
+// 오늘까지 이어진 결석·미수령 날짜 (사전 결석·거부는 빼요). 오늘 아직 체크 전이면 빈 목록
+function absenceRun(p, prog) {
+  const run = [];
+  for (let d = TODAY, k = 0; k < 60; k++, d = addDays(d, -1)) {
+    if (dayType(prog, d) === 'off' || !isActive(p, d)) continue;
+    const r = getRecord(p, d);
+    if (!r) { if (sameDay(d, TODAY)) return []; break; }
+    if (r.s === 'A' && r.how !== 'refuse' && !inPlan(p, d)) run.unshift(ymd(d)); else break;
+  }
+  return run;
+}
+// 오늘 결석·미수령인데 사유를 모르면 '전화' 단계 안부확인을 만들어요 (기준이 2일 연속이면 이틀째부터)
 function syncAutoChecks(prog) {
   if (dayType(prog, TODAY) === 'off') return;
-  const t = ymd(TODAY);
+  const t = ymd(TODAY), minRun = welfareStart() === 'day2' ? 2 : 1;
   for (const p of activePeople(prog, TODAY)) {
     const rec = getRecord(p, TODAY);
-    const needs = !!rec && rec.s === 'A' && rec.how !== 'refuse' && NEEDS_CHECK.has(rec.r);
+    const unknown = !!rec && rec.s === 'A' && rec.how !== 'refuse' && NEEDS_CHECK.has(rec.r);
+    const run = unknown ? absenceRun(p, prog) : [];
+    const needs = unknown && run.length >= minRun;
     const open = openCheckFor(prog, p.id);
     if (needs && !open) {
-      checks.push({ id: nextCheckId++, prog, personId: p.id, since: t, stage: 'call', stageAt: t, absences: [t], auto: true, log: [],
-        note: rec.how === 'away' ? '배달 때 부재 · 전화 확인 필요' : `오늘 ${missWord(prog, TODAY, rec)} · 전화 확인 필요` });
+      const days = minRun === 2 ? run : [t];
+      checks.push({ id: nextCheckId++, prog, personId: p.id, since: days[0], stage: 'call', stageAt: t, createdOn: t, absences: days, auto: true, log: [],
+        note: minRun === 2 ? `${run.length}일 이어서 ${missWord(prog, TODAY, rec)} · 전화 확인 필요`
+          : rec.how === 'away' ? '배달 때 부재 · 전화 확인 필요' : `오늘 ${missWord(prog, TODAY, rec)} · 전화 확인 필요` });
     } else if (needs && open && !open.absences.includes(t)) {
       open.absences.push(t);
     } else if (!needs && open) {
       if (!(rec && rec.s === 'A')) open.absences = open.absences.filter(x => x !== t);
-      if (open.auto && open.stage === 'call' && open.since === t && open.log.length === 0) checks.splice(checks.indexOf(open), 1);
+      if (open.auto && open.stage === 'call' && open.createdOn === t && open.log.length === 0) checks.splice(checks.indexOf(open), 1);
     }
   }
 }
@@ -253,11 +293,15 @@ function recordCheck(id, f) {
   const c = checks.find(x => x.id === id);
   if (!c || c.stage === 'done') return null;
   const t = ymd(TODAY);
-  c.log.push({ at: nowStamp(), stage: c.stage, result: f.resultText, text: f.memo || '', place: f.place || '', by: '담당자' });
-  if (f.next === 'done') {
-    c.stage = 'done'; c.doneAt = t; c.result = f.resultText;
-    c.note = f.reason ? `${f.resultText} · ${f.reason}` : f.resultText;
-    if (f.reason) applyReason(c, f.reason);
+  const next = f.next === 'done' && f.action === '재방문 필요' ? 'revisit' : f.next;
+  c.log.push({ at: nowStamp(), stage: c.stage, method: METHOD_OF[c.stage], result: f.resultText, action: f.action || '',
+    text: f.memo || '', place: f.place || '', by: '담당자' });
+  if (f.reason) applyReason(c, f.reason);
+  if (next === 'done') {
+    c.stage = 'done'; c.doneAt = t; c.result = f.resultText; c.action = f.action || '';
+    c.note = [f.action, f.reason].filter(Boolean).join(' · ') || f.resultText;
+  } else if (next === 'revisit') {
+    c.stage = 'visit'; c.stageAt = t; c.note = `${f.resultText} · 재방문 필요`;
   } else if (f.next === 'visit') {
     c.stage = 'visit'; c.stageAt = t; c.note = '전화 미연결 · 방문 필요';
   } else if (f.next === 'agency') {
@@ -292,7 +336,7 @@ function timelineOf(prog, pid) {
     if (rec && rec.s === 'A') ev.push({ at: `${ymd(d)}T00:00`, kind: 'absence', label: missWord(prog, d, rec), text: rec.r });
   }
   for (const c of checks.filter(x => x.prog === prog && x.personId === pid)) {
-    for (const l of c.log) ev.push({ at: l.at, kind: l.stage, label: STAGE[l.stage], text: [l.place, l.result, l.text].filter(Boolean).join(' · ') });
+    for (const l of c.log) ev.push({ at: l.at, kind: l.stage, label: STAGE[l.stage], text: [l.place, l.result, l.action, l.text].filter(Boolean).join(' · ') });
   }
   for (const n of notes.filter(x => x.prog === prog && x.personId === pid)) {
     ev.push({ at: n.at, kind: 'note', label: `상담 · ${n.method}`, text: n.content, follow: n.follow });
@@ -301,7 +345,8 @@ function timelineOf(prog, pid) {
 }
 
 /* ───────── 보관 (가짜 데이터: 이 탭의 sessionStorage) ───────── */
-const STORE_KEY = `oneulhanggi-attendance-demo-v3|${ymd(TODAY)}`;
+const ORG_ID = (() => { try { return (window.TodayMeal && window.TodayMeal.currentId()) || 'default'; } catch (e) { return 'default'; } })();
+const STORE_KEY = `todaymeal.attendance.demo.v4.${ORG_ID}|${ymd(TODAY)}`;
 let version = 0;                       // 기록이 바뀔 때마다 1씩 늘어요 (집계 화면이 다시 계산할지 판단)
 function save() {
   version++;
@@ -392,7 +437,7 @@ function generate() {
   records.delete(rkey(a, TODAY));
   checks.push({ id: 1, prog: 'dining', personId: a.id, since: s1, stage: 'visit', stageAt: s1, absences: [s1],
     note: `${dayDiff(TODAY, d1) === 1 ? '어제' : mdw(d1)} 결석 · 전화 미연결`,
-    log: [{ at: `${s1}T14:10`, stage: 'call', result: '받지 않으세요', text: '두 번 걸었지만 받지 않으셨어요.', place: '', by: '담당자' }] });
+    log: [{ at: `${s1}T14:10`, stage: 'call', method: '유선', result: '받지 않으세요', action: '', text: '두 번 걸었지만 받지 않으셨어요.', place: '', by: '담당자' }] });
 
   const bAbs = [];
   for (let d = d2; dayDiff(d, TODAY) <= 0; d = addDays(d, 1)) {
@@ -401,15 +446,15 @@ function generate() {
   checks.push({ id: 2, prog: 'dining', personId: b.id, since: s2, stage: 'agency', stageAt: ymd(visitDay), absences: bAbs,
     note: '방문했으나 부재 · 동주민센터 연락',
     log: [
-      { at: `${s2}T13:40`, stage: 'call', result: '받지 않으세요', text: '', place: '', by: '담당자' },
-      { at: `${ymd(visitDay)}T10:30`, stage: 'visit', result: '안 계세요 · 확인하지 못했어요', text: '문을 두드렸지만 인기척이 없었어요. 이웃 말로는 며칠 못 봤대요.', place: '', by: '담당자' },
-      { at: `${ymd(visitDay)}T15:20`, stage: 'agency', result: '연락했어요 · 회신을 기다려요', text: '안부 확인을 요청했어요.', place: '동주민센터', by: '담당자' },
+      { at: `${s2}T13:40`, stage: 'call', method: '유선', result: '받지 않으세요', action: '', text: '', place: '', by: '담당자' },
+      { at: `${ymd(visitDay)}T10:30`, stage: 'visit', method: '방문', result: '안 계세요 · 확인하지 못했어요', action: '', text: '문을 두드렸지만 인기척이 없었어요. 이웃 말로는 며칠 못 봤대요.', place: '', by: '담당자' },
+      { at: `${ymd(visitDay)}T15:20`, stage: 'agency', method: '유선', result: '연락했어요 · 회신을 기다려요', action: '주민센터 연계', text: '안부 확인을 요청했어요.', place: '동주민센터', by: '담당자' },
     ] });
 
   records.set(rkey(c, d1), { s: 'A', r: '병원진료' });
   checks.push({ id: 3, prog: 'dining', personId: c.id, since: s1, stage: 'done', stageAt: s1, doneAt: s1, absences: [s1],
-    result: '통화했어요 · 별일 없어요', note: '통화했어요 · 별일 없어요 · 병원진료',
-    log: [{ at: `${s1}T13:55`, stage: 'call', result: '통화했어요 · 별일 없어요', text: '무릎 진료로 병원에 다녀오셨대요.', place: '', by: '담당자' }] });
+    result: '통화했어요 · 별일 없어요', action: '이상 없음', note: '이상 없음 · 병원진료',
+    log: [{ at: `${s1}T13:55`, stage: 'call', method: '유선', result: '통화했어요 · 별일 없어요', action: '이상 없음', text: '병원에 다녀오셨대요.', place: '', by: '담당자' }] });
   notes.push({ id: 1, prog: 'dining', personId: c.id, at: `${s1}T14:05`, method: '전화', by: '담당자',
     content: '무릎 통증으로 정형외과 진료를 받으셨어요. 다음 주 수요일에도 진료가 있어서 그날은 못 오신대요.',
     follow: '다음 주 수요일 사전 결석 등록' });
@@ -422,7 +467,9 @@ function generate() {
   Object.keys(PROGRAMS).forEach(syncAutoChecks);
 }
 
-if (!load()) { generate(); save(); }
+if (!load()) generate();
+Object.keys(PROGRAMS).forEach(syncAutoChecks);   // 안부확인 시작 기준이 바뀌었을 수 있어서 열 때마다 맞춰요
+save();
 
 window.MD = {
   WEEK, pad, ymd, parseYmd, addDays, sameDay, dayDiff, md, mdw, TODAY,
@@ -430,6 +477,6 @@ window.MD = {
   REASONS, KNOWN_REASONS, NEEDS_CHECK, people, isActive, inPlan, activePeople, personById, contactOf, matchPerson,
   getRecord, putRecord, isConfirmed, confirmDay, getExtra, setExtra, dayCounts, SI_RATE, SPECIAL_PRICE,
   STAGE, STAGE_ORDER, checks, notes, openCheckFor, checkDue, recordCheck, addNote, timelineOf, reset,
-  dataVersion: () => version,
+  dataVersion: () => version, CENTERS, ACTIONS, METHOD_OF, anonymize, welfareStart, orgId: ORG_ID,
 };
 })();

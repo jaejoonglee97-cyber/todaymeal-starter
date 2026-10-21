@@ -131,6 +131,46 @@
 .tl-what { display: flex; flex-direction: column; gap: var(--space-1); }
 .tl-what p { margin: 0; }
 
+/* 개인정보 안내 띠 · 카드 전화 버튼 */
+.notice { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--warn-bg); color: var(--warn-fg); font-weight: 700; }
+.notice .ic-sm { margin-top: 2px; }
+.cc-calls { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.cc-calls .btn { min-height: 44px; padding: 0 var(--space-3); }
+.mask-preview { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--warn-bg); color: var(--warn-fg); }
+.mask-preview p { margin: 0; }
+.mask-preview b { color: var(--ink); font-weight: 700; word-break: break-all; }
+.lead a { color: var(--ink); font-weight: 700; }
+
+/* 안부확인 보고서 (A4 세로) — 이용자 관리의 보고서 양식과 같아요 */
+.report-card { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-7); }
+.rp-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.rp-head .title { margin: 0; }
+.rp-actions, .rp-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.rp-tools .date-nav { display: flex; align-items: center; gap: var(--space-2); }
+.rp-tools .btn.icon-only { width: 44px; padding: 0; }
+.inline-field { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 700; }
+.paper-wrap { padding: var(--space-5); border-radius: var(--radius-lg); background: var(--cream-100); }
+.paper { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 15mm; background: var(--surface); box-shadow: var(--shadow-card); color: var(--ink); }
+.doc { font: 400 12px/1.4 var(--font-sans); color: var(--ink); }
+.doc .doc-top { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-2); margin-bottom: 4mm; }
+.doc h1 { margin: 2mm 0 4mm; text-align: center; text-decoration: underline; text-underline-offset: 4px; font: 700 20px/28px var(--font-sans); }
+.doc table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.doc th, .doc td { padding: 3px 4px; border: 1px solid var(--ink); text-align: center; white-space: normal; word-break: keep-all; font: 400 11px/1.35 var(--font-sans); color: var(--ink); }
+.doc th { font-weight: 700; background: var(--cream-100); }
+.doc td.l { text-align: left; }
+.doc .sign { width: 66mm; margin: 0 0 4mm auto; }
+.doc .sign td { height: 14mm; }
+.doc .foot { margin: 3mm 0 0; font-size: 11px; }
+#printSheet { display: none; }
+@media print {
+  @page { size: A4 portrait; margin: 15mm; }
+  body { background: var(--surface); }
+  body > :not(#printSheet) { display: none !important; }
+  #printSheet { display: block; }
+  .doc thead { display: table-header-group; }
+  .doc tr { break-inside: avoid; }
+}
+
 .toast { position: fixed; left: 50%; bottom: var(--space-5); z-index: 50; max-width: calc(100% - 32px); padding: var(--space-3) var(--space-5); border-radius: var(--radius-md); background: var(--ink); color: var(--surface); font-weight: 700; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .2s; }
 .toast.show { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
@@ -195,7 +235,7 @@
     <a href="meal-count.html">식수 집계</a>
   </nav>
 
-  <p class="lead">결석·미수령인데 사유를 모르는 분은 운영지침대로 당일 전화, 익일까지 방문, 그래도 확인이 안 되면 동주민센터·자치구에 연락해요. 확인한 사유는 수령부와 급식일지의 미수령 사유로 들어가요.</p>
+  <p class="lead" id="lead"></p>
 
   <section class="summary grid-auto" id="summary" aria-label="안부확인 현황"></section>
 
@@ -207,6 +247,34 @@
     </div>
   </div>
   <ul class="case-grid" id="caseGrid" aria-label="안부확인 대상"></ul>
+
+  <section class="card report-card" aria-labelledby="rpTitle">
+    <div class="rp-head">
+      <div>
+        <h2 class="title" id="rpTitle">안부확인 보고서</h2>
+        <p class="help">한 달 동안 결석·미수령한 분과 안부확인 결과를 A4 세로 한 장으로 모아요.</p>
+      </div>
+      <div class="rp-actions">
+        <button type="button" class="btn btn-line" id="rpCsv"><span data-icon="download"></span>엑셀 내려받기</button>
+        <button type="button" class="btn btn-primary" id="rpPrint"><span data-icon="printer"></span>보고서 인쇄하기</button>
+      </div>
+    </div>
+    <div class="rp-tools">
+      <div class="date-nav">
+        <button type="button" class="btn btn-line icon-only" id="rpPrev" aria-label="이전 달"><span data-icon="left"></span></button>
+        <span class="card-title" id="rpMonth" aria-live="polite"></span>
+        <button type="button" class="btn btn-line icon-only" id="rpNext" aria-label="다음 달"><span data-icon="right"></span></button>
+      </div>
+      <label class="inline-field">사업
+        <select class="input" id="rpProg"></select>
+      </label>
+      <label class="inline-field">이름 표시
+        <select class="input" id="rpMask"><option value="1">가운데 가림(홍○동)</option><option value="0">실명</option></select>
+      </label>
+    </div>
+    <p class="help">인쇄 창에서 ‘PDF로 저장’을 고르면 파일로 보낼 수 있어요.</p>
+    <div class="paper-wrap table-wrap"><div class="paper" id="rpPaper"></div></div>
+  </section>
 </main>
 
 <dialog class="case-dlg" id="caseDlg" aria-labelledby="caseTitle">
@@ -222,13 +290,18 @@
     <div class="dlg-foot">
       <p class="form-error" id="formError" role="alert"></p>
       <button type="button" class="btn btn-line" id="cancelBtn">닫기</button>
-      <button type="submit" class="btn btn-primary">기록 저장</button>
+      <button type="submit" class="btn btn-primary" id="saveBtn">기록 저장</button>
     </div>
   </form>
 </dialog>
 
+<div id="printSheet"></div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="core/todaymeal.js"></script>
+<script src="orgs/default.js"></script>
+<script src="settings/attendance.js"></script>
 <script src="meal-data.js"></script>
 <script>
 (() => {
@@ -239,6 +312,11 @@ const ICON = {
   bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   check: '<path d="M20 6L9 17l-5-5"/>',
   x: '<path d="M18 6L6 18"/><path d="M6 6l12 12"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  left: '<path d="M15 18l-6-6 6-6"/>',
+  right: '<path d="M9 18l6-6-6-6"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>',
+  printer: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/>',
   phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
 };
 const icon = (name, cls = 'ic') =>
@@ -247,9 +325,12 @@ document.querySelectorAll('[data-icon]').forEach(el => { el.outerHTML = icon(el.
 
 /* ───────── 공통 데이터 (meal-data.js) ───────── */
 const {
-  WEEK, ymd, parseYmd, addDays, dayDiff, mdw, TODAY, PROGRAMS, getRecord, KNOWN_REASONS,
+  WEEK, pad, ymd, parseYmd, addDays, dayDiff, md, mdw, TODAY, PROGRAMS, getRecord, KNOWN_REASONS, NEEDS_CHECK, people,
   personById, contactOf, matchPerson, STAGE, STAGE_ORDER, checks, checkDue, recordCheck, addNote, timelineOf,
+  ACTIONS, METHOD_OF, anonymize, welfareStart,
 } = window.MD;
+const telHref = ph => 'tel:' + String(ph || '').replace(/[^\d+]/g, '');
+const orgName = () => { try { return (window.TodayMeal && window.TodayMeal.org().name) || '○○노인복지관'; } catch (e) { return '○○노인복지관'; } };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mask = name => name[0] + '○'.repeat(name.length - 1);
 const whenText = at => { const d = parseYmd(at.slice(0, 10)), t = at.slice(11); return `${mdw(d)}${t && t !== '00:00' ? ' ' + t : ''}`; };
@@ -274,7 +355,7 @@ const RESULTS = {
 const CAME = { v: 'came', text: '오늘 오셔서 직접 확인했어요', next: 'done', reason: true };
 const NEXT_TEXT = { done: '확인 완료', visit: '방문 단계로', agency: '기관 연락 단계로', stay: '기관 연락 그대로' };
 const PLACES = ['동주민센터', '구청 어르신복지과', '경찰서·소방서', '기타'];
-const METHOD_OF = { call: '전화', visit: '방문', agency: '전화', done: '전화' };
+const NOTE_METHOD = { call: '전화', visit: '방문', agency: '전화', done: '전화' };   // 상담 기록의 기본 방법
 const STEPS = [['call', '전화', '당일'], ['visit', '방문', '익일까지'], ['agency', '기관 연락', '동주민센터·자치구'], ['done', '확인', '완료']];
 
 /* ───────── 화면 상태 ───────── */
@@ -359,11 +440,22 @@ function cardHtml(c) {
     <h3 class="cc-name">${m} 님</h3>
     <p class="cc-note">${esc(c.note)}</p>
     ${came}
+    ${callButtons(c, p)}
     <div class="cc-foot">
       <span class="cc-meta">${p.no}번 · ${PROGRAMS[c.prog].name} · ${p.age}세</span>
       <button type="button" class="btn btn-dark btn-pill" data-case="${c.id}" aria-label="${p.no}번 ${m} 님 ${c.stage === 'done' ? '상담 기록하기' : '안부확인 기록하기'}">기록 +</button>
     </div>
   </li>`;
+}
+
+// 전화·방문 단계는 본인·보호자, 기관 연락 단계는 관할 주민센터를 먼저 보여 줘요
+function callButtons(c, p) {
+  if (c.stage === 'done') return '';
+  const ct = contactOf(p), list = [];
+  if (c.stage === 'agency') list.push([`${ct.center.dong} 주민센터`, ct.center.phone]);
+  else list.push(['본인', ct.phone]);
+  if (ct.guardian) list.push([`보호자(${ct.guardian.rel})`, ct.guardian.phone]);
+  return `<div class="cc-calls">${list.map(([t, ph]) => `<a class="btn btn-line" href="${telHref(ph)}" aria-label="${t} 전화 ${ph}">${icon('phone', 'ic-sm')}${t}</a>`).join('')}</div>`;
 }
 
 function renderGrid() {
@@ -373,7 +465,95 @@ function renderGrid() {
     : `<li class="empty">${state.filter === 'open' ? '지금 확인할 분이 없어요.' : '조건에 맞는 분이 없어요.'}</li>`;
 }
 
-function renderAll() { renderBadges(); renderProgramSwitch(); renderSummary(); renderFilters(); renderGrid(); }
+function renderLead() {
+  const day2 = welfareStart() === 'day2';
+  $('#lead').innerHTML = `결석·미수령인데 사유를 모르는 분은 <b>${day2 ? '2일 이상 이어지면' : '결석 당일'}</b> 목록에 올라요. 전화 → 익일까지 방문 → 그래도 확인이 안 되면 동주민센터·자치구에 연락해요. 확인한 사유는 수령부와 급식일지의 미수령 사유로 들어가요. <a href="settings.html">기준 바꾸기: 기관 설정 → 출석·식수</a>`;
+}
+
+/* ───────── 안부확인 보고서 (A4 세로) — 이용자 관리 보고서와 같은 양식 ───────── */
+const rp = { y: TODAY.getFullYear(), m: TODAY.getMonth(), prog: 'all', mask: true };
+const maskMiddle = n => n.length <= 2 ? n[0] + '○' : n[0] + '○'.repeat(n.length - 2) + n[n.length - 1];
+// 이어진 날짜는 '10/16~10/20' 처럼 묶어요
+function compressDays(list) {
+  const out = [];
+  let a = null, b = null;
+  for (const s of list) {
+    const d = parseYmd(s);
+    if (b && dayDiff(d, b) === 1) { b = d; continue; }
+    if (a) out.push(dayDiff(b, a) ? `${md(a)}~${md(b)}` : md(a));
+    a = b = d;
+  }
+  if (a) out.push(dayDiff(b, a) ? `${md(a)}~${md(b)}` : md(a));
+  return out.join(', ');
+}
+function reportRows() {
+  const first = new Date(rp.y, rp.m, 1), last = new Date(rp.y, rp.m + 1, 0), end = dayDiff(last, TODAY) > 0 ? TODAY : last;
+  const ym = `${rp.y}-${pad(rp.m + 1)}`, progs = rp.prog === 'all' ? Object.keys(PROGRAMS) : [rp.prog], rows = [];
+  for (const prog of progs) {
+    for (const p of people[prog]) {
+      const days = [], reasons = new Set();
+      for (let d = first; dayDiff(d, end) <= 0; d = addDays(d, 1)) {
+        const r = getRecord(p, d);
+        if (!r || r.s !== 'A') continue;
+        days.push(ymd(d));
+        const why = r.how === 'refuse' ? '배달 거부' : r.r;
+        if (!NEEDS_CHECK.has(why)) reasons.add(why);
+      }
+      const logs = checks.filter(c => c.prog === prog && c.personId === p.id).flatMap(c => c.log).filter(l => l.at.startsWith(ym));
+      if (!days.length && !logs.length) continue;
+      const methods = [...new Set(logs.map(l => `${l.method || METHOD_OF[l.stage]}(${md(parseYmd(l.at.slice(0, 10)))})`))];
+      const notes = [
+        ...(reasons.size ? [`사유: ${[...reasons].join(', ')}`] : []),
+        ...logs.map(l => [l.action ? `[${l.action}]` : '', l.place, l.result, l.text].filter(Boolean).join(' ')),
+      ].map(anonymize);
+      rows.push({ prog, p, name: rp.mask ? maskMiddle(p.name) : p.name, days: compressDays(days) || '-',
+        method: methods.join(', ') || (reasons.size ? '사유 확인' : '확인 전'), note: notes.join(' / ') });
+    }
+  }
+  return rows;
+}
+function reportHtml(rows) {
+  const progText = rp.prog === 'all' ? Object.values(PROGRAMS).map(x => x.name).join('·') : PROGRAMS[rp.prog].name;
+  return `<div class="doc">
+    <table class="sign"><tr><th>담당</th><th>팀장</th><th>관장</th></tr><tr><td></td><td></td><td></td></tr></table>
+    <h1>${rp.y}년 ${rp.m + 1}월 결석·미수령 이용자 안부확인 보고</h1>
+    <div class="doc-top"><span>${esc(orgName())} · ${progText} · ${rows.length}명</span><span>작성일 ${ymd(TODAY).replace(/-/g, '.')}</span></div>
+    <table><colgroup><col style="width:7%"><col style="width:15%"><col style="width:22%"><col style="width:20%"><col style="width:36%"></colgroup>
+      <thead><tr><th>연번</th><th>이름</th><th>결석·미수령 일자</th><th>안부확인방법</th><th>안부확인 내용</th></tr></thead>
+      <tbody>${rows.length ? rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}<br>(${PROGRAMS[r.prog].name})</td><td class="l">${esc(r.days)}</td><td class="l">${esc(r.method)}</td><td class="l">${esc(r.note)}</td></tr>`).join('')
+        : '<tr><td colspan="5">이 달에 결석·미수령한 분이 없어요.</td></tr>'}</tbody></table>
+    <p class="foot">※ 개인정보 보호를 위해 상세한 건강·가족 정보는 적지 않았습니다.</p>
+  </div>`;
+}
+function renderReport() {
+  $('#rpMonth').textContent = `${rp.y}년 ${rp.m + 1}월`;
+  $('#rpNext').disabled = rp.y > TODAY.getFullYear() || (rp.y === TODAY.getFullYear() && rp.m >= TODAY.getMonth());
+  const sel = $('#rpProg');
+  if (!sel.options.length) sel.innerHTML = `<option value="all">전체</option>${Object.entries(PROGRAMS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}`;
+  $('#rpPaper').innerHTML = reportHtml(reportRows());
+}
+const shiftMonth = dir => { const d = new Date(rp.y, rp.m + dir, 1); rp.y = d.getFullYear(); rp.m = d.getMonth(); renderReport(); };
+$('#rpPrev').addEventListener('click', () => shiftMonth(-1));
+$('#rpNext').addEventListener('click', () => shiftMonth(1));
+$('#rpProg').addEventListener('change', e => { rp.prog = e.target.value; renderReport(); });
+$('#rpMask').addEventListener('change', e => { rp.mask = e.target.value === '1'; renderReport(); });
+const buildPrint = () => { $('#printSheet').innerHTML = reportHtml(reportRows()); };
+window.addEventListener('beforeprint', buildPrint);
+$('#rpPrint').addEventListener('click', () => { buildPrint(); window.print(); });
+const csvCell = v => { const t = String(v); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+$('#rpCsv').addEventListener('click', () => {
+  const rows = reportRows();
+  const lines = [[`${rp.y}년 ${rp.m + 1}월 결석·미수령 이용자 안부확인 보고`], [orgName()], ['연번', '이름', '사업', '결석·미수령 일자', '안부확인방법', '안부확인 내용'],
+    ...rows.map((r, i) => [i + 1, r.name, PROGRAMS[r.prog].name, r.days, r.method, r.note])];
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF' + lines.map(l => l.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = `안부확인보고_${rp.y}-${pad(rp.m + 1)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('엑셀에서 열 수 있는 파일(CSV)로 내려받았어요');
+});
+
+function renderAll() { renderBadges(); renderProgramSwitch(); renderLead(); renderSummary(); renderFilters(); renderGrid(); renderReport(); }
 
 /* ───────── 기록 창 ───────── */
 function stepperHtml(c) {
@@ -412,21 +592,27 @@ function openCase(id) {
           <legend class="sr-only">${STAGE[c.stage]} 결과 고르기</legend>
           ${results.map(r => `<label class="choice"><input type="radio" name="result" value="${r.v}"><span>${r.text}</span><span class="next">→ ${NEXT_TEXT[r.next]}</span></label>`).join('')}
         </fieldset>
+        <div class="field" id="actionField" hidden>
+          <label for="actionSel">조치</label>
+          <select class="input" id="actionSel">${ACTIONS.map(a => `<option>${a}</option>`).join('')}</select>
+          <p class="help">‘재방문 필요’를 고르면 확인 완료 대신 방문 단계로 다시 넘어가요.</p>
+        </div>
         <div class="field" id="reasonField" hidden>
           <label for="reasonSel">${missLabel} 사유</label>
           <select class="input" id="reasonSel"><option value="">고르기</option>${KNOWN_REASONS.map(r => `<option>${r}</option>`).join('')}</select>
           <p class="help">수령부·급식일지의 미수령 사유로 들어가요.</p>
         </div>
-        <label class="field" for="memo">메모 (선택)
-          <textarea class="input textarea" id="memo" placeholder="${{ call: '예) 두 번 걸었지만 받지 않으셨어요', visit: '예) 문을 두드렸지만 인기척이 없었어요', agency: '예) 담당 주무관에게 안부 확인을 요청했어요' }[c.stage]}"></textarea>
+        <label class="field" for="memo">메모 (선택 · 100자까지)
+          <textarea class="input textarea" id="memo" maxlength="100" placeholder="${{ call: '예) 두 번 걸었지만 받지 않으셨어요', visit: '예) 문을 두드렸지만 인기척이 없었어요', agency: '예) 담당 주무관에게 안부 확인을 요청했어요' }[c.stage]}"></textarea>
         </label>
       </section>`;
 
   els.body.innerHTML = `
+    <p class="notice">${icon('info', 'ic-sm')}<span>개인정보 보호를 위해 병명·가족관계·재산 같은 상세한 내용은 적지 마세요. 전화번호·주민등록번호·이름은 저장할 때 자동으로 가려요.</span></p>
     <dl class="info">
       <div><dt>연락처</dt><dd><a href="tel:${ct.phone.replace(/-/g, '')}">${icon('phone', 'ic-sm')} ${ct.phone}</a></dd></div>
-      <div><dt>비상연락처</dt><dd>${ct.guardian ? `${ct.guardian.rel} · ${ct.guardian.phone}` : '등록된 가족이 없어요'}</dd></div>
-      <div><dt>사는 곳</dt><dd>${ct.area} (관할 동주민센터)</dd></div>
+      <div><dt>비상연락처</dt><dd>${ct.guardian ? `${ct.guardian.rel} · <a href="${telHref(ct.guardian.phone)}">${ct.guardian.phone}</a>` : '등록된 가족이 없어요'}</dd></div>
+      <div><dt>관할 동주민센터</dt><dd>${ct.center.dong} · <a href="${telHref(ct.center.phone)}">${ct.center.phone}</a></dd></div>
       <div><dt>${missLabel}한 날</dt><dd>${esc(absText(c))}</dd></div>
     </dl>
     ${stepperHtml(c)}
@@ -437,15 +623,15 @@ function openCase(id) {
       <div class="block" id="noteFields"${c.stage === 'done' ? '' : ' hidden'}>
         <fieldset class="methods">
           <legend>방법</legend>
-          ${['전화', '방문', '내방'].map(m => `<label class="choice"><input type="radio" name="method" value="${m}"${m === METHOD_OF[c.stage] ? ' checked' : ''}>${m}</label>`).join('')}
+          ${['전화', '방문', '내방'].map(m => `<label class="choice"><input type="radio" name="method" value="${m}"${m === NOTE_METHOD[c.stage] ? ' checked' : ''}>${m}</label>`).join('')}
         </fieldset>
-        <label class="field" for="noteContent">상담 내용
-          <textarea class="input textarea" id="noteContent" placeholder="어르신이 하신 말씀, 건강·생활 상황"></textarea>
+        <label class="field" for="noteContent">상담 내용 (300자까지)
+          <textarea class="input textarea" id="noteContent" maxlength="300" placeholder="예) 통화함. 이번 주는 집에서 쉬고 다음 주 월요일부터 오신대요."></textarea>
         </label>
-        <label class="field" for="noteFollow">후속조치 (선택)
-          <textarea class="input textarea" id="noteFollow" placeholder="예) 다음 주 수요일 사전 결석 등록"></textarea>
+        <label class="field" for="noteFollow">후속조치 (선택 · 100자까지)
+          <textarea class="input textarea" id="noteFollow" maxlength="100" placeholder="예) 다음 주 수요일 사전 결석 등록"></textarea>
         </label>
-        <p class="help">상담 내용은 담당자·관리자만 봐요. 수령부·급식일지에는 들어가지 않아요.</p>
+        <p class="help">상담 내용은 담당자·관리자만 봐요. 수령부·급식일지에는 들어가지 않아요. 결과만 짧게 적어 주세요.</p>
       </div>
     </section>
     <section class="block" aria-labelledby="tlTitle">
@@ -471,41 +657,75 @@ function selectedResult() {
 
 els.body.addEventListener('change', e => {
   if (e.target.name === 'result') {
-    const r = selectedResult();
+    const r = selectedResult(), c = checks.find(x => x.id === state.openId);
     $('#reasonField').hidden = !(r && r.reason);
+    $('#actionField').hidden = !(r && r.next === 'done');
+    if (r && r.next === 'done') $('#actionSel').value = c && c.stage === 'agency' ? '주민센터 연계' : r.note ? '재방문 필요' : '이상 없음';
     if (r && r.note) { $('#noteOn').checked = true; $('#noteFields').hidden = false; }
   }
   if (e.target.id === 'noteOn') $('#noteFields').hidden = !e.target.checked;
 });
 
 function fail(msg, el) { els.error.textContent = msg; el?.focus(); }
+let maskConfirmed = false;
+els.body.addEventListener('input', () => {
+  if (!maskConfirmed) return;
+  maskConfirmed = false;
+  $('#maskPreview')?.remove();
+  $('#saveBtn').textContent = '기록 저장';
+});
 
 $('#caseForm').addEventListener('submit', e => {
   e.preventDefault();
   const c = checks.find(x => x.id === state.openId);
   if (!c) return;
   const noteOn = $('#noteOn').checked, content = $('#noteContent').value.trim();
-  let r = null, reason = '', place = '';
+  let r = null, reason = '', place = '', action = '';
   if (c.stage !== 'done') {
     r = selectedResult();
     if (!r) return fail('결과를 골라 주세요.', els.body.querySelector('input[name="result"]'));
     if (c.stage === 'agency') { place = $('#place').value; if (!place) return fail('연락한 곳을 골라 주세요.', $('#place')); }
     if (r.reason) { reason = $('#reasonSel').value; if (!reason) return fail('사유를 골라 주세요.', $('#reasonSel')); }
+    if (r.next === 'done') action = $('#actionSel').value;
     if (r.note && !content) return fail('살펴볼 일이 있으면 상담 내용을 적어 주세요.', $('#noteContent'));
   }
   if (noteOn && !content) return fail('상담 내용을 적어 주세요.', $('#noteContent'));
   if (!r && !noteOn) return fail('상담 기록도 남기기를 켜고 내용을 적어 주세요.', $('#noteOn'));
 
+  // 개인정보로 보이는 부분을 가려요. 가린 곳이 있으면 먼저 보여 주고, 한 번 더 누르면 저장해요
+  const memoRaw = r ? $('#memo').value.trim() : '', followRaw = noteOn ? $('#noteFollow').value.trim() : '', contentRaw = noteOn ? content : '';
+  const memo = anonymize(memoRaw), cleanContent = anonymize(contentRaw), follow = anonymize(followRaw);
+  if (!maskConfirmed && (memo !== memoRaw || cleanContent !== contentRaw || follow !== followRaw)) {
+    $('#maskPreview')?.remove();
+    const box = document.createElement('div');
+    box.id = 'maskPreview'; box.className = 'mask-preview'; box.setAttribute('role', 'status');
+    const head = document.createElement('p'); head.textContent = '개인정보로 보이는 부분을 가렸어요. 이대로 저장할까요?';
+    box.append(head);
+    [[memoRaw, memo, '메모'], [contentRaw, cleanContent, '상담 내용'], [followRaw, follow, '후속조치']].forEach(([a, b, t]) => {
+      if (a === b) return;
+      const line = document.createElement('p'), lb = document.createElement('span'), v = document.createElement('b');
+      lb.textContent = `${t}: `; v.textContent = b; line.append(lb, v); box.append(line);
+    });
+    els.body.append(box);
+    box.scrollIntoView({ block: 'nearest' });
+    maskConfirmed = true;
+    $('#saveBtn').textContent = '가린 내용으로 저장';
+    $('#saveBtn').focus();
+    return;
+  }
+  maskConfirmed = false;
+
   let msg = '';
   if (r) {
-    recordCheck(c.id, { resultText: r.text, next: r.next, reason, place, memo: $('#memo').value.trim() });
-    msg = r.next === 'done' ? '안부 확인을 마쳤어요. 사유는 수령부에 들어갔어요'
+    recordCheck(c.id, { resultText: r.text, next: r.next, reason, place, action, memo });
+    msg = r.next === 'done' && action === '재방문 필요' ? `재방문이 필요해서 방문 단계로 넘겼어요. ${mdw(addDays(TODAY, 1))}까지 찾아가 주세요`
+      : r.next === 'done' ? '안부 확인을 마쳤어요. 사유는 수령부에 들어갔어요'
       : r.next === 'visit' ? `방문 단계로 넘겼어요. ${mdw(addDays(TODAY, 1))}까지 찾아가 주세요`
       : r.next === 'agency' ? '기관 연락 단계로 넘겼어요. 동주민센터·자치구에 연락해 주세요'
       : `${place} 연락을 기록했어요`;
   }
   if (noteOn) {
-    addNote({ prog: c.prog, personId: c.personId, method: els.body.querySelector('input[name="method"]:checked')?.value || '전화', content, follow: $('#noteFollow').value.trim() });
+    addNote({ prog: c.prog, personId: c.personId, method: els.body.querySelector('input[name="method"]:checked')?.value || '전화', content: cleanContent, follow });
     msg = msg ? `${msg} · 상담 기록도 남겼어요` : '상담 기록을 남겼어요';
   }
   const id = c.id;
@@ -517,6 +737,8 @@ $('#caseForm').addEventListener('submit', e => {
 
 function closeCase() {
   state.openId = null;
+  maskConfirmed = false;
+  $('#saveBtn').textContent = '기록 저장';
   if (els.dlg.open) els.dlg.close();
   if (location.hash.startsWith('#case-')) history.replaceState(null, '', location.pathname + location.search);
 }
