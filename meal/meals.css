@@ -1,0 +1,162 @@
+/* 식단 작성 · 조리계획서 · 조리실 화면 (meals.html) — 배치 위주.
+ * 색·글꼴·모서리·그림자는 common.css 변수와 DESIGN.md 글자 표 값(12·13·15·17·24·27·34px)만 씁니다.
+ * 공통 부품(.program-tabs, .date-nav, .data-table, .split …)은 meal/meal.css 에 있어요.
+ */
+
+/* ===== 배치 ===== */
+.hero-actions { justify-content: flex-end; }
+.controls-card { display: grid; gap: var(--space-4); }
+.controls-row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.tool-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.tool-card { display: grid; gap: var(--space-4); }
+.tool-card .card-head { margin-bottom: 0; flex-wrap: nowrap; }
+.tool-card .card-head > div { min-width: 0; }
+.fs { border: 0; margin: 0; padding: 0; min-width: 0; }
+.fs legend { padding: 0; margin-bottom: var(--space-2); }
+.check-row { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); }
+
+.grid-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
+.menu-split { grid-template-columns: minmax(0, 1fr) 340px; }
+.week-table { min-width: 720px; table-layout: fixed; }
+.week-table th[scope="row"], .week-table .corner { width: 88px; }
+.week-table td { vertical-align: top; padding: var(--space-2); }
+.week-table .kcal-unit { display: flex; width: 100%; }
+.week-table .kcal-unit .input { width: auto; flex: 1 1 auto; min-width: 0; }
+.menu-cell { display: grid; gap: var(--space-1); }
+.menu-cell .input { width: 100%; min-width: 0; padding: 0 var(--space-3); }
+.menu-state { display: block; min-height: 24px; }
+
+.day-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.day-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.menu-line { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+.menu-line-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 24px; }
+.menu-line .label { margin: 0; }
+.menu-line .menu-state { min-height: 0; }
+.menu-line-input { display: flex; gap: var(--space-2); align-items: center; }
+.menu-line-input .input { flex: 1 1 auto; min-width: 0; }
+.menu-line .kcal-unit .input { width: 140px; }
+
+.print-links { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.print-links .label { margin-right: var(--space-1); }
+
+.recipe-panel { display: grid; gap: var(--space-3); position: sticky; top: var(--space-4); max-height: calc(100vh - 2 * var(--space-4)); overflow: auto; }
+.recipe-panel > * { margin: 0; }
+.recipe-view { display: grid; gap: var(--space-3); }
+.recipe-view-head, .recipe-block-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.recipe-view-head h2, .recipe-block-head h3 { margin: 0; min-width: 0; }
+.sub-label { margin: 0; }
+.steps { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-1); }
+.recipe-note { margin: 0; }
+.recipe-cols, .recipe-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-content: start; }
+.meal-plan .recipe-cols { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--space-3) var(--space-5); }
+.ing-table td, .ing-table th { padding: var(--space-2) var(--space-3); }
+
+.import-result { display: grid; gap: var(--space-3); }
+.import-result:empty { display: none; }
+.import-meta { margin: 0; }
+.import-table { min-width: 600px; }
+.import-table td { white-space: normal; }
+.import-table td:last-child { white-space: nowrap; }
+
+/* 조리계획서 */
+.plan-summary { display: grid; gap: var(--space-4); }
+.plan-summary .card-head { margin-bottom: 0; }
+.plan-summary > p { margin: 0; }
+.plan-people { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-end; }
+.plan-people .unit .input { width: 140px; }
+.notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); }
+.notice p { margin: 0; }
+.meal-plan { display: grid; gap: var(--space-4); }
+.meal-plan .card-head { margin-bottom: 0; align-items: center; }
+.recipe-list { display: grid; gap: var(--space-4); }
+.recipe-block { display: grid; gap: var(--space-3); padding-top: var(--space-4); }
+.recipe-block:first-child { padding-top: 0; }
+.library { display: grid; gap: var(--space-3); position: sticky; top: var(--space-4); }
+.library .card-head { margin-bottom: 0; }
+.search-box { position: relative; }
+.search-box .icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.search-box .input { width: 100%; padding-left: 44px; }
+.lib-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); max-height: 560px; overflow: auto; }
+.lib-item { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); width: 100%; min-height: 48px; padding: var(--space-2) var(--space-3); text-align: left; }
+.lib-name { min-width: 0; overflow-wrap: anywhere; }
+.lib-item .caption { flex: 0 0 auto; }
+
+/* 조리실 화면: 한 줄로, 큰 글씨 */
+.page-main.is-kitchen > * { width: 100%; max-width: 920px; justify-self: center; }
+.kitchen-people { display: flex; align-items: baseline; gap: var(--space-3); margin: 0; }
+.staff-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.staff-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-3) 0; }
+.staff-who p { margin: 0; }
+.staff-act { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.staff-card { display: grid; gap: var(--space-3); }
+.staff-card > * { margin: 0; }
+
+/* 조리계획서 쓰기 창 */
+.recipe-dialog { width: min(760px, calc(100vw - 2 * var(--space-4))); max-height: calc(100vh - 2 * var(--space-4)); padding: 0; overflow: auto; }
+.recipe-form { display: grid; gap: var(--space-4); padding: var(--space-5); }
+.recipe-form .card-head { margin-bottom: 0; }
+.recipe-form .field .input { width: 100%; }
+.ing-head, .ing-row { display: grid; grid-template-columns: minmax(0, 1fr) 112px 96px 44px; gap: var(--space-2); align-items: center; }
+.ing-head { margin: var(--space-2) 0 var(--space-1); }
+.ing-list { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; gap: var(--space-2); }
+.ing-row .input { width: 100%; min-width: 0; }
+.editor-actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+
+@media (max-width: 1100px) {
+  .split.plan-split { grid-template-columns: minmax(0, 1fr) 320px; }
+}
+@media (max-width: 900px) {
+  .split.plan-split, .split.menu-split { grid-template-columns: minmax(0, 1fr); }
+  .recipe-panel, .library { position: static; max-height: none; }
+  .lib-list { max-height: none; }
+}
+@media (max-width: 720px) {
+  .controls-row, .tool-row { width: 100%; }
+  .tool-row .btn { flex: 1 1 100%; }
+  .date-nav .date-nav-label { flex: 1 1 auto; text-align: center; }
+  .print-links .btn { flex: 1 1 calc(50% - var(--space-2)); }
+  .print-links .label { flex-basis: 100%; }
+  .recipe-panel .btn, .tool-card .btn-dark, .plan-summary .btn, .staff-act .btn, .library .card-head .btn { min-height: 52px; }
+  .staff-act { width: 100%; justify-content: space-between; }
+  .ing-head { display: none; }
+  .ing-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; padding-bottom: var(--space-2); }
+  .ing-row .ing-name { grid-column: 1 / -1; }
+  .ing-row select { grid-column: 2; }
+  .ing-row .input[data-ing="amount"] { grid-column: 1; grid-row: 2; }
+  .ing-row .icon-btn { grid-column: 3; grid-row: 2; }
+  .editor-actions .btn { flex: 1 1 auto; min-height: 52px; }
+  .editor-actions .grow { display: none; }
+  .recipe-form { padding: var(--space-4); }
+  .day-card { padding: var(--space-4); }
+}
+
+/* ===== 모양 (색·글꼴은 변수만) ===== */
+.date-nav-label { font: 700 17px/24px var(--font-sans); color: var(--ink); }
+.week-table th[scope="row"] { background: var(--cream-100); color: var(--ink-soft); }
+.week-table thead th { color: var(--ink); font-size: 15px; line-height: 22px; }
+.menu-cell.is-current .input, .menu-line.is-current .input { border-color: var(--ink); }
+.day-card .card-title { color: var(--ink); }
+.recipe-block + .recipe-block { border-top: 1px solid var(--line); }
+.recipe-note { color: var(--ink-soft); }
+.steps li::marker { font-weight: 700; color: var(--ink); }
+.notice { border-radius: var(--radius-md); background: var(--cream-100); }
+.import-meta { color: var(--ink-soft); }
+.lib-item { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font: 700 15px/22px var(--font-sans); cursor: pointer; }
+.lib-item:hover { border-color: var(--ink-soft); }
+.search-box .icon { color: var(--ink-muted); }
+.staff-row + .staff-row { border-top: 1px solid var(--line); }
+.staff-name { font: 700 17px/24px var(--font-sans); color: var(--ink); }
+.ing-head { font: 700 13px/18px var(--font-sans); color: var(--ink-soft); }
+.recipe-dialog { border: 0; border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-card); }
+.recipe-dialog::backdrop { background: var(--ink); opacity: .45; }
+.form-error:empty { display: none; }
+.form-error { margin: 0; }
+/* 조리계획서 쓰기 창이 열려 있으면 뒤의 빨간 주요 버튼은 감춰요 (한 화면에 하나만) */
+.editor-open .hero-actions .btn-primary { visibility: hidden; }
+
+/* 조리실 화면: 본문 17px, 메뉴 이름 display-m */
+.is-kitchen .kitchen-stack { font-size: 17px; line-height: 24px; }
+.is-kitchen .data-table { font-size: 17px; line-height: 24px; }
+.is-kitchen .data-table th { font-size: 15px; line-height: 22px; }
+.is-kitchen .steps, .is-kitchen .recipe-note, .is-kitchen .plan-summary p { font-size: 17px; line-height: 24px; }
+.is-kitchen .help { font-size: 15px; line-height: 22px; }

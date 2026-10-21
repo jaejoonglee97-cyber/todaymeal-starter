@@ -91,6 +91,7 @@
       ],
       programs: [
         { key: "dining", name: "경로식당", on: true, alias: "경로식당", capacity: 120, days: [0, 1, 2, 3, 4], price: 3500 },
+        { key: "paiddining", name: "실비급식", on: true, alias: "실비 경로식당", capacity: 220, days: [0, 1, 2, 3, 4], price: 2000 },
         { key: "lunchbox", name: "도시락", on: true, alias: "재가 도시락 배달", capacity: 45, days: [0, 1, 2, 3, 4], price: 4500 },
         { key: "therapeutic", name: "치료식", on: true, alias: "치료식", capacity: 15, days: [0, 2, 4], price: 6500 },
         { key: "sidedish", name: "밑반찬", on: true, alias: "밑반찬 배달", capacity: 60, days: [2], price: 6000 },
@@ -473,10 +474,12 @@
     };
     var num = function (extra) { return " data-type='number'" + (f.min !== undefined ? " min='" + f.min + "'" : "") + (f.max !== undefined ? " max='" + f.max + "'" : "") + (extra || ""); };
     switch (f.type) {
+      case "id": return ""; // 목록 줄의 고유번호 (화면에 안 보임)
       case "number":
         var n = "<input class='input' id='" + id + "' type='number' data-bind='" + path + "' value='" + h(v) + "'" + num() + ">";
         return lab(f.unit ? "<span class='unit'>" + n + "<span>" + h(f.unit) + "</span></span>" : n);
       case "time": return lab("<input class='input' id='" + id + "' type='time' data-bind='" + path + "' value='" + h(v) + "'>");
+      case "date": return lab("<input class='input' id='" + id + "' type='date' data-bind='" + path + "' value='" + h(v) + "'>");
       case "textarea": return lab("<textarea class='input textarea' id='" + id + "' data-bind='" + path + "' rows='3'>" + h(v) + "</textarea>");
       case "select":
         return lab("<select class='input' id='" + id + "' data-bind='" + path + "'>" + (f.empty !== undefined ? "<option value=''>" + h(f.empty) + "</option>" : "") +
@@ -495,12 +498,13 @@
         }).join("") + "</div></div>";
       case "list":
         var rows = Array.isArray(v) ? v : [];
-        return "<div class='field-wrap span-2'><div class='table-wrap'><table class='data-table compact'><thead><tr>" +
-          f.fields.map(function (sf) { return "<th>" + h(sf.label) + "</th>"; }).join("") + "<th><span class='visually-hidden'>빼기</span></th></tr></thead><tbody>" +
+        var shown = f.fields.filter(function (sf) { return sf.type !== "id"; });
+        return "<div class='field-wrap span-2'>" + (f.help ? "<p class='help'>" + h(f.help) + "</p>" : "") + "<div class='table-wrap'><table class='data-table compact'><thead><tr>" +
+          shown.map(function (sf) { return "<th>" + h(sf.label) + "</th>"; }).join("") + "<th><span class='visually-hidden'>빼기</span></th></tr></thead><tbody>" +
           (rows.length ? rows.map(function (row, ri) {
-            return "<tr>" + f.fields.map(function (sf) { return "<td>" + fieldHtml(path + "." + ri + "." + sf.key, sf, row[sf.key], true) + "</td>"; }).join("") +
+            return "<tr>" + shown.map(function (sf) { return "<td>" + fieldHtml(path + "." + ri + "." + sf.key, sf, row[sf.key], true) + "</td>"; }).join("") +
               "<td><button type='button' class='icon-btn' data-act='list-del' data-path='" + path + "' data-i='" + ri + "' aria-label='" + (ri + 1) + "번째 줄 빼기'>" + ICON.x + "</button></td></tr>";
-          }).join("") : "<tr><td colspan='" + (f.fields.length + 1) + "' class='help'>아직 없어요.</td></tr>") +
+          }).join("") : "<tr><td colspan='" + (shown.length + 1) + "' class='help'>아직 없어요.</td></tr>") +
           "</tbody></table></div><button type='button' class='btn btn-line' data-act='list-add' data-path='" + path + "'>" + h(f.addLabel || f.label + " 추가 +") + "</button></div>";
       default:
         return lab("<input class='input' id='" + id + "' type='text' data-bind='" + path + "' value='" + h(v) + "'" + (f.placeholder ? " placeholder='" + h(f.placeholder) + "'" : "") + ">");
@@ -1001,7 +1005,10 @@
       switch (act) {
         case "list-add":
           var lp = t.getAttribute("data-path"), lf = fieldDef(lp), row = {};
-          lf.fields.forEach(function (sf) { row[sf.key] = sf["default"] !== undefined ? sf["default"] : sf.type === "number" ? 0 : sf.type === "select" && sf.empty === undefined ? (optionsOf(sf)[0] || [""])[0] : ""; });
+          lf.fields.forEach(function (sf) {
+            row[sf.key] = sf.type === "id" ? "id" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)
+              : sf["default"] !== undefined ? sf["default"] : sf.type === "number" ? 0 : sf.type === "select" && sf.empty === undefined ? (optionsOf(sf)[0] || [""])[0] : "";
+          });
           getPath(state, lp).push(row); markDirty(); render(); break;
         case "list-del": getPath(state, t.getAttribute("data-path")).splice(Number(t.getAttribute("data-i")), 1); markDirty(); render(); break;
         case "mod-day":

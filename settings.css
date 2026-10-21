@@ -1,6 +1,7 @@
 /* 기관 설정 화면 — 배치(레이아웃)만 씁니다. 색·글꼴·모서리는 common.css 변수만 참조합니다. */
 
 /* ===== 배치 ===== */
+[hidden] { display: none !important; }
 .top-nav-inner { display: flex; align-items: center; gap: var(--space-5); min-height: 72px; flex-wrap: wrap; }
 .menu { display: flex; gap: var(--space-1); list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
 .menu a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); }

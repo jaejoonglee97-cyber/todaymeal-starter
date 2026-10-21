@@ -1,0 +1,60 @@
+/* 운영일지 (daily-log.html) — 배치 위주. 색·글꼴·모서리·그림자는 common.css 변수와 DESIGN.md 글자 표 값만 씁니다.
+ * 공통 부품(.program-tabs, .date-nav, .data-table, .split …)은 meal/meal.css 에 있어요.
+ */
+
+/* ===== 배치 ===== */
+.controls-card { display: grid; gap: var(--space-4); }
+.controls-row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.log-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+.log-grid > .span-all { grid-column: 1 / -1; }
+.log-grid > .card { min-width: 0; display: grid; gap: var(--space-3); align-content: start; }
+.log-grid > .card > *, .controls-card > *, #ev-form > * { min-width: 0; }
+.log-grid .card-head { margin-bottom: 0; }
+.stat-top { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-end; }
+.big-field .input { width: 140px; }
+.stat-table { min-width: 520px; }
+.paid-table { min-width: 860px; }
+.paid-table .unit .input { width: 100px; }
+.sub-title { margin: var(--space-2) 0 0; }
+.revenue { display: grid; justify-items: end; gap: var(--space-1); }
+.menu-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+.menu-pills li { padding: 6px 12px; }
+.field-line .row { gap: var(--space-2); }
+.pair-table { min-width: 560px; }
+.pair-table td:first-child { width: 56px; }
+.pair-table .input { width: 100%; min-width: 0; }
+.nowrap { flex-wrap: nowrap; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3); margin: 0; }
+.kpis > div { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-4); }
+.kpis dt, .kpis dd { margin: 0; }
+.summary-cell { min-width: 200px; white-space: pre-line; }
+.edu-table { min-width: 1040px; }
+.edu-table .input { width: 100%; min-width: 0; }
+.edu-table .hours { width: 80px; }
+.year-field { min-width: 140px; }
+.alert-card { display: grid; gap: var(--space-2); padding: var(--space-5); }
+.alert-card p { margin: 0; }
+.alert-card .label { display: flex; align-items: center; gap: var(--space-2); }
+.card-title.pad { padding: var(--space-2) var(--space-2) var(--space-3); }
+#ev-form { align-content: start; }
+#ev-form .card-head { margin-bottom: 0; }
+.form-error:empty { display: none; }
+
+@media (max-width: 900px) {
+  .log-grid { grid-template-columns: minmax(0, 1fr); }
+  .revenue { justify-items: start; }
+}
+@media (max-width: 720px) {
+  .controls-row .row .btn { min-height: 52px; }
+  .big-field { flex: 1 1 140px; }
+  .big-field .input { width: 100%; }
+}
+
+/* ===== 모양 (변수만) ===== */
+.big-field .input { font: 700 24px/32px var(--font-sans); }
+.revenue-num { font-size: 27px; line-height: 32px; color: var(--brand-deep); }
+.menu-pills li { border-radius: var(--radius-pill); background: var(--cream-100); font: 600 15px/22px var(--font-sans); color: var(--ink); }
+.sum-row th, .sum-row td { font-weight: 700; background: var(--cream-50); }
+.kpis > div { border-radius: var(--radius-md); background: var(--cream-50); border: 1px solid var(--line); }
+.kpis dd { font: 700 17px/24px var(--font-sans); color: var(--ink); }
+.alert-card .label { color: var(--ink); }

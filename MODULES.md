@@ -8,12 +8,40 @@
 core/                     공통 뼈대 (모든 화면이 함께 씀 — 공통 담당만 고침)
   todaymeal.js            기관 설정 등록·선택·읽기 (TodayMeal)
   xlsx-read.js            올린 엑셀(.xlsx)의 글자·병합 읽기 (XlsxRead)
+  xlsx-lite.js            엑셀(.xlsx) 파일 만들기 — 병합·테두리·제목 (XlsxLite)
+  db-config.js            저장 위치 설정: local(브라우저) / supabase
+  db.js                   Supabase 연결: 로그인, 표 읽기·쓰기 (TodayMeal.db)
+supabase/                 Supabase 표 정의 (migrations/*.sql)와 설정 방법 (README.md)
 orgs/                     기관 기본 설정 — 기관마다 파일 하나
   default.js              기본 설정 (기관 이름, 사업, 재원)
   example-b.js            예시 기관 B (다른 부분만 적은 예)
 settings/                 화면별 설정 칸 — 화면 담당자마다 파일 하나
   attendance.js           출석·식수 (화면별 설정 견본으로 봐도 돼요)
+  budget.js               예산·보고 (사업 구분, 7% 한도, 체크카드 예외 사유, 증빙 종류)
+  meals.js                식단·조리 (끼니, 메뉴 칸, 재료 단위, 보존식 채취자·폐기일)
+  receiving.js            입고·검수 (냉장·냉장 생선·육류·냉동 배송 온도 기준, 생선·육류로 볼 품목, 기본 검수자, 식자재 업체와 업체별 검수서 양식)
+  daily-log.js            운영일지 (일지 양식, 연간 목표, 실비 단가, 조리 인력·보건증, 밑반찬 운영·배달표 제목)
 settings.html/.css/.js    기관 설정 화면 (공통)
+meals.html                식단 작성 · 조리계획서 · 조리실 화면 (?tab=plan&view=kitchen)
+receiving.html            입고·검수 (입고 사진, 거래내역서 읽기·검수, 검수 기록)
+daily-log.html            운영일지 (사업별 일지, 위생교육·운영회의·만족도, 인력·교육)
+print.html                인쇄 (등록된 양식을 골라 A4 그대로 인쇄)
+meal/                     식단·일지 구역 공통 (위 네 화면이 함께 씀)
+  store.js                저장소 MealStore — 지금은 이 브라우저, 저장 어댑터만 바꾸면 공용 저장소로
+  common.js               MealUI — 상단 메뉴, 날짜, 켜 둔 사업, 기관 설정 읽기, 보건증 상태, 사진 넣기
+  forms.js                MealForms — 인쇄 양식 등록 (각 화면이 meal/forms-<이름>.js 로 양식을 넣음)
+  forms-menu.js           양식: 주간 식단표 · 주방 식단 · 조리계획서 · 보존식 라벨
+  forms-receiving.js      양식: 입고 물품 사진(A4 6분할) · 식재료 검수 기록
+  forms-log.js            양식: 운영일지 (무료·실비·밑반찬·기본형)
+  log-calc.js             MealLog — 일계·월계·누계·달성률·수입금액 계산 (홈 대시보드도 쓸 수 있음: MealLog.overview(날짜))
+  invoice-parse.js        InvoiceParse — 거래내역서(엑셀 .xlsx·.xls·CSV·PDF·사진) 읽기
+  xls-read.js             XlsRead — 예전 엑셀(.xls) 칸 읽기 (외부 라이브러리 없음)
+  vendor-formats.js       VendorFormats — 식자재 업체별 검수서 양식 (아워홈 검수서: 읽기·첨부 안내·그 양식 그대로 인쇄)
+  meal.css / print.css    화면 공통 배치 / A4 인쇄 양식
+  sample.js               처음 열 때 넣는 가짜 예시 데이터
+vendor/pdfjs/             PDF 읽기 도구 (외부 CDN 이 막혀도 PDF 거래내역서를 읽게)
+supabase/meal.sql         식단·일지 공용 저장소 테이블 설계 (아직 화면과 연결 안 함)
+docs/meal-backend.md      위 테이블·API·저장 어댑터 설명
 ```
 
 ## 기관 설정 화면에서 정하는 것
@@ -50,7 +78,8 @@ TodayMeal.setting("attendance.closeTime");    // 내 화면 설정 값 (저장�
 
 1. 기관 이름, 사업·재원 목록, 팀·결재선, 기준 시각·일수, 목록, 보고 양식처럼 **기관마다 다를 수 있는 값은 코드에 직접 쓰지 않습니다.** 공통 값은 `TodayMeal.org()`, 내 화면 값은 `TodayMeal.setting()`에서 읽습니다.
 2. 새 값이 필요하면 먼저 "이 값은 기관 설정으로 만들까요?"를 팀과 이야기하고, 내 화면 값이면 아래처럼 `settings/<화면>.js`에 칸을 만듭니다.
-3. 영문 약속어(사업: `dining` 경로식당, `lunchbox` 도시락, `therapeutic` 치료식, `sidedish` 밑반찬, `substitute` 대체식 / 재원: `city` 시보조금, `district` 구보조금, `self` 자부담)는 모든 기관이 똑같이 씁니다. 화면에 보이는 이름만 기관마다 바뀝니다.
+3. 영문 약속어(사업: `dining` 경로식당(무료급식), `paiddining` 실비급식(실비 경로식당), `lunchbox` 도시락, `therapeutic` 치료식, `sidedish` 밑반찬, `substitute` 대체식 / 재원: `city` 시보조금, `district` 구보조금, `self` 자부담)는 모든 기관이 똑같이 씁니다. 화면에 보이는 이름만 기관마다 바뀝니다.
+   - 기관 설정에서 **끈 사업은 설정 화면 말고는 어디에도 나오지 않아야 합니다.** 사업 목록은 꼭 `TodayMeal.org().programs`(켜 둔 사업만)에서 꺼내 씁니다.
 4. 저장 키에는 기관 id를 붙입니다. 예) `todaymeal.attendance.v1.seoul-a`
 5. `core/`와 `settings.js`는 공통 담당만 고칩니다. 고칠 일이 있으면 공통 담당에게 요청합니다.
 
@@ -88,12 +117,14 @@ TodayMeal.registerSettings({
 | `text` (기본) | 글자 입력 | `placeholder` |
 | `number` | 숫자 입력 | `unit`(단위 글자), `min`, `max` |
 | `time` | 시각 고르기 | |
+| `date` | 날짜 고르기 (`YYYY-MM-DD`) | |
 | `textarea` | 여러 줄 글 | |
 | `select` | 목록에서 하나 고르기 | `options`, `empty`(비워 둘 때 글자) |
 | `radio` | 동그라미 중 하나 고르기 | `options` |
 | `checkbox` | 켜기·끄기 | |
 | `days` | 요일 고르기 (월=0 … 일=6) | |
 | `list` | 줄을 더하고 빼는 표 | `fields`(줄 안의 칸들), `addLabel` |
+| `id` | 화면에 안 보이는 줄 고유번호 (`list` 안에서만) | 줄을 추가하면 자동으로 만들어짐. 이름이 바뀌어도 기록이 끊기지 않게 할 때 씀 |
 
 - 모든 칸에 `key`, `label`, `"default"`, `help`(설명)를 적을 수 있습니다.
 - `options`는 `["가", "나"]`, `[["값", "보일 글자"], ...]`, 또는 기관 설정에서 가져오는 이름 `"programs"`(운영 사업) `"funds"`(재원) `"teams"`(팀) `"staff"`(직원) 중 하나를 씁니다.
@@ -116,8 +147,15 @@ TodayMeal.registerOrg({
 - 객체는 깊게 합치고, 배열(`programs` 등)은 통째로 바꿉니다. 값에 `null`을 넣으면 그 항목을 지웁니다.
 - 기관 고르기: 주소에 `?org=seoul-a`를 붙이거나, 마지막으로 고른 기관이 그 브라우저에 기억됩니다.
 
+## 데이터 저장 (Supabase)
+
+- 저장소는 **Supabase**입니다. 표 정의와 설정 방법은 [supabase/README.md](supabase/README.md)에 있습니다.
+- `core/db-config.js`가 `local`이면 브라우저에만, `supabase`면 Supabase에 저장합니다. 화면 코드는 같은 함수로 둘 다 지원합니다.
+- 새 화면의 표는 `supabase/migrations/`에 새 SQL 파일로 추가하고, 모든 표에 `org_id`와 행 수준 보안(RLS)을 넣습니다.
+- 예: 예산·보고(`budget.js`)는 로그인 → 내 기관 → 기관 설정(`org_settings`) → 예산 기록 순서로 읽고, 바뀐 기록만 한 줄씩 저장합니다.
+
 ## 아직 안 되는 것 (미리보기 단계)
 
-- **공용 저장소**: 지금 설정은 그 브라우저에만 저장됩니다. 같은 기관 직원이 함께 쓰려면 공용 저장소(예: Google 스프레드시트)가 필요하고, 정해지면 `core/todaymeal.js`의 저장·읽기 부분만 바뀝니다.
+- **기관 설정 화면의 Supabase 저장**: 표(`org_settings`)와 읽기(`TodayMeal.db.loadSettings`)는 준비됐고, 기관 설정 화면(`settings.js`)의 저장 버튼을 Supabase에 연결하는 일이 남았습니다. (공통 작업)
 - **채운 엑셀 내려받기**: 보고 양식은 채운 모습을 화면에서 미리 보는 데까지 됩니다. 원본 서식을 지키며 값을 채워 저장하는 기능은 다음 단계입니다.
 - 한글(.hwp)·예전 엑셀(.xls) 양식은 아직 올릴 수 없습니다.

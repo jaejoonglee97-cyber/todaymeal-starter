@@ -9,13 +9,15 @@
     id: "default",
     name: "○○노인복지관",
 
-    // 사업 (지침 용어 → 영문 약속어)
+    // 사업 (지침 용어 → 영문 약속어). capacity 정원, days 운영 요일(월=0 … 일=6), price 1식 단가(원)는
+    // 기관 설정 화면에서 저장하기 전까지 쓰는 기본값이에요.
     programs: [
-      { key: "dining", name: "경로식당" },
-      { key: "lunchbox", name: "도시락" },
-      { key: "therapeutic", name: "치료식" },
-      { key: "sidedish", name: "밑반찬" },
-      { key: "substitute", name: "대체식" }
+      { key: "dining", name: "경로식당", capacity: 120, days: [0, 1, 2, 3, 4], price: 3500 },
+      { key: "paiddining", name: "실비급식", capacity: 220, days: [0, 1, 2, 3, 4], price: 2000 },
+      { key: "lunchbox", name: "도시락", capacity: 45, days: [0, 1, 2, 3, 4], price: 4500 },
+      { key: "therapeutic", name: "치료식", capacity: 15, days: [0, 2, 4], price: 6500 },
+      { key: "sidedish", name: "밑반찬", capacity: 60, days: [2], price: 6000 },
+      { key: "substitute", name: "대체식", capacity: 30, days: [0, 1, 2, 3, 4], price: 4000 }
     ],
     // 재원
     funds: [
