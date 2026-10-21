@@ -8,6 +8,7 @@
 core/                     공통 뼈대 (모든 화면이 함께 씀 — 공통 담당만 고침)
   todaymeal.js            기관 설정 등록·선택·읽기 (TodayMeal)
   xlsx-read.js            올린 엑셀(.xlsx)의 글자·병합 읽기 (XlsxRead)
+  menu.js                 공통 위쪽 메뉴 연결 — 모든 화면의 홈·이용자·출석·식수… 링크를 실제 화면으로 맞춰요
   xlsx-lite.js            엑셀(.xlsx) 파일 만들기 — 병합·테두리·제목 (XlsxLite)
   db-config.js            저장 위치 설정: local(브라우저) / supabase
   db.js                   Supabase 연결: 로그인, 표 읽기·쓰기 (TodayMeal.db)
@@ -73,6 +74,16 @@ var org = TodayMeal.org();                    // 기관명, 사업(programs), �
 org.programs.forEach(function (p) { ... });   // { key: "dining", name: "경로식당" } (name 은 보고서에 쓸 이름)
 TodayMeal.setting("attendance.closeTime");    // 내 화면 설정 값 (저장한 값이 없으면 기본값)
 ```
+
+## 위쪽 메뉴 (`core/menu.js`)
+
+모든 화면의 위쪽 메뉴(홈 · 이용자 · 출석·식수 · 식단·일지 · 검수·위생 · 배달 · 예산·보고)는 `core/menu.js`가 한 곳에서 맞춥니다.
+
+- 화면 HTML 맨 아래 `</body>` 바로 위에 `<script src="core/menu.js"></script>` 한 줄을 넣습니다. 하위 폴더 화면은 `../core/menu.js`.
+- 위쪽 메뉴 모양은 각자 만든 그대로 두고, **메뉴 글자를 보고 링크만** 실제 화면으로 바꿉니다. 지금 화면이 속한 메뉴에 밑줄(`aria-current="page"`)을 붙입니다.
+- 보이는 위쪽 메뉴가 없는 화면(로그인 전 등)에는 같은 디자인의 메뉴 띠가 들어갑니다.
+- **새 화면을 만들면** `core/menu.js`의 `MENU`에서 그 화면이 속한 메뉴의 `pages`에 파일 이름을 더합니다. (공통 담당에게 요청)
+- 배달원용(`driver.html`)처럼 직원 메뉴가 보이면 안 되는 화면은 이 줄을 넣지 않습니다.
 
 ## 화면 모듈을 만들 때 지킬 것
 
