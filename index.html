@@ -3,58 +3,161 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>오늘한끼</title>
+<title>홈 · 오늘한끼</title>
 <link rel="stylesheet" href="common.css">
 <style>
-  /* 첫 화면 배치 전용. 색·글꼴·모서리는 common.css 변수만 씁니다. */
+  /* 홈 대시보드 배치 전용. 색·글꼴·모서리는 common.css 변수만 씁니다. */
+
+  /* 글자 스타일: DESIGN.md의 label·caption·card-title 표 값 (common.css에 클래스가 없어 여기서 정의) */
   .t-label   { font: 700 13px/18px var(--font-sans); }
+  .t-caption { font: 600 12px/16px var(--font-sans); color: var(--ink-muted); }
   .t-card    { font: 700 17px/24px var(--font-sans); margin: 0; }
   .muted     { color: var(--ink-muted); }
+  .sr-only   { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   h1, h2, h3, p { margin: 0; }
   svg.icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
+  /* 상단 메뉴 */
   .topbar { background: var(--cream-100); border-bottom: 1px solid var(--line); }
   .topbar .container { display: flex; align-items: center; gap: var(--space-5); min-height: 72px; }
+  .logo { font: 400 27px/32px var(--font-display); color: var(--brand); text-decoration: none; flex: none; }
   .nav { display: flex; align-self: stretch; align-items: flex-end; gap: var(--space-1); overflow-x: auto; flex: 1; }
-  .nav a { display: flex; align-items: center; min-height: 52px; padding: var(--space-3) var(--space-4) 0 var(--space-3);
+  .nav a { position: relative; display: flex; align-items: center; min-height: 52px; padding: var(--space-3) var(--space-4) 0 var(--space-3);
     color: var(--ink-soft); font-weight: 700; text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; }
   .nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--brand); }
-  .nav a:focus-visible { outline: 3px solid var(--yellow); outline-offset: -3px; }
-  .logo { font: 400 27px/32px var(--font-display); color: var(--brand); text-decoration: none; }
-  .org-pill { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); border-radius: var(--radius-pill);
-    background: var(--surface); border: 1px solid var(--line); font-weight: 700; }
+  .nav .badge { position: absolute; top: 0; right: -6px; padding: 1px 6px; border-radius: var(--radius-pill);
+    background: var(--brand); color: var(--surface); font: 700 12px/16px var(--font-sans); }
+  .top-tools { display: flex; align-items: center; gap: var(--space-2); flex: none; }
+  .search { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-3);
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--ink-muted); }
+  .search input { border: 0; outline: 0; background: transparent; font: 400 15px var(--font-sans); color: var(--ink); width: 150px; }
+  .icon-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+    border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); cursor: pointer; }
+  .icon-btn .dot { position: absolute; top: 9px; right: 10px; width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--brand); }
+  .me { display: flex; align-items: center; gap: var(--space-2); }
+  .avatar { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--radius-pill);
+    background: var(--tint-orange); font-weight: 700; }
 
-  .hero { background: var(--cream-100); padding: var(--space-6) 0 var(--space-7); }
-  .hero .container { display: flex; flex-direction: column; gap: var(--space-3); }
+  /* 첫 화면 띠 */
+  .hero-band { background: var(--cream-100); padding: var(--space-6) 0 var(--space-7); }
+  .hero-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: var(--space-4); }
+  .hero-side { display: grid; grid-template-rows: auto 1fr; gap: var(--space-4); }
+  .card-yellow.card-hero { display: flex; flex-direction: column; gap: var(--space-4); }
+  .hero-date { font-weight: 700; }
+  .progress { height: 14px; border-radius: var(--radius-pill); background: var(--surface); overflow: hidden; }
+  .progress span { display: block; height: 100%; background: var(--ink); border-radius: var(--radius-pill); }
+  .tally { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: auto; }
+  .count-card { background: var(--brand-deep); color: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop);
+    padding: var(--space-5); display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-4); }
+  .count-card .display-xl small { font: 400 27px/32px var(--font-display); }
+  .menu-list { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; padding: 0; list-style: none; }
+  .menu-list li { padding: 6px 12px; border-radius: var(--radius-pill); background: var(--cream-100); font-weight: 600; }
 
-  main { padding: var(--space-6) 0 var(--space-7); }
-  main section + section { margin-top: var(--space-7); }
-  .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3); margin-bottom: var(--space-4); }
+  /* 섹션 */
+  main section { margin-top: var(--space-7); }
+  .sec-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
 
-  .screens { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
-  .screen { display: flex; flex-direction: column; gap: var(--space-3); height: 100%; color: var(--ink); text-decoration: none; }
-  .screen:hover .go { text-decoration: underline; }
-  .screen:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
-  .screen .circle { display: flex; align-items: center; justify-content: center; width: 76px; height: 76px; border-radius: var(--radius-pill); }
-  .screen .circle svg.icon { width: 32px; height: 32px; }
-  .screen .go { margin-top: auto; display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; color: var(--brand); font-weight: 700; }
-  .screen .who { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+  /* 업무 바로가기 */
+  .shortcuts { display: grid; grid-template-columns: repeat(8, 1fr); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+  .shortcuts a { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); color: var(--ink); text-decoration: none; font-weight: 600; text-align: center; }
+  .shortcuts .circle { display: flex; align-items: center; justify-content: center; width: 76px; height: 76px; border-radius: var(--radius-pill); }
+  .shortcuts .circle svg.icon { width: 30px; height: 30px; }
   .tint-a { background: var(--tint-orange); } .tint-b { background: var(--tint-violet); } .tint-c { background: var(--warn-bg); }
-  .tint-d { background: var(--success-bg); } .tint-e { background: var(--danger-bg); } .tint-f { background: var(--cream-100); }
+  .tint-d { background: var(--success-bg); } .tint-e { background: var(--danger-bg); }
 
-  footer { padding: 0 0 var(--space-6); }
+  /* 오늘 챙길 일 */
+  .todo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-4); }
+  .todo { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5); min-height: 220px; }
+  .todo a { margin-top: auto; color: inherit; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
+  .todo a:hover { text-decoration: underline; }
 
-  @media (max-width: 1080px) { .screens { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 620px) { .screens { grid-template-columns: 1fr; } }
+  /* 안부확인 사람 카드 */
+  .people { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-4); padding-top: 34px; }
+  .person { position: relative; padding-top: 46px; display: flex; flex-direction: column; gap: var(--space-2); }
+  .person .name-circle { position: absolute; top: -34px; left: var(--space-5); width: 68px; height: 68px; border-radius: var(--radius-pill);
+    display: flex; align-items: center; justify-content: center; font: 400 27px/32px var(--font-display); border: 4px solid var(--surface); }
+  .person .step { position: absolute; top: var(--space-4); right: var(--space-4); }
+  .person .name { font: 700 17px/24px var(--font-sans); color: var(--brand-deep); }
+  .person .btn { margin-top: var(--space-2); align-self: flex-start; }
+
+  /* 식수 집계 */
+  .filters { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+  .seg { display: inline-flex; gap: var(--space-1); padding: var(--space-1); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-pill); }
+  .seg button { min-height: 40px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill); background: transparent;
+    font: 700 15px/1 var(--font-sans); color: var(--ink-soft); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+  .seg button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+  select.input { padding-right: 36px; }
+  .stats { margin-bottom: var(--space-4); }
+  .stat .display-l { margin: var(--space-2) 0; }
+  .stat .unit { font: 700 17px/24px var(--font-sans); margin-left: 2px; }
+  .delta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .meter { height: 10px; border-radius: var(--radius-pill); background: var(--cream-100); overflow: hidden; margin-top: var(--space-2); }
+  .meter span { display: block; height: 100%; background: var(--ink); border-radius: var(--radius-pill); }
+
+  .chart-grid { display: grid; grid-template-columns: 1.7fr 1fr; gap: var(--space-4); align-items: start; }
+  .chart-wrap { position: relative; margin-top: var(--space-4); }
+  #meal-chart { display: block; width: 100%; height: 260px; overflow: visible; }
+  #meal-chart .grid line { stroke: var(--line); stroke-width: 1; }
+  #meal-chart .axis text { fill: var(--ink-muted); font: 600 12px var(--font-sans); }
+  #meal-chart .plan line { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 6 5; }
+  #meal-chart .plan text { fill: var(--ink); font: 700 12px var(--font-sans); }
+  #meal-chart .bar { fill: var(--ink-soft); }
+  #meal-chart .bar.special { fill: var(--yellow); }
+  #meal-chart .bar.today { fill: var(--brand-deep); }
+  #meal-chart .bar.dim { opacity: 0.35; }
+  #meal-chart .hit { fill: transparent; cursor: default; }
+  #meal-chart .hit:focus { outline: none; }
+  #meal-chart .hit:focus-visible { stroke: var(--yellow); stroke-width: 3; }
+  #meal-chart .off text { fill: var(--ink-muted); font: 600 12px var(--font-sans); }
+  .tooltip { position: absolute; pointer-events: none; background: var(--ink); color: var(--surface); padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm); box-shadow: var(--shadow-pop); font: 600 13px/18px var(--font-sans); transform: translate(-50%, -110%); white-space: nowrap; }
+  .tooltip[hidden] { display: none; }
+  .legend { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-3); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; }
+  .legend i.l-plan { height: 0; border-top: 2px dashed var(--ink); border-radius: 0; }
+  details { margin-top: var(--space-3); }
+  details summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: var(--space-3); text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font: 700 13px/18px var(--font-sans); color: var(--ink-soft); background: var(--cream-100); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .welfare-list { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+  .welfare-list li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4);
+    background: var(--cream-50); border: 1px solid var(--line); border-radius: var(--radius-md); }
+  .welfare-list b { font: 400 27px/32px var(--font-display); }
+
+  footer { margin: var(--space-7) 0 var(--space-6); }
+
+  /* 반응형: 태블릿 → 휴대폰 */
+  @media (max-width: 1080px) {
+    .search { display: none; }
+    .todo-grid { grid-template-columns: repeat(2, 1fr); }
+    .chart-grid { grid-template-columns: 1fr; }
+  }
   @media (max-width: 860px) {
+    .hero-grid { grid-template-columns: 1fr; }
+    .shortcuts { grid-template-columns: repeat(4, 1fr); }
     .topbar .container { flex-wrap: wrap; gap: var(--space-2); padding-top: var(--space-2); }
     .nav { order: 3; flex-basis: 100%; }
-    .org-pill { margin-left: auto; }
+    .top-tools { margin-left: auto; }
   }
   @media (max-width: 560px) {
     .container { padding: 0 var(--space-4); }
-    .org-pill { display: none; }
-    .screen .circle { width: 56px; height: 56px; }
+    .card-hero { padding: var(--space-5); }
+    .display-xl { font-size: 46px; line-height: 52px; }
+    .shortcuts { grid-template-columns: repeat(5, 1fr); gap: var(--space-2); }
+    .shortcuts li:nth-child(n+6) { display: none; }
+    .shortcuts .circle { width: 56px; height: 56px; }
+    .shortcuts a { font-size: 13px; }
+    .todo-grid { grid-template-columns: 1fr; }
+    .todo { min-height: 0; }
+    .hero-actions .btn { flex: 1; min-height: 52px; }
+    .me .who { display: none; }
   }
 </style>
 </head>
@@ -62,21 +165,19 @@
 
 <!-- 아이콘 모음 (24px 선 아이콘) -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14c2 .6 3 2.8 3 6"/></symbol>
-  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
-  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/></symbol>
-  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></symbol>
-  <symbol id="i-mobile" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
-  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></symbol>
-  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></symbol>
-  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
-  <symbol id="i-phone-call" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></symbol>
-  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14c2 .6 3 2.8 3 6"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></symbol>
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><path d="M8 7h7M8 11h7"/></symbol>
-  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/></symbol>
   <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></symbol>
-  <symbol id="i-won" viewBox="0 0 24 24"><path d="M4 6l3.5 12L12 8l4.5 10L20 6"/><path d="M3 11h18M3 14h18"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 </svg>
 
 <header class="topbar">
@@ -85,96 +186,332 @@
     <nav class="nav" aria-label="주요 메뉴">
       <a href="index.html" aria-current="page">홈</a>
       <a href="users.html">이용자</a>
-      <a href="attendance.html">출석·식수</a>
+      <a href="attendance.html">출석·식수 <span class="badge" aria-label="결석 4명">결석 4</span></a>
       <a href="meals.html">식단·일지</a>
       <a href="hygiene.html">검수·위생</a>
-      <a href="delivery.html">배달</a>
+      <a href="delivery.html">배달 <span class="badge" aria-label="대기 6건">대기 6</span></a>
       <a href="budget.html">예산·보고</a>
     </nav>
-    <span class="org-pill" id="org-name">○○노인복지관</span>
+    <div class="top-tools">
+      <label class="search">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+        <span class="sr-only">이용자 검색</span>
+        <input type="search" placeholder="이름·순번 검색">
+      </label>
+      <button class="icon-btn" type="button" aria-label="알림 3건">
+        <svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span class="dot"></span>
+      </button>
+      <div class="me">
+        <span class="avatar" aria-hidden="true">박</span>
+        <span class="who t-label">박○○ 사회복지사</span>
+      </div>
+    </div>
   </div>
 </header>
 
-<div class="hero">
-  <div class="container">
-    <p class="t-label muted" id="today"></p>
-    <h1 class="display-l">어떤 일을 할까요?</h1>
-    <p class="muted">무료급식사업 업무 화면을 골라 들어가요. 모든 화면은 함께 쓰는 저장소에 기록돼요.</p>
+<div class="hero-band">
+  <div class="container hero-grid">
+    <!-- 큰 노란 배너: 오늘 출석 진행 + 빠른 입력 -->
+    <section class="card-yellow card-hero" aria-labelledby="hero-title">
+      <p class="hero-date">10월 13일 화요일 · 경로식당 일반식</p>
+      <h1 id="hero-title" class="display-l">오늘 출석 체크가<br>98명까지 왔어요</h1>
+      <div>
+        <div class="progress" role="progressbar" aria-label="출석 체크 진행률" aria-valuemin="0" aria-valuemax="146" aria-valuenow="102">
+          <span style="width:70%"></span>
+        </div>
+        <p class="t-label" style="margin-top:8px">146명 중 102명 체크 · 70%</p>
+      </div>
+      <div class="tally">
+        <span class="chip chip-ok">출석 98명</span>
+        <span class="chip chip-danger">결석 4명</span>
+        <span class="chip chip-none">미체크 44명</span>
+      </div>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="attendance.html">출석 체크</a>
+        <a class="btn btn-dark" href="attendance.html">월간 수령부 보기</a>
+      </div>
+    </section>
+
+    <div class="hero-side">
+      <!-- 강조 숫자 카드: 식수 일계 -->
+      <section class="count-card" aria-labelledby="count-title">
+        <div>
+          <h2 id="count-title" class="t-label">오늘 식수 일계</h2>
+          <p class="display-xl">98<small>식</small></p>
+        </div>
+        <p class="t-label" style="text-align:right">도시락 34식<br>유료·자부담 6식</p>
+      </section>
+      <!-- 정보 카드: 오늘 식단 -->
+      <section class="card" aria-labelledby="menu-title">
+        <div class="sec-head" style="margin:0">
+          <h2 id="menu-title" class="t-card">오늘 식단</h2>
+          <span class="chip chip-none">일반식</span>
+        </div>
+        <ul class="menu-list">
+          <li>잡곡밥</li><li>미역국</li><li>고등어조림</li><li>도라지무침</li><li>배추김치</li>
+        </ul>
+        <p><span class="chip chip-warn">확인 필요</span> 고등어 알레르기 3명은 대체 반찬으로 드려요.</p>
+        <p class="muted" style="margin-top:8px">보존식 보관 12:10 · 검식 김○○ 영양사</p>
+      </section>
+    </div>
   </div>
 </div>
 
-<main>
-  <div class="container">
-    <div id="groups"></div>
-  </div>
+<main class="container">
+
+  <!-- 업무 바로가기 -->
+  <section aria-labelledby="sc-title" style="margin-top:var(--space-6)">
+    <div class="sec-head"><h2 id="sc-title" class="title">업무 바로가기</h2><a class="btn btn-line" href="screens.html">전체 화면 보기</a></div>
+    <ul class="shortcuts">
+      <li><a href="attendance.html"><span class="circle tint-a"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>출석 체크</a></li>
+      <li><a href="welfare-check.html"><span class="circle tint-b"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg></span>안부확인</a></li>
+      <li><a href="daily-log.html"><span class="circle tint-c"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg></span>급식일지</a></li>
+      <li><a href="receiving.html"><span class="circle tint-d"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg></span>식재료 검수</a></li>
+      <li><a href="delivery.html"><span class="circle tint-b"><svg class="icon" aria-hidden="true"><use href="#i-truck"/></svg></span>배달 기록</a></li>
+      <li><a href="users.html#docs"><span class="circle tint-a"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg></span>이용자 명부</a></li>
+      <li><a href="hygiene.html"><span class="circle tint-e"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>위생 점검</a></li>
+      <li><a href="attendance.html"><span class="circle tint-c"><svg class="icon" aria-hidden="true"><use href="#i-print"/></svg></span>수령부 출력</a></li>
+    </ul>
+  </section>
+
+  <!-- 오늘 챙길 일: 색 의미 고정 (보라=안부·배달, 노랑=누락·식수, 빨강=일정·마감, 초록=검수·식재료) -->
+  <section aria-labelledby="todo-title">
+    <div class="sec-head"><h2 id="todo-title" class="title">오늘 챙길 일</h2></div>
+    <div class="todo-grid">
+      <article class="card-purple todo">
+        <p class="t-label">안부확인</p>
+        <h3 class="display-m">전화 기다리는<br>어르신 5명</h3>
+        <p>그중 1명은 기한이 지났어요.</p>
+        <a href="welfare-check.html">바로가기 →</a>
+      </article>
+      <article class="card-yellow todo">
+        <p class="t-label">누락 알림</p>
+        <h3 class="display-m">이번 주 빠진<br>기록이 2건</h3>
+        <p>식사 사진 1건, 급식일지 수행인력 1건이에요.</p>
+        <a href="daily-log.html">바로가기 →</a>
+      </article>
+      <article class="card-red todo">
+        <p class="t-label">일정·마감</p>
+        <h3 class="display-m">10월 추진실적<br>제출 D-17</h3>
+        <p>10월 30일까지 구청에 보내요.</p>
+        <a href="budget.html">바로가기 →</a>
+      </article>
+      <article class="card-green todo">
+        <p class="t-label">검수·식재료</p>
+        <h3 class="display-m">오늘 검수<br>3건 중 2건 끝</h3>
+        <p>냉동 고등어 배송온도를 다시 봐 주세요.</p>
+        <a href="receiving.html">바로가기 →</a>
+      </article>
+    </div>
+  </section>
+
+  <!-- 안부확인 대기 어르신 -->
+  <section id="welfare" aria-labelledby="welfare-title">
+    <div class="sec-head">
+      <div>
+        <h2 id="welfare-title" class="title">안부확인 기다리는 어르신</h2>
+        <p class="muted">결석 사유를 모르면 당일 전화 → 익일 방문 → 동주민센터 연락 순서로 챙겨요.</p>
+      </div>
+      <a class="btn btn-line" href="welfare-check.html">전체 보기</a>
+    </div>
+    <div class="people" id="people"></div>
+  </section>
+
+  <!-- 식수 집계 -->
+  <section aria-labelledby="stat-title">
+    <div class="sec-head">
+      <div>
+        <h2 id="stat-title" class="title">식수 집계</h2>
+        <p class="muted">2026년 10월 1일 ~ 13일 · 경로식당</p>
+      </div>
+      <div class="filters">
+        <div class="seg" role="group" aria-label="기간">
+          <button type="button" aria-pressed="false">주</button>
+          <button type="button" aria-pressed="true">월</button>
+          <button type="button" aria-pressed="false">분기</button>
+        </div>
+        <label class="sr-only" for="program">사업</label>
+        <select id="program" class="input">
+          <option>경로식당</option><option>도시락</option><option>밑반찬</option>
+        </select>
+        <button class="btn btn-line" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-print"/></svg>월 실적 엑셀 내려받기
+        </button>
+      </div>
+    </div>
+
+    <div class="grid-auto stats">
+      <article class="card stat">
+        <h3 class="t-label muted">이번 달 누적 식수</h3>
+        <p class="display-l">1,512<span class="unit">식</span></p>
+        <p class="delta"><span class="chip chip-ok">계획 대비 97%</span><span class="t-caption">운영 11일</span></p>
+      </article>
+      <article class="card stat">
+        <h3 class="t-label muted">하루 평균 식수</h3>
+        <p class="display-l">137<span class="unit">식</span></p>
+        <p class="delta"><span class="chip chip-warn">계획 150식보다 13식 적음</span></p>
+      </article>
+      <article class="card stat">
+        <h3 class="t-label muted">출석률</h3>
+        <p class="display-l">93.8<span class="unit">%</span></p>
+        <div class="meter" role="img" aria-label="출석률 93.8%"><span style="width:93.8%"></span></div>
+      </article>
+      <article class="card stat">
+        <h3 class="t-label muted">집행 추정액 (시·구 보조)</h3>
+        <p class="display-l">680<span class="unit">만원</span></p>
+        <p class="delta"><span class="t-caption">시 612만원 · 구 68만원</span></p>
+      </article>
+    </div>
+
+    <div class="chart-grid">
+      <article class="card">
+        <div class="sec-head" style="margin:0">
+          <h3 class="t-card">일별 식수</h3>
+          <span class="t-caption">일요일 휴무 · 막대에 올리면 자세히 보여요</span>
+        </div>
+        <div class="chart-wrap">
+          <svg id="meal-chart" role="img" aria-labelledby="chart-desc"></svg>
+          <p id="chart-desc" class="sr-only">10월 1일부터 13일까지 경로식당 일별 식수 막대그래프. 아래 표로도 볼 수 있어요.</p>
+          <div class="tooltip" id="tip" hidden></div>
+        </div>
+        <div class="legend t-caption">
+          <span><i style="background:var(--ink-soft)"></i>일반식</span>
+          <span><i style="background:var(--yellow)"></i>특식</span>
+          <span><i style="background:var(--brand-deep)"></i>오늘 (진행 중)</span>
+          <span><i class="l-plan"></i>계획 150식</span>
+        </div>
+        <details>
+          <summary>표로 보기</summary>
+          <div class="table-wrap">
+            <table id="chart-table">
+              <thead><tr><th>날짜</th><th>유형</th><th class="num">식수</th><th class="num">출석률</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </details>
+      </article>
+
+      <article class="card">
+        <h3 class="t-card">안부확인 현황</h3>
+        <p class="muted">이번 달 결석 중 사유 미확인 건</p>
+        <ul class="welfare-list">
+          <li><span><span class="chip chip-danger">기한 지남</span> 2단계 방문</span><b>1<small class="t-label">건</small></b></li>
+          <li><span><span class="chip chip-warn">진행 중</span> 1단계 전화</span><b>4<small class="t-label">건</small></b></li>
+          <li><span><span class="chip chip-none">대기</span> 3단계 주민센터</span><b>0<small class="t-label">건</small></b></li>
+          <li><span><span class="chip chip-ok">완료</span> 이번 달</span><b>23<small class="t-label">건</small></b></li>
+        </ul>
+        <h3 class="t-card" style="margin-top:var(--space-5)">사업별 오늘 현황</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>사업</th><th class="num">식수</th><th>상태</th></tr></thead>
+            <tbody>
+              <tr><td>경로식당</td><td class="num">98식</td><td><span class="chip chip-warn">체크 중</span></td></tr>
+              <tr><td>도시락</td><td class="num">34식</td><td><span class="chip chip-ok">전달 완료</span></td></tr>
+              <tr><td>밑반찬</td><td class="num">-</td><td><span class="chip chip-none">운영 안 함</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <footer class="t-caption">홈 화면의 숫자와 이용자 정보는 아직 예시예요. 각 화면의 실제 기록과 연결하는 중이에요.</footer>
 </main>
 
-<footer>
-  <div class="container"><p class="t-label muted">주소는 직원끼리만 나눠 주세요. 로그인이 없어서 주소를 아는 사람은 기록을 볼 수 있어요.</p></div>
-</footer>
-
-<script src="core/todaymeal.js"></script>
-<script src="orgs/default.js"></script>
 <script>
-(function () {
-  'use strict';
-
-  // 화면이 새로 생기면 알맞은 묶음에 한 줄만 더해요. (file: 저장소 기준 html 파일)
-  var GROUPS = [
-    { title: '이용자·출석', items: [
-      { file: 'users.html', icon: 'users', tint: 'tint-a', name: '이용자 관리', desc: '이용자 등록·선정절차, 명부, 정원 대비 이용 현황', who: ['사회복지사'] },
-      { file: 'attendance.html', icon: 'check', tint: 'tint-a', name: '출석 체크 · 급식 수령부', desc: '출석·결석, 도시락·밑반찬 전달 체크, 식수 확정, 급식 수령부 출력', who: ['사회복지사'] },
-      { file: 'welfare-check.html', icon: 'phone-call', tint: 'tint-b', name: '안부확인·상담', desc: '결석·미수령 어르신 전화·방문 기록, 안부확인 보고서', who: ['사회복지사'] },
-      { file: 'meal-count.html', icon: 'chart', tint: 'tint-c', name: '식수 집계', desc: '기간별 식수, 계획 달성률, 출석 분석', who: ['사회복지사', '팀장'] }
-    ] },
-    { title: '식단·위생', items: [
-      { file: 'meals.html', icon: 'book', tint: 'tint-d', name: '식단 작성 · 조리계획서', desc: '사업별 주간 식단, 조리계획서, 조리실 화면', who: ['영양사'] },
-      { file: 'receiving.html', icon: 'box', tint: 'tint-d', name: '입고·검수', desc: '입고 사진, 거래명세서 읽기, 업체별 검수서', who: ['영양사', '조리원'] },
-      { file: 'hygiene.html', icon: 'shield', tint: 'tint-d', name: '위생관리', desc: '위생관리 점검표, 보존식 기록, 보건증 관리', who: ['영양사', '조리원'] },
-      { file: 'samples.html', icon: 'box', tint: 'tint-c', name: '보존식 기록 모아보기', desc: '날짜별 보존식 기록과 폐기 여부를 한눈에 봐요', who: ['영양사'] }
-    ] },
-    { title: '운영일지·인쇄', items: [
-      { file: 'daily-log.html', icon: 'book', tint: 'tint-c', name: '운영일지', desc: '사업별 일지, 일계·월계·누계, 위생교육·운영회의·만족도', who: ['영양사', '사회복지사'] },
-      { file: 'journal/index.html', icon: 'file', tint: 'tint-c', name: '식사제공/운영일지 (기관 양식)', desc: '기관 운영일지 양식 PDF 위에 기록을 채워 PDF로 만들어요 (시제품)', who: ['시제품'] },
-      { file: 'print.html', icon: 'print', tint: 'tint-f', name: '인쇄', desc: '식단표·조리계획서·보존식 라벨·검수 기록·운영일지를 A4로 인쇄', who: ['영양사'] }
-    ] },
-    { title: '배달', items: [
-      { file: 'delivery.html', icon: 'truck', tint: 'tint-b', name: '배달 관리', desc: '배달 대상, A·B조 근무표, 2인 1조 배정, 전달 기록', who: ['사회복지사'] },
-      { file: 'driver.html', icon: 'mobile', tint: 'tint-b', name: '오늘 배달 현황 (배달원용)', desc: '배달원이 휴대폰으로 오늘 배달할 곳과 전달 여부를 확인해요', who: ['배달원', '휴대폰'] }
-    ] },
-    { title: '예산·설정', items: [
-      { file: 'budget.html', icon: 'won', tint: 'tint-e', name: '예산·보고', desc: '지출 장부, 교부·인원, 월별·분기 정산서', who: ['회계 담당'] },
-      { file: 'settings.html', icon: 'gear', tint: 'tint-f', name: '기관 설정', desc: '기관 정보, 조직·결재선, 사업·재원, 보고 양식, 화면별 설정', who: ['관리자'] },
-      { file: 'dashboard.html', icon: 'home', tint: 'tint-e', name: '홈 대시보드 (시안)', desc: '오늘 출석·식수와 챙길 일을 모아 보는 첫 화면 시안이에요', who: ['시안'] }
-    ] }
+  // ---- 가짜 데이터 (실제 이용자 정보 아님) ----
+  const people = [
+    { init: '이', name: '이○○ 님', step: '2단계 방문', status: 'danger', label: '기한 지남', reason: '10/11부터 연속 결석 · 전화 불통', tint: 'tint-e' },
+    { init: '김', name: '김○○ 님', step: '1단계 전화', status: 'warn', label: '오늘까지', reason: '오늘 결석 · 사유 모름', tint: 'tint-a' },
+    { init: '최', name: '최○○ 님', step: '1단계 전화', status: 'warn', label: '오늘까지', reason: '오늘 결석 · 3일 연속', tint: 'tint-b' },
+    { init: '정', name: '정○○ 님', step: '1단계 전화', status: 'warn', label: '오늘까지', reason: '도시락 부재 · 문 앞 보관', tint: 'tint-c' },
   ];
+  document.getElementById('people').innerHTML = people.map(p => `
+    <article class="card person">
+      <span class="name-circle ${p.tint}" aria-hidden="true">${p.init}</span>
+      <span class="chip chip-${p.status} step">${p.label}</span>
+      <p class="name">${p.name}</p>
+      <p class="t-label muted">${p.step}</p>
+      <p>${p.reason}</p>
+      <button class="btn btn-line" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>기록 +</button>
+    </article>`).join('');
 
-  // ?org=기관id 로 들어왔으면 각 화면에도 그대로 넘겨요
-  var org = new URLSearchParams(location.search).get('org');
-  var withOrg = function (file) { return org ? file + '?org=' + encodeURIComponent(org) : file; };
-  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  // 10월 일별 식수 (일요일 휴무, 10/2 노인의날 특식, 13일은 진행 중)
+  const days = [
+    { d: 1, w: '목', v: 141, r: 96.6 }, { d: 2, w: '금', v: 148, r: 98.7, type: '특식' },
+    { d: 3, w: '토', v: 128, r: 87.7 }, { d: 4, w: '일', off: true },
+    { d: 5, w: '월', v: 143, r: 97.9 }, { d: 6, w: '화', v: 139, r: 95.2 },
+    { d: 7, w: '수', v: 137, r: 93.8 }, { d: 8, w: '목', v: 140, r: 95.9 },
+    { d: 9, w: '금', v: 131, r: 89.7 }, { d: 10, w: '토', v: 126, r: 86.3 },
+    { d: 11, w: '일', off: true }, { d: 12, w: '월', v: 101, r: 69.2 },
+    { d: 13, w: '화', v: 98, r: 67.1, today: true },
+  ];
+  // 표로 보기
+  document.querySelector('#chart-table tbody').innerHTML = days.map(x => x.off
+    ? `<tr><td>10/${x.d} (${x.w})</td><td><span class="chip chip-none">휴무</span></td><td class="num">-</td><td class="num">-</td></tr>`
+    : `<tr><td>10/${x.d} (${x.w})</td><td>${x.today ? '일반식 (진행 중)' : (x.type || '일반식')}</td><td class="num">${x.v}식</td><td class="num">${x.r}%</td></tr>`).join('');
 
-  function card(s) {
-    return '<li><a class="card screen" href="' + esc(withOrg(s.file)) + '">' +
-      '<span class="circle ' + s.tint + '"><svg class="icon" aria-hidden="true"><use href="#i-' + s.icon + '"/></svg></span>' +
-      '<h3 class="t-card">' + esc(s.name) + '</h3>' +
-      '<p class="muted">' + esc(s.desc) + '</p>' +
-      '<p class="who">' + s.who.map(function (w) { return '<span class="chip chip-none">' + esc(w) + '</span>'; }).join('') + '</p>' +
-      '<span class="go">열기 <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></span>' +
-      '</a></li>';
+  // ---- 막대그래프 ----
+  const svg = document.getElementById('meal-chart');
+  const tip = document.getElementById('tip');
+  const NS = 'http://www.w3.org/2000/svg';
+  const PLAN = 150, MAX = 175;
+  const el = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); parent.appendChild(n); return n; };
+
+  function draw() {
+    svg.innerHTML = '';
+    const W = svg.clientWidth, H = svg.clientHeight;
+    const m = { t: 12, r: 8, b: 28, l: 36 };
+    const iw = W - m.l - m.r, ih = H - m.t - m.b;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const y = v => m.t + ih - (v / MAX) * ih;
+    const band = iw / days.length;
+    const bw = Math.min(28, band - 6);
+
+    const g = el('g', { class: 'grid axis' }, svg);
+    [0, 50, 100, 150].forEach(v => {
+      el('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g);
+      const t = el('text', { x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }, g); t.textContent = v;
+    });
+
+    const bars = el('g', {}, svg);
+    const axis = el('g', { class: 'axis' }, svg);
+    const off = el('g', { class: 'off' }, svg);
+    days.forEach((x, i) => {
+      const cx = m.l + band * i + band / 2;
+      const lab = el('text', { x: cx, y: H - 8, 'text-anchor': 'middle' }, axis); lab.textContent = x.d;
+      if (x.off) { const t = el('text', { x: cx, y: y(0) - 8, 'text-anchor': 'middle' }, off); t.textContent = '휴무'; return; }
+      const top = y(x.v), h = y(0) - top, r = Math.min(4, bw / 2);
+      // 위쪽만 둥근 막대 (바닥선에 붙음)
+      const p = `M${cx - bw / 2},${y(0)} V${top + r} Q${cx - bw / 2},${top} ${cx - bw / 2 + r},${top} H${cx + bw / 2 - r} Q${cx + bw / 2},${top} ${cx + bw / 2},${top + r} V${y(0)} Z`;
+      const cls = 'bar' + (x.today ? ' today' : x.type === '특식' ? ' special' : '');
+      const bar = el('path', { d: p, class: cls }, bars);
+      x._bar = bar;
+      const hit = el('rect', { x: cx - band / 2, y: m.t, width: band, height: ih, class: 'hit', tabindex: 0,
+        'aria-label': `10월 ${x.d}일 ${x.w}요일 ${x.v}식, 출석률 ${x.r}%` }, svg);
+      const show = () => {
+        days.forEach(o => o._bar && o._bar.classList.toggle('dim', o !== x));
+        tip.innerHTML = `<b>10/${x.d} (${x.w})${x.today ? ' · 진행 중' : x.type ? ' · ' + x.type : ''}</b><br>${x.v}식 · 출석률 ${x.r}%`;
+        tip.style.left = cx + 'px'; tip.style.top = top + 'px'; tip.hidden = false;
+      };
+      const hide = () => { days.forEach(o => o._bar && o._bar.classList.remove('dim')); tip.hidden = true; };
+      hit.addEventListener('mouseenter', show); hit.addEventListener('focus', show);
+      hit.addEventListener('mouseleave', hide); hit.addEventListener('blur', hide);
+    });
+
+    // 계획선은 막대 위에
+    const plan = el('g', { class: 'plan' }, svg);
+    el('line', { x1: m.l, x2: W - m.r, y1: y(PLAN), y2: y(PLAN) }, plan);
+    const pt = el('text', { x: W - m.r, y: y(PLAN) - 6, 'text-anchor': 'end' }, plan); pt.textContent = '계획 150식';
+    plan.parentNode.insertBefore(plan, svg.querySelector('.hit'));
   }
-  document.getElementById('groups').innerHTML = GROUPS.map(function (g, i) {
-    return '<section aria-labelledby="g' + i + '"><div class="sec-head"><h2 class="title" id="g' + i + '">' + esc(g.title) + '</h2></div>' +
-      '<ul class="screens">' + g.items.map(card).join('') + '</ul></section>';
-  }).join('');
+  draw();
+  addEventListener('resize', draw);
 
-  var d = new Date(), week = '일월화수목금토';
-  document.getElementById('today').textContent = d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate() + ' (' + week[d.getDay()] + ')';
-  try {
-    var o = window.TodayMeal && TodayMeal.org();
-    if (o && o.name) { document.getElementById('org-name').textContent = o.name; document.title = o.name + ' · 오늘한끼'; }
-  } catch (e) { /* 기관 설정을 못 읽어도 화면은 그대로 보여요 */ }
-})();
+  // 기간 버튼 (시안: 눌림 상태만 바꿈)
+  document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.seg button').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+  }));
 </script>
 <script src="core/menu.js"></script>
 </body>

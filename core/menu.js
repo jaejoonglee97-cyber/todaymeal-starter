@@ -13,7 +13,7 @@
   "use strict";
 
   var MENU = [
-    { label: "홈", href: "index.html", pages: ["index.html", "dashboard.html", ""] },
+    { label: "홈", href: "index.html", pages: ["index.html", "dashboard.html", "screens.html", ""] },
     { label: "이용자", href: "users.html", pages: ["users.html"] },
     { label: "출석·식수", href: "attendance.html", pages: ["attendance.html", "welfare-check.html", "meal-count.html"] },
     { label: "식단·일지", href: "meals.html", pages: ["meals.html", "receiving.html", "daily-log.html", "print.html", "journal/"] },
