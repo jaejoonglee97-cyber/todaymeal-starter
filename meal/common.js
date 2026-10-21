@@ -259,10 +259,10 @@
   function headerHtml(area) {
     var link = orgQuery;
     return "<header class='top-nav'><div class='container top-nav-inner'>" +
-      "<a class='logo display-m' href='" + link("index.html") + "'>오늘한끼</a>" +
+      "<a class='logo display-m' href='" + link("dashboard.html") + "'>오늘한끼</a>" +
       "<nav aria-label='주 메뉴'><ul class='menu'>" +
-      [["index.html", "홈"], ["users.html", "이용자"], ["attendance.html", "출석·식수"], ["meals.html", "식단·일지", true],
-        ["inspection.html", "검수·위생"], ["delivery.html", "배달"], ["budget.html", "예산·보고"]].map(function (m) {
+      [["dashboard.html", "홈"], ["users.html", "이용자"], ["attendance.html", "출석·식수"], ["meals.html", "식단·일지", true],
+        ["hygiene.html", "검수·위생"], ["delivery.html", "배달"], ["budget.html", "예산·보고"]].map(function (m) {
         return "<li><a href='" + link(m[0]) + "'" + (m[2] ? " aria-current='page'" : "") + ">" + m[1] + "</a></li>";
       }).join("") + "</ul></nav>" +
       "<div class='nav-tools'><a class='staff-chip' href='" + link("settings.html") + "'>" + icon("gear", 18) + "기관 설정</a></div>" +
