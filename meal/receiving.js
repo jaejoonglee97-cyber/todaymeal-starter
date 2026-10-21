@@ -16,7 +16,7 @@
   var h = U.h, D = U.date, icon = U.icon;
   var TABS = [["photos", "입고 사진"], ["invoice", "거래내역서 검수"], ["history", "검수 기록"]];
   var STATUS = [["ok", "적합", "chip-ok"], ["warn", "확인 필요", "chip-warn"], ["bad", "부적합", "chip-danger"]];
-  var STORAGE = [["", "보관 방법"], ["chilled", "냉장"], ["frozen", "냉동"], ["room", "실온"]];
+  var STORAGE = [["", "보관 방법"], ["chilled", "냉장"], ["meat", "냉장(생선·육류)"], ["frozen", "냉동"], ["room", "실온"]];
   var OKBAD = [["", "-"], ["ok", "적합"], ["bad", "부적합"]];           // 포장·품질 상태 (업체 검수서 칸)
   var GRADE = [["good", "양호"], ["fair", "미흡"], ["bad", "불량"]];   // 검수시설·배송차량 청소 상태
   var VEHICLE = { chilled: 10, frozen: -18 };                           // 양식에 차량 기준이 없을 때
@@ -309,7 +309,7 @@
     return {
       name: str(s.name), spec: str(s.spec), qty: val(s.qty), unit: str(s.unit), price: val(s.price), amount: val(s.amount),
       origin: str(s.origin), mfgDate: D.isDate(s.mfgDate) ? s.mfgDate : "", expDate: D.isDate(s.expDate) ? s.expDate : "",
-      temp: str(s.temp), storage: str(s.storage) || (meta && meta.storage) || "", status: statusOf(s.status || "ok")[0], note: str(s.note),
+      temp: str(s.temp), storage: str(s.storage) || (meta && meta.storage) || U.guessStorage(s.name), status: statusOf(s.status || "ok")[0], note: str(s.note),
       mark: str(s.mark), pack: s.pack === "ok" || s.pack === "bad" ? s.pack : "", quality: s.quality === "ok" || s.quality === "bad" ? s.quality : "",
       needsDate: !!s.needsDate || need, _auto: !s.needsDate && need, _touched: false
     };
@@ -802,10 +802,11 @@
     if (f === "needsDate") { r.needsDate = el.checked; r._touched = true; r._auto = false; }
     else r[f] = el.value;
     if (f === "name" && !r._touched) { var need = metaNeeds(r.name); r.needsDate = need; r._auto = need; }
-    // 품목 이름을 적으면 지난 검수에서 쓴 보관 방법을 먼저 골라 둬요
+    // 품목 이름을 적으면 지난 검수에서 쓴 보관 방법을, 처음 보는 생선·육류면 '냉장(생선·육류)'를 먼저 골라 둬요
     if (f === "name" && !r.storage) {
       var mt = str(r.name).trim() ? S.itemMeta(r.name) : null;
-      if (mt && mt.storage) { r.storage = mt.storage; tr.querySelector("[data-f=storage]").value = r.storage; }
+      r.storage = (mt && mt.storage) || U.guessStorage(r.name);
+      if (r.storage) { tr.querySelector("[data-f=storage]").value = r.storage; checkTemp(tr, r, "storage"); }
     }
     if (f === "status") el.className = "input status-select is-" + statusOf(el.value)[0];
     if (f === "pack" || f === "quality") {
@@ -826,12 +827,13 @@
     refreshAlert();
   }
 
-  // 온도를 적었는데 보관 방법이 비어 있으면 짐작해서 골라요 (0℃ 미만 냉동, 10℃ 이하 냉장). 기준을 넘으면 '적합'을 '확인 필요'로 바꿔요.
+  // 온도를 적었는데 보관 방법이 비어 있으면 짐작해서 골라요 (0℃ 미만 냉동, 생선·육류 이름이면 냉장(생선·육류), 10℃ 이하 냉장).
+  // 기준을 넘으면 '적합'을 '확인 필요'로 바꿔요.
   function checkTemp(tr, r, f) {
     var m = /-?\d+(\.\d+)?/.exec(str(r.temp));
     if (f === "temp" && m && !r.storage) {
       var t = Number(m[0]);
-      r.storage = t < 0 ? "frozen" : t <= 10 ? "chilled" : "";
+      r.storage = t < 0 ? "frozen" : U.guessStorage(r.name) || (t <= 10 ? "chilled" : "");
       tr.querySelector("[data-f=storage]").value = r.storage;
     }
     if (U.tempCheck(r.storage, r.temp).level === "warn" && r.status === "ok") {

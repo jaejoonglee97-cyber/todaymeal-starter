@@ -58,7 +58,7 @@
 .insp-card .card-head { margin-bottom: var(--space-2); }
 .insp-help { margin: 0 0 var(--space-3); }
 .chip-row { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin: var(--space-1) 0 0; }
-.insp-table { min-width: 1390px; table-layout: fixed; }
+.insp-table { min-width: 1446px; table-layout: fixed; }
 .insp-table .w-check { width: 104px; }
 .mark-chip { display: block; margin-bottom: var(--space-1); }
 
@@ -85,7 +85,7 @@
 .insp-table .w-qty { width: 128px; }
 .insp-table .w-origin { width: 96px; }
 .insp-table .w-date { width: 142px; }
-.insp-table .w-temp { width: 112px; }
+.insp-table .w-temp { width: 168px; }
 .temp-cell { display: grid; gap: var(--space-1); }
 .insp-table .w-status { width: 112px; }
 .insp-table .w-del { width: 54px; }

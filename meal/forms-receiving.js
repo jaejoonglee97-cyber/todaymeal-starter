@@ -113,7 +113,7 @@
   }
   function shortDate(s) { return D.isDate(s) ? D.dot(s) : String(s || ""); }
   function itemCells(it) {
-    var keep = { chilled: "냉장", frozen: "냉동", room: "실온" }[it.storage];
+    var keep = { chilled: "냉장", meat: "냉장", frozen: "냉동", room: "실온" }[it.storage];
     return [it.name, it.spec, qtyText(it), it.origin, shortDate(it.mfgDate), shortDate(it.expDate), (it.temp || "") + (keep ? (it.temp ? " " : "") + keep : ""), STATUS_TEXT[it.status] || "", it.note];
   }
   function rowWeight(it) {

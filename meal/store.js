@@ -19,7 +19,7 @@
  *   행사       events[]                  = { id, kind: "hygiene"|"meeting"|"survey", date, title, people, score, summary }
  *   교육 이수  education[연도][이름]     = { A: { date, hours, place }, B: { date, hours, place } }
  *   검수       inspections[]             = { id, date, program, vendor, inspector, fileName, items: [검수 품목 …], savedAt }
- *              검수 품목 = { name, spec, qty, unit, price, amount, origin, mfgDate, expDate, temp, storage: "chilled"|"frozen"|"room"|"",
+ *              검수 품목 = { name, spec, qty, unit, price, amount, origin, mfgDate, expDate, temp, storage: "chilled"|"meat"(냉장 생선·육류)|"frozen"|"room"|"",
  *                            status: "ok" 적합 | "warn" 확인 필요 | "bad" 부적합, note, needsDate }
  *   품목 기록  items[key]                = { name, needsDate, lastMfg, lastExp, lastDate, count, storage }
  *   사진       photos[]                  = { id, kind: "receiving"|"log", program, date, name, blobId, width, height, at, note }

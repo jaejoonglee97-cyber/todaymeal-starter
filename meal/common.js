@@ -187,16 +187,26 @@
   }
   function inspector() { return String(setting("receiving.inspector") || "").trim() || String(setting("meals.dietitian") || "").trim(); }
   function tempLimits() {
-    var c = Number(setting("receiving.chilledMax")), f = Number(setting("receiving.frozenMax"));
-    return { chilled: isFinite(c) && setting("receiving.chilledMax") !== "" ? c : 5, frozen: isFinite(f) && setting("receiving.frozenMax") !== "" ? f : -18 };
+    var lim = function (key, fallback) {
+      var v = setting("receiving." + key), n = Number(v);
+      return v !== "" && v !== null && v !== undefined && isFinite(n) ? n : fallback;
+    };
+    return { chilled: lim("chilledMax", 10), meat: lim("meatMax", 5), frozen: lim("frozenMax", -18) };
   }
-  // 온도 확인: storage "chilled" 냉장 | "frozen" 냉동 | "room" 실온, temp "4℃" 같은 글자
+  // 온도 확인: storage "chilled" 냉장 | "meat" 냉장 생선·육류 | "frozen" 냉동 | "room" 실온, temp "4℃" 같은 글자
   //   → { level: "none" | "ok" | "warn", text }
   function tempCheck(storage, temp) {
     var m = /-?\d+(\.\d+)?/.exec(String(temp || "")), lim = tempLimits();
-    if (!m || (storage !== "chilled" && storage !== "frozen")) return { level: "none", text: "" };
-    var t = Number(m[0]), max = storage === "chilled" ? lim.chilled : lim.frozen;
+    if (!m || !(storage in { chilled: 1, meat: 1, frozen: 1 })) return { level: "none", text: "" };
+    var t = Number(m[0]), max = lim[storage];
     return t > max ? { level: "warn", text: "기준 " + max + "℃ 넘음" } : { level: "ok", text: "기준 " + max + "℃ 이하" };
+  }
+  // 품목 이름으로 보관 방법 짐작: 기관 설정의 '생선·육류로 볼 품목' 글자가 있으면 "meat" (이름에 '냉동'이 있으면 "frozen"), 아니면 ""
+  function guessStorage(name) {
+    var n = String(name || "").replace(/\s+/g, "");
+    if (!n) return "";
+    var hit = splitList(setting("receiving.meatWords")).some(function (w) { w = w.replace(/\s+/g, ""); return w && n.indexOf(w) >= 0; });
+    return hit ? (n.indexOf("냉동") >= 0 ? "frozen" : "meat") : "";
   }
   function orgName() { var o = global.TodayMeal && TodayMeal.org(); return (o && o.name) || ""; }
 
@@ -393,7 +403,7 @@
     setting: setting, programs: programs, program: program, programName: programName, pickProgram: pickProgram,
     template: template, meals: meals, slots: slots, disposeDays: disposeDays, fyStart: fyStart, monthStart: monthStart,
     inWinter: inWinter, target: target, defaultMeal: defaultMeal, orgQuery: orgQuery, paidGroups: paidGroups, staff: staff, healthStatus: healthStatus,
-    signSteps: signSteps, orgName: orgName, units: units, vendors: vendors, inspector: inspector, tempLimits: tempLimits, tempCheck: tempCheck,
+    signSteps: signSteps, orgName: orgName, units: units, vendors: vendors, inspector: inspector, tempLimits: tempLimits, tempCheck: tempCheck, guessStorage: guessStorage,
     deliveryTeamName: function () { return String(setting("dailylog.deliveryTeamName") || "").trim() || "배달 활동"; },
     num: num, pct: pct, maskName: maskName, maskList: maskList, splitList: splitList,
     icon: icon, header: header, toast: toast, armed: armed,

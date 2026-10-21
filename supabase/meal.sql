@@ -227,7 +227,7 @@ create table if not exists public.inspection_items (
   mark          text not null default '',             -- 업체 특이성 글자 (아워홈: A 금지 · B 주의 · C 전처리 · E 친환경 · S 간소화 · P 자사상품)
   pack          text not null default '' check (pack in ('', 'ok', 'bad')),       -- 포장 상태
   quality       text not null default '' check (quality in ('', 'ok', 'bad')),    -- 품질 상태
-  storage       text not null default '' check (storage in ('', 'chilled', 'frozen', 'room')),  -- 보관 방법
+  storage       text not null default '' check (storage in ('', 'chilled', 'meat', 'frozen', 'room')),  -- 보관 방법 (meat: 냉장 생선·육류)
   foreign key (inspection_id, org_id) references public.inspections (id, org_id) on delete cascade
 );
 create index if not exists inspection_items_key_idx on public.inspection_items (org_id, name_key);
@@ -240,6 +240,10 @@ alter table public.inspection_items add column if not exists mark text not null 
 alter table public.inspection_items add column if not exists pack text not null default '';
 alter table public.inspection_items add column if not exists quality text not null default '';
 alter table public.inspection_items add column if not exists storage text not null default '';
+-- 보관 방법에 '냉장 생선·육류'(meat)를 더했어요. 예전 조건을 새 조건으로 바꿔 끼워요.
+alter table public.inspection_items drop constraint if exists inspection_items_storage_check;
+alter table public.inspection_items add constraint inspection_items_storage_check
+  check (storage in ('', 'chilled', 'meat', 'frozen', 'room'));
 
 -- 품목을 '날짜 필요 아님'으로 직접 바꾼 기록 (검수 화면에서 '날짜 필요'를 끈 경우)
 create table if not exists public.item_overrides (

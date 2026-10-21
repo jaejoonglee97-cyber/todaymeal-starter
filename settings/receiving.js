@@ -17,10 +17,14 @@
     cards: [
       {
         title: "배송 온도 기준",
-        help: "품목의 보관 방법(냉장·냉동)을 고르고 온도를 적으면, 기준보다 높을 때 ‘확인 필요’로 표시해요.",
+        help: "품목의 보관 방법(냉장·냉장 생선·육류·냉동)을 고르고 온도를 적으면, 기준보다 높을 때 ‘확인 필요’로 표시해요. 기본값은 단체급식 검수 기준(냉장 10℃, 생선·육류 5℃, 냉동 -18℃)이에요.",
         fields: [
-          { key: "chilledMax", type: "number", label: "냉장 식품", unit: "℃ 이하", min: -10, max: 20, "default": 5 },
-          { key: "frozenMax", type: "number", label: "냉동 식품", unit: "℃ 이하", min: -40, max: 0, "default": -18 }
+          { key: "chilledMax", type: "number", label: "냉장 식품", unit: "℃ 이하", min: -10, max: 20, "default": 10 },
+          { key: "meatMax", type: "number", label: "냉장 생선·육류", unit: "℃ 이하", min: -10, max: 20, "default": 5 },
+          { key: "frozenMax", type: "number", label: "냉동 식품", unit: "℃ 이하", min: -40, max: 0, "default": -18 },
+          { key: "meatWords", type: "textarea", label: "생선·육류로 볼 품목",
+            help: "품목 이름에 이 글자가 들어 있으면 보관 방법을 ‘냉장(생선·육류)’로 먼저 골라 둬요. 이름에 ‘냉동’이 있으면 냉동으로 골라요. 쉼표로 나눠 적어요.",
+            "default": "소고기, 쇠고기, 한우, 우육, 돼지고기, 돈육, 닭, 계육, 오리, 생선, 고등어, 삼치, 갈치, 꽁치, 조기, 동태, 명태, 대구, 연어, 오징어, 낙지, 문어, 주꾸미, 새우, 꽃게, 게살, 조개, 바지락, 홍합, 생굴, 전복" }
         ]
       },
       {
