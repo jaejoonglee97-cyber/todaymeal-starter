@@ -12,7 +12,7 @@ orgs/                     기관 기본 설정 — 기관마다 파일 하나
   default.js              기본 설정 (기관 이름, 사업, 재원)
   example-b.js            예시 기관 B (다른 부분만 적은 예)
 settings/                 화면별 설정 칸 — 화면 담당자마다 파일 하나
-  example-attendance.js   출석·식수 견본
+  attendance.js           출석·식수 (화면별 설정 견본으로 봐도 돼요)
 settings.html/.css/.js    기관 설정 화면 (공통)
 ```
 
@@ -58,7 +58,7 @@ TodayMeal.setting("attendance.closeTime");    // 내 화면 설정 값 (저장�
 
 기관 설정 화면(`settings.html`)은 누구나 자기 화면의 설정 칸을 넣을 수 있습니다. **`settings.js`는 고치지 않고**, 자기 브랜치에서 파일 하나만 만들면 됩니다.
 
-1. `settings/<화면>.js` 파일을 만듭니다. (예: `settings/attendance.js`, 견본: `settings/example-attendance.js`)
+1. `settings/<화면>.js` 파일을 만듭니다. (예·견본: `settings/attendance.js`)
 2. `settings.html` 아래쪽 "화면별 설정" 자리에 `<script src="settings/<화면>.js"></script>` 한 줄을 넣습니다.
 3. 내 화면 HTML에도 같은 파일을 불러오고, 값은 `TodayMeal.setting("<화면>.<칸이름>")`으로 읽습니다. 실무자가 저장한 값이 없으면 `default` 값이 나옵니다.
 
