@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>운영일지 — 오늘한끼</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="meal/meal.css">
+  <link rel="stylesheet" href="meal/print.css">
+  <link rel="stylesheet" href="meal/daily-log.css">
+</head>
+<body>
+  <!-- 상단 메뉴 + 식단·일지 메뉴 (MealUI.boot 가 채워요) -->
+  <div id="app-header"></div>
+
+  <section class="hero-band">
+    <div class="container hero-head">
+      <div>
+        <p class="eyebrow">식단·일지 · <span id="hero-org"></span></p>
+        <h1 class="display-l">운영일지</h1>
+        <p class="hero-desc" id="hero-desc">사업마다 그날 식수와 수행 인력을 적어요. 목표·월계·누계·달성률과 수입금액은 자동으로 계산돼요.</p>
+      </div>
+      <div class="hero-actions" id="hero-actions"></div>
+    </div>
+  </section>
+
+  <main class="container page-main" id="main" tabindex="-1"></main>
+
+  <!-- 공통 뼈대 -->
+  <script src="core/todaymeal.js"></script>
+  <!-- 기관 설정 -->
+  <script src="orgs/default.js"></script>
+  <script src="orgs/example-b.js"></script>
+  <script src="settings/meals.js"></script>
+  <script src="settings/daily-log.js"></script>
+  <script src="settings/receiving.js"></script>
+  <!-- 식단·일지 공통 -->
+  <script src="meal/store.js"></script>
+  <script src="meal/common.js"></script>
+  <script src="meal/forms.js"></script>
+  <script src="meal/sample.js"></script>
+  <!-- 이 화면 -->
+  <script src="meal/log-calc.js"></script>
+  <script src="meal/forms-log.js"></script>
+  <script src="meal/daily-log.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+/* 인쇄 화면 (print.html) — 배치 위주. 색·글꼴은 common.css 변수와 DESIGN.md 글자 표 값만 씁니다.
+ * 종이(.sheet)와 서식 표 모양은 meal/print.css 에 있어요.
+ */
+
+/* ===== 배치 ===== */
+.print-layout { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; }
+.print-preview { padding: var(--space-4); min-width: 0; }
+.print-controls { position: sticky; top: var(--space-4); max-height: calc(100vh - 2 * var(--space-4)); overflow: auto; }
+.preset-row { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.doc-groups { display: grid; gap: var(--space-4); }
+.doc-group legend { margin-bottom: var(--space-2); }
+.doc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.doc-item { display: flex; align-items: flex-start; gap: var(--space-3); min-height: 44px; padding: var(--space-2) var(--space-3); cursor: pointer; }
+.doc-item input { width: 20px; height: 20px; margin: 2px 0 0; flex: 0 0 auto; }
+.doc-text { display: grid; gap: 2px; min-width: 0; }
+.doc-name { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.conds .date-nav .input { flex: 1 1 auto; min-width: 0; }
+.range-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.empty-state, .form-error-card { display: grid; gap: var(--space-2); justify-items: start; max-width: 520px; margin: var(--space-6) auto; padding: var(--space-5); }
+.form-error-card p { margin: 0; }
+
+/* 미리보기 종이 크기 (화면에서만 줄여 보여요. 인쇄는 원래 크기) */
+@media screen {
+  .print-preview .sheet { zoom: .78; }
+}
+@media screen and (max-width: 900px) {
+  .print-layout { grid-template-columns: minmax(0, 1fr); }
+  .print-controls { position: static; max-height: none; overflow: visible; order: -1; }
+  .print-preview .sheet { zoom: .6; }
+}
+@media screen and (max-width: 560px) {
+  .print-preview .sheet { zoom: .42; }
+  .range-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ===== 모양 ===== */
+.doc-item { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.doc-item:has(input:checked) { border-color: var(--ink); background: var(--cream-50); }
+.doc-item input { accent-color: var(--brand); }
+.doc-name { font: 700 15px/22px var(--font-sans); color: var(--ink); }
+.preset[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.print-preview { background: var(--cream-100); }
+.empty-state, .form-error-card { background: var(--surface); border-radius: var(--radius-lg); }
+
+/* ===== 인쇄: 종이만 나가요 ===== */
+@media print {
+  .print-controls, .no-print { display: none !important; }
+  .page-main, .print-layout { display: block; padding: 0; margin: 0; max-width: none; }
+  .print-preview { padding: 0; background: none; box-shadow: none; border-radius: 0; }
+}
