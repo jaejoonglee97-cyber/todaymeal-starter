@@ -1,0 +1,123 @@
+# 기관 설정과 화면 모듈 규칙
+
+오늘한끼는 서울시 무료급식사업을 운영하는 여러 복지관이 함께 쓰는 업무포털입니다. 기관마다 사업 구성, 재원, 팀·결재선, 보고 양식이 다르기 때문에 **기관마다 다른 값은 화면 코드에 쓰지 않고 기관 설정에 모읍니다.** 실무자는 개발자 없이 기관 설정 화면(`settings.html`)에서 값을 정하고, 각 화면은 그 값을 읽어 씁니다.
+
+## 폴더 구조
+
+```
+core/                     공통 뼈대 (모든 화면이 함께 씀 — 공통 담당만 고침)
+  todaymeal.js            기관 설정 등록·선택·읽기 (TodayMeal)
+  xlsx-read.js            올린 엑셀(.xlsx)의 글자·병합 읽기 (XlsxRead)
+orgs/                     기관 기본 설정 — 기관마다 파일 하나
+  default.js              기본 설정 (기관 이름, 사업, 재원)
+  example-b.js            예시 기관 B (다른 부분만 적은 예)
+settings/                 화면별 설정 칸 — 화면 담당자마다 파일 하나
+  example-attendance.js   출석·식수 견본
+settings.html/.css/.js    기관 설정 화면 (공통)
+```
+
+## 기관 설정 화면에서 정하는 것
+
+| 메뉴 | 내용 | 누가 쓰나 |
+|---|---|---|
+| 기관 정보 | 기관명, 자치구, 기관장, 주소·전화, 회계연도 시작 월 | 모든 화면·보고서 |
+| 조직·결재선 | 팀 목록, 팀마다 결재선 여러 개(칸 직위·결재자·순서) | 보고서 결재란 |
+| 사업 | 경로식당·도시락·치료식·밑반찬·대체식 운영 여부, 보고서에 쓸 이름, 정원, 운영 요일, 1식 단가 | 모든 화면 |
+| 재원·지출 종류 | 쓰는 재원과 보고서 이름, 지출 종류 목록 | 예산·보고 등 |
+| 보고 주기 | 보고서마다 주기·마감일·알림 | 알림, 보고 |
+| 보고 양식 | 기관 엑셀 양식 올리기 → 칸마다 값 연결 → 표 영역 → 서식·거르기 → 미리보기 | 보고서 내보내기 |
+| 권한·기록 | 직원 팀·권한, 바뀐 기록 | 전체 |
+| 화면별 설정 | 각 화면 담당자가 `settings/<화면>.js`로 넣은 칸 | 그 화면 |
+
+## 화면에서 기관 설정 읽기
+
+화면은 아래 순서로 불러옵니다.
+
+```html
+<script src="core/todaymeal.js"></script>
+<script src="orgs/default.js"></script>
+<script src="settings/내화면.js"></script>   <!-- 내 화면 설정 칸이 있으면 -->
+<script src="내화면.js"></script>
+```
+
+```js
+var org = TodayMeal.org();                    // 기관명, 사업(programs), 재원(funds) — 기관 설정 화면에서 바꾼 값이 반영됨
+org.programs.forEach(function (p) { ... });   // { key: "dining", name: "경로식당" } (name 은 보고서에 쓸 이름)
+TodayMeal.setting("attendance.closeTime");    // 내 화면 설정 값 (저장한 값이 없으면 기본값)
+```
+
+## 화면 모듈을 만들 때 지킬 것
+
+1. 기관 이름, 사업·재원 목록, 팀·결재선, 기준 시각·일수, 목록, 보고 양식처럼 **기관마다 다를 수 있는 값은 코드에 직접 쓰지 않습니다.** 공통 값은 `TodayMeal.org()`, 내 화면 값은 `TodayMeal.setting()`에서 읽습니다.
+2. 새 값이 필요하면 먼저 "이 값은 기관 설정으로 만들까요?"를 팀과 이야기하고, 내 화면 값이면 아래처럼 `settings/<화면>.js`에 칸을 만듭니다.
+3. 영문 약속어(사업: `dining` 경로식당, `lunchbox` 도시락, `therapeutic` 치료식, `sidedish` 밑반찬, `substitute` 대체식 / 재원: `city` 시보조금, `district` 구보조금, `self` 자부담)는 모든 기관이 똑같이 씁니다. 화면에 보이는 이름만 기관마다 바뀝니다.
+4. 저장 키에는 기관 id를 붙입니다. 예) `todaymeal.attendance.v1.seoul-a`
+5. `core/`와 `settings.js`는 공통 담당만 고칩니다. 고칠 일이 있으면 공통 담당에게 요청합니다.
+
+## 기관 설정에 내 화면 설정 넣기
+
+기관 설정 화면(`settings.html`)은 누구나 자기 화면의 설정 칸을 넣을 수 있습니다. **`settings.js`는 고치지 않고**, 자기 브랜치에서 파일 하나만 만들면 됩니다.
+
+1. `settings/<화면>.js` 파일을 만듭니다. (예: `settings/attendance.js`, 견본: `settings/example-attendance.js`)
+2. `settings.html` 아래쪽 "화면별 설정" 자리에 `<script src="settings/<화면>.js"></script>` 한 줄을 넣습니다.
+3. 내 화면 HTML에도 같은 파일을 불러오고, 값은 `TodayMeal.setting("<화면>.<칸이름>")`으로 읽습니다. 실무자가 저장한 값이 없으면 `default` 값이 나옵니다.
+
+```js
+TodayMeal.registerSettings({
+  key: "attendance",              // 화면 약속어 (영문)
+  name: "출석·식수",               // 기관 설정 왼쪽 메뉴에 보일 이름
+  desc: "출석 체크와 식수 집계 기준을 정해요.",
+  owner: "출석·식수 담당",          // 누가 만든 설정인지
+  order: 30,                       // 메뉴 순서 (작을수록 위)
+  cards: [
+    { title: "출석 체크", help: "카드 설명(생략 가능)", fields: [
+      { key: "closeTime", type: "time", label: "출석 체크 마감 시각", "default": "11:30" },
+      { key: "absentAlert", type: "number", label: "연속 결석 알림", unit: "일", min: 1, "default": 3 },
+      { key: "limits", type: "list", label: "사업별 하루 식수 상한", addLabel: "사업 추가 +",
+        fields: [
+          { key: "program", type: "select", label: "사업", options: "programs" },
+          { key: "limit", type: "number", label: "하루 최대", unit: "식" }
+        ], "default": [] }
+    ] }
+  ]
+});
+```
+
+| 칸 종류 (`type`) | 모양 | 더 적을 수 있는 것 |
+|---|---|---|
+| `text` (기본) | 글자 입력 | `placeholder` |
+| `number` | 숫자 입력 | `unit`(단위 글자), `min`, `max` |
+| `time` | 시각 고르기 | |
+| `textarea` | 여러 줄 글 | |
+| `select` | 목록에서 하나 고르기 | `options`, `empty`(비워 둘 때 글자) |
+| `radio` | 동그라미 중 하나 고르기 | `options` |
+| `checkbox` | 켜기·끄기 | |
+| `days` | 요일 고르기 (월=0 … 일=6) | |
+| `list` | 줄을 더하고 빼는 표 | `fields`(줄 안의 칸들), `addLabel` |
+
+- 모든 칸에 `key`, `label`, `"default"`, `help`(설명)를 적을 수 있습니다.
+- `options`는 `["가", "나"]`, `[["값", "보일 글자"], ...]`, 또는 기관 설정에서 가져오는 이름 `"programs"`(운영 사업) `"funds"`(재원) `"teams"`(팀) `"staff"`(직원) 중 하나를 씁니다.
+- 기관 공통 값(기관명, 사업, 재원, 팀·결재선)은 다시 만들지 말고 `TodayMeal.org()`나 `options: "programs"`처럼 가져다 씁니다.
+- 지금은 미리보기라서 설정이 그 브라우저에만 저장됩니다. 공용 저장소가 정해지면 `core/todaymeal.js`의 저장·읽기 부분만 바뀌고, 각자 만든 `settings/<화면>.js`는 그대로 씁니다.
+
+## 기관 기본 설정 파일 (`orgs/`)
+
+기관 설정 화면에서 아직 아무것도 저장하지 않았을 때 쓰는 기본값입니다.
+
+```js
+TodayMeal.registerOrg({
+  id: "seoul-a",            // 영문 kebab-case
+  "extends": "default",     // 기본 설정을 이어받고 다른 부분만 적음
+  name: "○○노인복지관",
+  programs: [ { key: "dining", name: "경로식당" }, { key: "lunchbox", name: "도시락" } ]
+});
+```
+
+- 객체는 깊게 합치고, 배열(`programs` 등)은 통째로 바꿉니다. 값에 `null`을 넣으면 그 항목을 지웁니다.
+- 기관 고르기: 주소에 `?org=seoul-a`를 붙이거나, 마지막으로 고른 기관이 그 브라우저에 기억됩니다.
+
+## 아직 안 되는 것 (미리보기 단계)
+
+- **공용 저장소**: 지금 설정은 그 브라우저에만 저장됩니다. 같은 기관 직원이 함께 쓰려면 공용 저장소(예: Google 스프레드시트)가 필요하고, 정해지면 `core/todaymeal.js`의 저장·읽기 부분만 바뀝니다.
+- **채운 엑셀 내려받기**: 보고 양식은 채운 모습을 화면에서 미리 보는 데까지 됩니다. 원본 서식을 지키며 값을 채워 저장하는 기능은 다음 단계입니다.
+- 한글(.hwp)·예전 엑셀(.xls) 양식은 아직 올릴 수 없습니다.
