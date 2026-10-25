@@ -130,6 +130,21 @@
   .doc td.l { text-align: left; }
   .doc .empty { margin: 8mm 0; text-align: center; }
 
+  /* 대시보드 숫자 칸 4개 + 인쇄 버튼 한 줄 (좁아지면 버튼이 아래로, 칸은 2줄·1줄로 쌓임) */
+  .stat-row { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: var(--space-4); align-items: center; }
+  #statGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
+  .dash-print-btn { width: 100%; min-height: 100px; padding: var(--space-4); border: 0; cursor: pointer; text-align: left;
+    display: flex; flex-direction: column; justify-content: center; gap: var(--space-1); font-family: var(--font-sans); }
+  .dash-print-btn .label { font: 600 12px/16px var(--font-sans); }
+  .dash-print-btn .action { display: flex; align-items: center; gap: var(--space-2); font: 700 17px/24px var(--font-sans); white-space: nowrap; }
+  .dash-print-btn svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  @media (max-width: 1000px) {
+    .stat-row { grid-template-columns: 1fr; }
+    #statGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dash-print-btn { min-height: 64px; }
+  }
+  @media (max-width: 600px) { #statGrid { grid-template-columns: 1fr; } }
+
   /* 인쇄할 때만 보이는 종이. 대시보드와 배달 배정·현황의 인쇄 버튼이 이 안에 배달 목록을 채운 뒤 인쇄합니다. */
   #printSheet { display: none; }
   @media print {
@@ -186,11 +201,13 @@
 
   <!-- 대시보드 -->
   <section class="tab-panel active" id="tab-dashboard">
-    <div class="print-bar" style="justify-content:flex-end;align-items:center;">
-      <span class="caption-text" id="dashPrintNote" style="color:var(--ink-muted);"></span>
-      <button type="button" class="btn btn-line" id="dashPrintBtn">배달 목록 인쇄하기</button>
+    <div class="stat-row section-gap">
+      <div id="statGrid"></div>
+      <button type="button" class="card-purple dash-print-btn" id="dashPrintBtn">
+        <span class="label" id="dashPrintNote"></span>
+        <span class="action"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>인쇄하기</span>
+      </button>
     </div>
-    <div class="grid-auto section-gap" id="statGrid"></div>
 
     <div class="card section-gap">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:var(--space-2);">
