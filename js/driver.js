@@ -7,6 +7,8 @@
   // 이용자 표의 기관 id — 배달 요일(이용자 화면 운영 요일)을 읽을 때 씁니다.
   const ORG = (() => { try { return (window.TodayMeal && TodayMeal.org().id) || "default"; } catch (e) { return "default"; } })();
   const PIN_KEY = "smp08_driver_pin";
+  // 이용자 이름은 기본으로 "김○○ 님"처럼 가리고, "이름 전체 보기"를 누를 때만 다 보여 줍니다.
+  let showFull = false;
 
   function todayStr() {
     const d = new Date();
@@ -16,6 +18,11 @@
     return String(str || "").replace(/[&<>"']/g, c => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
     }[c]));
+  }
+
+  function displayName(name) {
+    const trimmed = (name || "").trim();
+    return showFull ? trimmed + " 님" : (trimmed ? trimmed[0] + "○○ 님" : "");
   }
 
   // lunch: 도시락, side: 밑반찬. 배달 요일은 이용자 화면 설정의 운영 요일을 읽어 applyServiceDays()로 채웁니다.
@@ -130,6 +137,14 @@
     if (ok) boot();
   });
 
+  const revealToggle = document.getElementById("revealToggle");
+  revealToggle.addEventListener("click", () => {
+    showFull = !showFull;
+    revealToggle.textContent = showFull ? "이름 가리기" : "이름 전체 보기";
+    renderAssignment();
+    renderMap();
+  });
+
   document.getElementById("refreshBtn").addEventListener("click", async () => {
     const { data, error } = await sb.rpc("driver_get_assignments", { p_pin: currentPin });
     if (error) { alert("새로고침하지 못했어요: " + error.message); return; }
@@ -226,7 +241,7 @@
     const targetList = [].concat(...targetCrews().map(listFor)).filter(r => r.lat != null && r.lng != null);
     targetList.forEach(r => {
       const label = (r.name || "").slice(0, 1) || "?";
-      addPin(r.lat, r.lng, label, "is-assigned", r.name + " 님");
+      addPin(r.lat, r.lng, label, "is-assigned", displayName(r.name));
       points.push([r.lat, r.lng]);
     });
 
@@ -282,7 +297,7 @@
         const row = document.createElement("div");
         row.className = "delivery-row";
         row.innerHTML =
-          '<div class="info"><div><strong>' + escapeHtml(r.name) + ' 님</strong> ' + serviceChip(r) + '</div>' +
+          '<div class="info"><div><strong>' + escapeHtml(displayName(r.name)) + '</strong> ' + serviceChip(r) + '</div>' +
           '<div class="addr">' + escapeHtml(r.area) + ' · ' + escapeHtml(r.address) + '</div>' +
           (r.phone ? '<div class="addr">' + escapeHtml(r.phone) + '</div>' : '') +
           (r.note ? '<div class="note">' + escapeHtml(r.note) + '</div>' : '') + '</div>' +
