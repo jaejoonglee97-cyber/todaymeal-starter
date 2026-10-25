@@ -54,11 +54,30 @@
   }
 
   // ---------- 서비스 구분 ----------
-  // lunch: 도시락 주5회(월~금), side: 밑반찬 주2회(월·목)
+  // lunch: 도시락, side: 밑반찬. 배달 요일은 이용자 화면 설정의 운영 요일을 읽어 applyServiceDays()로 채웁니다.
   const SERVICES = {
-    lunch: { label: "도시락", days: [1, 2, 3, 4, 5], dayText: "월~금", chip: "chip-lunch" },
-    side:  { label: "밑반찬", days: [1, 4],          dayText: "월·목", chip: "chip-side" }
+    lunch: { label: "도시락", days: [], dayText: "", chip: "chip-lunch" },
+    side:  { label: "밑반찬", days: [], dayText: "", chip: "chip-side" }
   };
+  function applyServiceDays(days) {
+    Object.keys(SERVICES).forEach(k => {
+      SERVICES[k].days = days[k];
+      SERVICES[k].dayText = window.DeliveryDays.text(days[k]);
+    });
+  }
+  applyServiceDays(window.DeliveryDays.DEFAULT);
+  function serviceDaysNote() {
+    return "도시락은 " + SERVICES.lunch.dayText + ", 밑반찬은 " + SERVICES.side.dayText + "에 배달해요.";
+  }
+  // 서비스 구분 고르기 칸의 요일 글자도 맞춥니다.
+  function fillServiceOptions() {
+    ["recipientFilterService", "assignService"].forEach(id => {
+      document.querySelectorAll("#" + id + " option[value]").forEach(o => {
+        const s = SERVICES[o.value];
+        if (s) o.textContent = s.label + " (" + s.dayText + ")";
+      });
+    });
+  }
   const DAY_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
   function serviceOf(r) { return SERVICES[r.service] ? r.service : "lunch"; }
   function serviceChip(r) {
@@ -208,7 +227,9 @@
   async function boot() {
     const loadingBanner = document.getElementById("loadingBanner");
     loadingBanner.hidden = false;
-    await syncFromMembers();
+    const [days] = await Promise.all([window.DeliveryDays.load(sb, ORG), syncFromMembers()]);
+    applyServiceDays(days);
+    fillServiceOptions();
     await Promise.all([loadDrivers(), loadCrews(), loadRecipients(), loadSettings()]);
     rebuildMembers();
     loadingBanner.hidden = true;
@@ -1213,7 +1234,7 @@
     document.getElementById("assignTodayNote").innerHTML =
       "오늘(" + DAY_NAMES[new Date().getDay()] + ") 배달: " + escapeHtml(todayKinds.length ? todayKinds.join(" · ") : "없음") +
       " " + (team === "A" || team === "B" ? teamTag(team) : "") + " " + escapeHtml(teamText(today)) +
-      " — 도시락은 월~금, 밑반찬은 월·목에 배달해요.";
+      " — " + serviceDaysNote();
 
     if (!crews.length) {
       body.innerHTML = '<p class="caption-text" style="color:var(--ink-muted);">먼저 근무 조 편성 화면에서 2인 1조를 만들어 주세요.</p>';
@@ -1295,8 +1316,8 @@
 
     document.getElementById("statGrid").innerHTML =
       statCard("전체 대상자", total + "명") +
-      statCard("도시락 (주5회, 월~금)", lunchTotal + "명") +
-      statCard("밑반찬 (주2회, 월·목)", sideTotal + "명") +
+      statCard("도시락 (" + SERVICES.lunch.dayText + ")", lunchTotal + "명") +
+      statCard("밑반찬 (" + SERVICES.side.dayText + ")", sideTotal + "명") +
       statCard(label + " 근무 조", team === null ? "주말" : Shift.teamLabel(team)) +
       statCard(label + " 배달 대상", dateTargets.length + "명") +
       statCard("배달원 · 2인 1조", drivers.length + "명 · " + crews.length + "개") +

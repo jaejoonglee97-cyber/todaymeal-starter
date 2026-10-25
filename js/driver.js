@@ -1,7 +1,11 @@
 (function () {
   "use strict";
 
-  const sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+  // Supabase 연결 정보는 다른 화면과 같이 config.js(window.ONUL_CONFIG)에서 읽습니다.
+  const cfg = (window.ONUL_CONFIG && window.ONUL_CONFIG.supabase) || {};
+  const sb = window.supabase.createClient(cfg.url, cfg.anonKey);
+  // 이용자 표의 기관 id — 배달 요일(이용자 화면 운영 요일)을 읽을 때 씁니다.
+  const ORG = (() => { try { return (window.TodayMeal && TodayMeal.org().id) || "default"; } catch (e) { return "default"; } })();
   const PIN_KEY = "smp08_driver_pin";
 
   function todayStr() {
@@ -14,11 +18,21 @@
     }[c]));
   }
 
-  // lunch: 도시락 주5회(월~금), side: 밑반찬 주2회(월·목)
+  // lunch: 도시락, side: 밑반찬. 배달 요일은 이용자 화면 설정의 운영 요일을 읽어 applyServiceDays()로 채웁니다.
   const SERVICES = {
-    lunch: { label: "도시락", days: [1, 2, 3, 4, 5], dayText: "월~금", chip: "chip-lunch" },
-    side:  { label: "밑반찬", days: [1, 4],          dayText: "월·목", chip: "chip-side" }
+    lunch: { label: "도시락", days: [], dayText: "", chip: "chip-lunch" },
+    side:  { label: "밑반찬", days: [], dayText: "", chip: "chip-side" }
   };
+  function applyServiceDays(days) {
+    Object.keys(SERVICES).forEach(k => {
+      SERVICES[k].days = days[k];
+      SERVICES[k].dayText = window.DeliveryDays.text(days[k]);
+    });
+  }
+  applyServiceDays(window.DeliveryDays.DEFAULT);
+  function serviceDaysNote() {
+    return "도시락은 " + SERVICES.lunch.dayText + ", 밑반찬은 " + SERVICES.side.dayText + "에 배달해요.";
+  }
   const DAY_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
   function serviceOf(r) { return SERVICES[r.service] ? r.service : "lunch"; }
   function serviceChip(r) {
@@ -65,7 +79,11 @@
   let currentPin = "";
 
   async function tryEnter(pin) {
-    const { data, error } = await sb.rpc("driver_get_assignments", { p_pin: pin });
+    const [{ data, error }, days] = await Promise.all([
+      sb.rpc("driver_get_assignments", { p_pin: pin }),
+      window.DeliveryDays.load(sb, ORG)
+    ]);
+    applyServiceDays(days);
     if (error) {
       pinError.textContent = "PIN이 올바르지 않아요.";
       sessionStorage.removeItem(PIN_KEY);
@@ -155,7 +173,7 @@
     document.getElementById("todayNote").textContent =
       "오늘(" + DAY_NAMES[todayDay] + ") 배달: " + (team === "off" ? "없음 (근무표상 휴일)" : todayKinds.length ? todayKinds.join(" · ") : "없음 (주말)") +
       (team === "A" || team === "B" ? " · " + team + "조 출근" : team === "" ? " · 근무 조 미정" : "") +
-      " — 도시락은 월~금, 밑반찬은 월·목에 배달해요.";
+      " — " + serviceDaysNote();
 
     renderAssignment();
     renderMap();
