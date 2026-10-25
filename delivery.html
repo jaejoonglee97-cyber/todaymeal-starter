@@ -130,15 +130,13 @@
   .doc td.l { text-align: left; }
   .doc .empty { margin: 8mm 0; text-align: center; }
 
+  /* 인쇄할 때만 보이는 종이. 대시보드와 배달 배정·현황의 인쇄 버튼이 이 안에 배달 목록을 채운 뒤 인쇄합니다. */
+  #printSheet { display: none; }
   @media print {
     @page { size: A4; margin: 12mm; }
     body { background: var(--surface); }
-    body > *:not(main), main > *:not(#tab-assignment), #tab-assignment > *:not(#assignCard),
-    #assignCard > *:not(#printPreview), #printPreview > *:not(.paper-wrap) { display: none !important; }
-    main, .container { padding: 0; max-width: none; }
-    #assignCard { box-shadow: none; padding: 0; background: transparent; }
-    .paper-wrap { padding: 0; margin: 0; background: transparent; overflow: visible; }
-    .paper { box-shadow: none; margin: 0; padding: 0; width: auto; min-height: 0; }
+    body > *:not(#printSheet) { display: none !important; }
+    #printSheet { display: block; }
     .doc thead { display: table-header-group; }
     .doc tr { page-break-inside: avoid; }
   }
@@ -188,6 +186,10 @@
 
   <!-- 대시보드 -->
   <section class="tab-panel active" id="tab-dashboard">
+    <div class="print-bar" style="justify-content:flex-end;align-items:center;">
+      <span class="caption-text" id="dashPrintNote" style="color:var(--ink-muted);"></span>
+      <button type="button" class="btn btn-line" id="dashPrintBtn">배달 목록 인쇄하기</button>
+    </div>
     <div class="grid-auto section-gap" id="statGrid"></div>
 
     <div class="card section-gap">
@@ -492,6 +494,8 @@
   </section>
 
 </main>
+
+<div id="printSheet"></div>
 
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>

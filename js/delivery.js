@@ -1188,8 +1188,7 @@
   const printPreview = document.getElementById("printPreview");
   printDate.value = todayStr();
 
-  function renderPrintPreview() {
-    const date = printDate.value || todayStr();
+  function buildPrintHtml(date) {
     const d = new Date(date + "T00:00:00");
     const dateText = d.getFullYear() + "년 " + (d.getMonth() + 1) + "월 " + d.getDate() + "일(" + DAY_NAMES[d.getDay()] + ")";
     let orgName = "";
@@ -1225,7 +1224,14 @@
       if (rest.length) html += '<h2>담당 조 없음 (미배정·교대 짝 없음) · ' + rest.length + '명</h2>' + table(rest);
       html += '</div>';
     }
-    document.getElementById("printPaper").innerHTML = html;
+    return html;
+  }
+  function renderPrintPreview() {
+    document.getElementById("printPaper").innerHTML = buildPrintHtml(printDate.value || todayStr());
+  }
+  function printList(date) {
+    document.getElementById("printSheet").innerHTML = buildPrintHtml(date);
+    window.print();
   }
 
   document.getElementById("printPreviewBtn").addEventListener("click", () => {
@@ -1235,7 +1241,9 @@
   });
   printDate.addEventListener("change", () => { if (!printPreview.hidden) renderPrintPreview(); });
   document.getElementById("printCloseBtn").addEventListener("click", () => { printPreview.hidden = true; });
-  document.getElementById("printBtn").addEventListener("click", () => window.print());
+  document.getElementById("printBtn").addEventListener("click", () => printList(printDate.value || todayStr()));
+  // 대시보드: 달력에서 고른 날짜의 배달 목록을 바로 인쇄합니다.
+  document.getElementById("dashPrintBtn").addEventListener("click", () => printList(selectedDate));
 
   async function assignFromRow(recipientId, crewId) {
     const r = recipients.find(x => x.id === recipientId);
@@ -1328,14 +1336,11 @@
   }
 
   // ---------- 대시보드 ----------
-  function statCard(label, value, variant, sub) {
-    // 색 카드도 .card의 안쪽 여백을 함께 씁니다.
-    const cls = variant === "yellow" ? "card card-yellow" : variant === "purple" ? "card card-purple" : "card";
-    const capColor = (variant === "yellow" || variant === "purple") ? "inherit" : "var(--ink-muted)";
-    return '<div class="' + cls + '">' +
-      '<p style="margin:0 0 4px;font:600 12px/16px var(--font-sans);color:' + capColor + ';">' + label + '</p>' +
+  function statCard(label, value, sub) {
+    return '<div class="card">' +
+      '<p style="margin:0 0 4px;font:600 12px/16px var(--font-sans);color:var(--ink-muted);">' + label + '</p>' +
       '<p class="display-m" style="margin:0;">' + value + '</p>' +
-      (sub ? '<p class="caption-text" style="margin:4px 0 0;color:' + capColor + ';">' + sub + '</p>' : '') +
+      (sub ? '<p class="caption-text" style="margin:4px 0 0;color:var(--ink-muted);">' + sub + '</p>' : '') +
       '</div>';
   }
 
@@ -1343,30 +1348,26 @@
     const total = recipients.length;
     const lunchTotal = recipients.filter(r => serviceOf(r) === "lunch").length;
     const sideTotal = total - lunchTotal;
-    const unassigned = recipients.filter(r => !crewById(r.crewId)).length;
 
     const dateLog = await loadLogForDate(selectedDate);
     const dateTargets = recipients.filter(r => isScheduledOn(r, selectedDate));
-    const delivered = dateTargets.filter(r => dateLog[r.id] && dateLog[r.id].delivered).length;
-    const rate = dateTargets.length ? Math.round((delivered / dateTargets.length) * 100) : 0;
     const label = dayLabel(selectedDate);
     const team = Shift.teamOnDate(selectedDate);
 
     const dateLunch = dateTargets.filter(r => serviceOf(r) === "lunch").length;
     const working = team === "A" || team === "B" ? drivers.filter(d => d.team === team) : [];
+    document.getElementById("dashPrintNote").textContent = label + " 배달 목록";
     const workingCrews = team === "A" || team === "B" ? crewsOnDate(selectedDate).length : 0;
 
     document.getElementById("statGrid").innerHTML =
-      statCard("배달 대상 인원", total + "명", "",
+      statCard("배달 대상 인원", total + "명",
         "도시락 " + lunchTotal + "명 (" + SERVICES.lunch.dayText + ") · 밑반찬 " + sideTotal + "명 (" + SERVICES.side.dayText + ")") +
-      statCard(label + " 배달 대상", dateTargets.length + "명", "",
+      statCard(label + " 배달 대상", dateTargets.length + "명",
         dateTargets.length ? "도시락 " + dateLunch + "명 · 밑반찬 " + (dateTargets.length - dateLunch) + "명" : escapeHtml(teamText(selectedDate))) +
       // 배달 중단 인원은 나중에 상담 탭 자료와 연결합니다. 지금은 칸만 둡니다.
-      statCard("배달 중단 인원", "-", "", "상담 탭과 연결 예정") +
-      statCard(label + " 근무 조 · 인원", team === null ? "주말" : working.length ? team + "조 · " + working.length + "명" : Shift.teamLabel(team), "",
-        working.length ? "2인 1조 " + workingCrews + "개 · 배달원 전체 " + drivers.length + "명" : "배달원 전체 " + drivers.length + "명") +
-      statCard("미배정 인원", unassigned + "명", "yellow") +
-      statCard(label + " 배달 완료율", dateTargets.length ? rate + "%" : "배달 없음", "purple");
+      statCard("배달 중단 인원", "-", "상담 탭과 연결 예정") +
+      statCard(label + " 근무 조 · 인원", team === null ? "주말" : working.length ? team + "조 · " + working.length + "명" : Shift.teamLabel(team),
+        working.length ? "2인 1조 " + workingCrews + "개 · 배달원 전체 " + drivers.length + "명" : "배달원 전체 " + drivers.length + "명");
 
     document.getElementById("todayLabel").textContent = todayStr() + " 기준";
     document.getElementById("dashDriverTitle").textContent = "2인 1조별 " + label + " 진행 상황";
