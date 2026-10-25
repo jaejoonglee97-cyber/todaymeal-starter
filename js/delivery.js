@@ -12,7 +12,6 @@
   let settingsMap = {};   // settings 표 (근무표 "shift_2026-10", "shift_target", "crew_capacity" 등)
   let kakaoKey = "";
   let originLatLng = null;
-  let booted = false;
 
   const DEFAULT_CAPACITY = 6;
 
@@ -118,41 +117,6 @@
   }
 
   // ============================================================
-  // 로그인
-  // ============================================================
-  const loginScreen = document.getElementById("loginScreen");
-  const appRoot = document.getElementById("appRoot");
-  const loginForm = document.getElementById("loginForm");
-  const loginError = document.getElementById("loginError");
-  const loadingBanner = document.getElementById("loadingBanner");
-
-  loginForm.addEventListener("submit", async e => {
-    e.preventDefault();
-    loginError.textContent = "";
-    const email = document.getElementById("loginEmail").value.trim();
-    const password = document.getElementById("loginPassword").value;
-    const { error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) loginError.textContent = "로그인에 실패했어요: " + error.message;
-  });
-
-  document.getElementById("logoutBtn").addEventListener("click", async () => {
-    await sb.auth.signOut();
-  });
-
-  sb.auth.onAuthStateChange((_event, session) => {
-    if (session) {
-      loginScreen.hidden = true;
-      appRoot.hidden = false;
-      document.getElementById("accountEmail").textContent = session.user.email || "";
-      boot();
-    } else {
-      loginScreen.hidden = false;
-      appRoot.hidden = true;
-      booted = false;
-    }
-  });
-
-  // ============================================================
   // 데이터 불러오기 (Supabase)
   // ============================================================
   async function loadDrivers() {
@@ -200,8 +164,7 @@
   }
 
   async function boot() {
-    if (booted) { renderAll(); return; }
-    booted = true;
+    const loadingBanner = document.getElementById("loadingBanner");
     loadingBanner.hidden = false;
     await Promise.all([loadDrivers(), loadCrews(), loadRecipients(), loadSettings()]);
     rebuildMembers();
@@ -409,7 +372,7 @@
     kakaoKey = kakaoKeyInput.value.trim();
     const { error } = await sb.from("settings").upsert({ key: "kakao_key", value: { key: kakaoKey } });
     if (error) { alert("키를 저장하지 못했어요: " + error.message); return; }
-    alert("카카오 API 키를 저장했어요. (로그인한 직원 모두가 같은 키를 씁니다)");
+    alert("카카오 API 키를 저장했어요. (이 화면을 여는 직원 모두가 같은 키를 씁니다)");
   });
 
   async function kakaoGeocode(address, key) {
@@ -1483,5 +1446,7 @@
     renderCalendar();
     renderDashboard();
   });
+
+  boot();
 
 })();
