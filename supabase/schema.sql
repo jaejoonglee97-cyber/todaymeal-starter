@@ -108,6 +108,11 @@ alter table drivers add constraint drivers_team_check check (team in ('', 'A', '
 create index if not exists drivers_crew_id_idx on drivers(crew_id);
 create index if not exists recipients_crew_id_idx on recipients(crew_id);
 
+-- 대상자는 이용자 화면(member_users)에서 불러옵니다. 서비스가 도시락·밑반찬이고 상태가 '이용'인 분만
+-- 배달 화면이 열릴 때 회원번호(member_no)로 이어 붙이고, 이름·주소·연락처·서비스·구역(관할동)을 맞춥니다.
+alter table recipients add column if not exists member_no text;
+create unique index if not exists recipients_member_no_idx on recipients(member_no);
+
 -- ----------------------------------------------------------------------------
 -- 4. 설정값 (카카오 API 키, 복지관 출발지 좌표, 배달원 공유 PIN, 근무표)
 -- ----------------------------------------------------------------------------

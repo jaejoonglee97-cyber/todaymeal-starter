@@ -1,7 +1,11 @@
 (function () {
   "use strict";
 
-  const sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+  // Supabase 연결 정보는 다른 화면과 같이 config.js(window.ONUL_CONFIG)에서 읽습니다.
+  const cfg = (window.ONUL_CONFIG && window.ONUL_CONFIG.supabase) || {};
+  const sb = window.supabase.createClient(cfg.url, cfg.anonKey);
+  // 이용자 표(member_users)의 기관 id — users-db.js와 같은 방식으로 정합니다.
+  const ORG = (() => { try { return (window.TodayMeal && TodayMeal.org().id) || "default"; } catch (e) { return "default"; } })();
   const Shift = window.DeliveryShift;
 
   let showFull = false;
@@ -38,7 +42,7 @@
     return {
       id: row.id, name: row.name, area: row.area, address: row.address,
       phone: row.phone || "", service: row.service, note: row.note || "",
-      crewId: row.crew_id || "", lat: row.lat, lng: row.lng
+      crewId: row.crew_id || "", lat: row.lat, lng: row.lng, memberNo: row.member_no || ""
     };
   }
   function rowToCrew(row) {
@@ -77,10 +81,6 @@
     const d = new Date(dateStr + "T00:00:00");
     const dow = DAY_NAMES[d.getDay()];
     return dateStr === todayStr() ? "오늘(" + dow + ")" : (d.getMonth() + 1) + "월 " + d.getDate() + "일(" + dow + ")";
-  }
-  function parseService(text) {
-    const t = String(text || "").trim();
-    return /반찬/.test(t) ? "side" : "lunch";
   }
   function teamTag(team) {
     return team === "A" || team === "B"
@@ -129,6 +129,47 @@
     if (error) { alert("2인 1조 목록을 불러오지 못했어요: " + error.message); return; }
     crews = (data || []).map(rowToCrew);
   }
+  // ---------- 이용자 화면 → 배달 대상자 맞추기 ----------
+  // 이용자 표에서 서비스가 도시락·밑반찬이고 상태가 '이용'인 분이 배달 대상자입니다.
+  // 이름·주소·연락처·서비스·구역(관할동)은 이용자 표를 따르고, 담당 2인 1조·특이사항·좌표는 배달 화면 것을 지킵니다.
+  // 이용자 화면에서 종결되거나 경로식당으로 바뀐 분은 배달 대상자에서 빠집니다.
+  const MEMBER_SERVICE = { lunchbox: "lunch", sidedish: "side" };
+  async function syncFromMembers() {
+    const { data: members, error } = await sb.from("member_users")
+      .select("member_no, name, address, phone, dong, service")
+      .eq("org_id", ORG).eq("status", "이용").in("service", Object.keys(MEMBER_SERVICE));
+    if (error) { alert("이용자 화면의 대상자를 불러오지 못했어요: " + error.message); return; }
+    const { data: current, error: cErr } = await sb.from("recipients").select("id, member_no, name, area, address, phone, service");
+    if (cErr) return;
+
+    const byNo = {};
+    (current || []).forEach(r => { if (r.member_no) byNo[r.member_no] = r; });
+    const activeNos = new Set();
+    const inserts = [];
+    const updates = [];
+    (members || []).forEach(m => {
+      activeNos.add(m.member_no);
+      const row = {
+        name: m.name, area: m.dong || "", address: m.address || "",
+        phone: m.phone || "", service: MEMBER_SERVICE[m.service]
+      };
+      const r = byNo[m.member_no];
+      if (!r) { inserts.push({ ...row, member_no: m.member_no }); return; }
+      if (Object.keys(row).every(k => (r[k] || "") === row[k])) return;
+      // 주소가 바뀌면 지도 좌표를 다시 연결해야 해요.
+      if (r.area !== row.area || r.address !== row.address) { row.lat = null; row.lng = null; }
+      updates.push({ id: r.id, row });
+    });
+    const removeIds = (current || []).filter(r => r.member_no && !activeNos.has(r.member_no)).map(r => r.id);
+
+    const results = [];
+    if (inserts.length) results.push(await sb.from("recipients").insert(inserts));
+    results.push(...await Promise.all(updates.map(u => sb.from("recipients").update(u.row).eq("id", u.id))));
+    if (removeIds.length) results.push(await sb.from("recipients").delete().in("id", removeIds));
+    const failed = results.find(r => r.error);
+    if (failed) alert("배달 대상자를 이용자 화면과 맞추지 못했어요: " + failed.error.message);
+  }
+
   async function loadRecipients() {
     const { data, error } = await sb.from("recipients").select("*").order("name");
     if (error) { alert("대상자 목록을 불러오지 못했어요: " + error.message); return; }
@@ -157,6 +198,7 @@
     return map;
   }
   async function reloadAll() {
+    await syncFromMembers();
     await Promise.all([loadDrivers(), loadCrews(), loadRecipients()]);
     rebuildMembers();
     renderAll();
@@ -166,6 +208,7 @@
   async function boot() {
     const loadingBanner = document.getElementById("loadingBanner");
     loadingBanner.hidden = false;
+    await syncFromMembers();
     await Promise.all([loadDrivers(), loadCrews(), loadRecipients(), loadSettings()]);
     rebuildMembers();
     loadingBanner.hidden = true;
@@ -280,8 +323,7 @@
   }
 
   // ---------- 샘플 데이터 (수동으로 눌러야만 들어갑니다 · 모두 가상 정보) ----------
-  // 배달원 60명 = 2인 1조 30개(A조 15개 · B조 15개). 대상자 180명 = 30개 조 × 6명.
-  // 구역마다 A조의 2인 1조 하나와 B조의 2인 1조 하나가 교대 짝으로 대상자 12명(골목 두 곳에 6명씩)을 맡습니다.
+  // 배달원 60명 = 2인 1조 30개(A조 15개 · B조 15개). 구역마다 A조와 B조의 2인 1조 하나씩이 교대 짝이 됩니다.
   const SAMPLE_AREAS = [
     ["충현동", "충정로 23길", "충정로 31길"], ["천연동", "통일로 27길", "통일로 29길"], ["북아현동", "북아현로 14길", "북아현로 22길"],
     ["신촌동", "연세로 5다길", "신촌로 12길"], ["연희동", "연희로 11길", "연희로 25길"], ["홍제1동", "홍제내길", "통일로 37길"],
@@ -298,14 +340,7 @@
     "여준혁", "추나래", "도경민", "소윤아", "석진우", "선하람", "설민규", "마서진", "길보람", "연태오"
   ];
   const SAMPLE_VEHICLES = ["다마스", "도보", "승용차", "자전거", "오토바이"];
-  const SAMPLE_SURNAMES = ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황", "안", "송", "류", "홍"];
-  const SAMPLE_GIVEN = ["순례", "옥분", "복순", "말자", "영길", "금례", "남순", "기순", "춘자"];
-  const SAMPLE_NOTES = [
-    "계단 2층", "귀가 어두우심, 문 두드리고 크게 불러주세요", "개 있음, 대문 밖 보관함 이용", "저염식",
-    "오전 11시 이후 방문", "엘리베이터 없음, 4층", "새우 알레르기", "부재 시 옆집(102호)에 맡김", "고양이 2마리"
-  ];
-
-  // 순서: 2인 1조 30개 → 교대 짝 잇기 → 배달원 60명(조·근무 조 포함) → 대상자 180명(담당 조 포함)
+  // 순서: 2인 1조 30개 → 교대 짝 잇기 → 배달원 60명(조·근무 조 포함). 대상자는 이용자 화면에서 불러옵니다.
   async function insertSample() {
     const crewNames = [];
     ["A", "B"].forEach(team => SAMPLE_AREAS.forEach((_, k) => crewNames.push(team + (k + 1) + "조")));
@@ -329,29 +364,11 @@
     const { error: dErr } = await sb.from("drivers").insert(driverRows);
     if (dErr) return "배달원 샘플을 넣지 못했어요: " + dErr.message;
 
-    const recipientRows = [];
-    SAMPLE_AREAS.forEach(([area, road1, road2], k) => {
-      for (let j = 0; j < 12; j++) {
-        const i = k * 12 + j;
-        const first = j < 6;
-        recipientRows.push({
-          name: SAMPLE_SURNAMES[i % SAMPLE_SURNAMES.length] + SAMPLE_GIVEN[Math.floor(i / SAMPLE_SURNAMES.length)],
-          area,
-          address: (first ? road1 : road2) + " " + (3 + (j % 6) * 4 + (i % 3)),
-          service: i % 3 === 0 ? "side" : "lunch",
-          crew_id: crewIdByName[(first ? "A" : "B") + (k + 1) + "조"],
-          note: i % 7 === 0 ? SAMPLE_NOTES[(i / 7) % SAMPLE_NOTES.length] : "",
-          phone: ""
-        });
-      }
-    });
-    const { error: rErr } = await sb.from("recipients").insert(recipientRows);
-    if (rErr) return "대상자 샘플을 넣지 못했어요: " + rErr.message;
     return "";
   }
 
   document.getElementById("sampleResetBtn").addEventListener("click", async () => {
-    if (!confirm("샘플 배달원 60명(2인 1조 30개) · 대상자 180명을 지금 목록에 추가로 넣을까요? (기존 데이터는 지우지 않아요)")) return;
+    if (!confirm("샘플 배달원 60명(2인 1조 30개)을 지금 목록에 추가로 넣을까요? (기존 데이터는 지우지 않아요)")) return;
     const problem = await insertSample();
     await reloadAll();
     alert(problem || "샘플 데이터를 추가했어요.");
@@ -586,48 +603,6 @@
   }
   function cell(row, key) { return String(row[key] ?? "").trim(); }
 
-  document.getElementById("recipientTemplateBtn").addEventListener("click", () => {
-    downloadTemplate(["이름", "구역", "주소", "연락처", "구분", "특이사항"], ["김철수", "연희동", "연희로 11길 18", "010-0000-0000", "도시락", "계단 3층"], "대상자_양식.xlsx");
-  });
-
-  document.getElementById("recipientExcelInput").addEventListener("change", async e => {
-    const file = e.target.files[0];
-    if (!file) return;
-    readExcelRows(file, async rows => {
-      const toInsert = [];
-      let skipped = 0;
-      rows.forEach(row => {
-        const name = cell(row, "이름");
-        const area = cell(row, "구역");
-        const address = cell(row, "주소");
-        if (!name || !area || !address) { skipped++; return; }
-        toInsert.push({
-          name, area, address,
-          phone: cell(row, "연락처"),
-          service: parseService(cell(row, "구분")),
-          note: cell(row, "특이사항")
-        });
-      });
-      if (toInsert.length) {
-        const { error } = await sb.from("recipients").insert(toInsert);
-        if (error) { alert("추가하지 못했어요: " + error.message); return; }
-        await loadRecipients();
-      }
-      renderAll();
-      alert("대상자 " + toInsert.length + "명을 추가했어요." + (skipped ? " (이름·구역·주소가 없는 " + skipped + "줄은 건너뜀)" : "") + " 배달 배정·현황에서 자동 배정할 수 있어요.");
-      e.target.value = "";
-    });
-  });
-
-  document.getElementById("recipientClearBtn").addEventListener("click", async () => {
-    if (!recipients.length) return;
-    if (!confirm("대상자 목록 " + recipients.length + "건을 모두 삭제할까요? 되돌릴 수 없어요.")) return;
-    const { error } = await sb.from("recipients").delete().not("id", "is", null);
-    if (error) { alert("삭제하지 못했어요: " + error.message); return; }
-    recipients = [];
-    renderAll();
-  });
-
   document.getElementById("driverTemplateBtn").addEventListener("click", () => {
     downloadTemplate(["이름", "연락처", "담당구역", "이동수단", "조"], ["김배달", "010-0000-0000", "연희동, 신촌동", "다마스", "A"], "배달원_양식.xlsx");
   });
@@ -714,41 +689,20 @@
     });
   }
 
+  const recipientFormCard = document.getElementById("recipientFormCard");
+
   recipientForm.addEventListener("submit", async e => {
     e.preventDefault();
     const id = document.getElementById("recipientId").value;
+    const idx = recipients.findIndex(r => r.id === id);
+    if (idx < 0) return;
     const form = {
-      name: document.getElementById("rName").value.trim(),
-      area: document.getElementById("rArea").value.trim(),
-      address: document.getElementById("rAddress").value.trim(),
-      phone: document.getElementById("rPhone").value.trim(),
       crewId: document.getElementById("rCrew").value,
-      service: document.getElementById("rService").value,
       note: document.getElementById("rNote").value.trim()
     };
-    if (!form.name || !form.area || !form.address) return;
-
-    const row = {
-      name: form.name, area: form.area, address: form.address, phone: form.phone,
-      service: form.service, note: form.note, crew_id: form.crewId || null
-    };
-
-    if (id) {
-      const idx = recipients.findIndex(r => r.id === id);
-      // 주소가 바뀌면 지도 좌표를 다시 연결해야 해요.
-      const moved = idx > -1 && (recipients[idx].area !== form.area || recipients[idx].address !== form.address);
-      if (moved) { row.lat = null; row.lng = null; }
-      const { error } = await sb.from("recipients").update(row).eq("id", id);
-      if (error) { alert("저장하지 못했어요: " + error.message); return; }
-      if (idx > -1) {
-        recipients[idx] = { ...recipients[idx], ...form };
-        if (moved) { recipients[idx].lat = null; recipients[idx].lng = null; }
-      }
-    } else {
-      const { data, error } = await sb.from("recipients").insert(row).select().single();
-      if (error) { alert("저장하지 못했어요: " + error.message); return; }
-      recipients.push(rowToRecipient(data));
-    }
+    const { error } = await sb.from("recipients").update({ crew_id: form.crewId || null, note: form.note }).eq("id", id);
+    if (error) { alert("저장하지 못했어요: " + error.message); return; }
+    recipients[idx] = { ...recipients[idx], ...form };
     resetRecipientForm();
     renderAll();
   });
@@ -758,24 +712,20 @@
   function resetRecipientForm() {
     recipientForm.reset();
     document.getElementById("recipientId").value = "";
-    document.getElementById("recipientFormTitle").textContent = "대상자 등록";
-    recipientFormCancel.style.display = "none";
+    recipientFormCard.hidden = true;
   }
 
   function editRecipient(id) {
     const r = recipients.find(x => x.id === id);
     if (!r) return;
     document.getElementById("recipientId").value = r.id;
-    document.getElementById("rName").value = r.name;
-    document.getElementById("rArea").value = r.area;
-    document.getElementById("rAddress").value = r.address;
-    document.getElementById("rPhone").value = r.phone;
     document.getElementById("rCrew").value = r.crewId || "";
-    document.getElementById("rService").value = serviceOf(r);
     document.getElementById("rNote").value = r.note;
-    document.getElementById("recipientFormTitle").textContent = "대상자 정보 수정";
-    recipientFormCancel.style.display = "inline-flex";
-    document.getElementById("tab-recipients").scrollIntoView({ behavior: "smooth" });
+    document.getElementById("recipientFormTitle").textContent = "배달 정보 수정 · " + (showFull ? r.name + " 님" : maskName(r.name));
+    document.getElementById("recipientFormInfo").textContent =
+      SERVICES[serviceOf(r)].label + " · " + r.area + " · " + r.address + " (이름·주소·연락처·서비스는 이용자 화면에서 고쳐 주세요)";
+    recipientFormCard.hidden = false;
+    recipientFormCard.scrollIntoView({ behavior: "smooth" });
   }
 
   async function deleteRecipient(id) {
@@ -821,7 +771,7 @@
           (partner ? ' <span class="caption-text" style="color:var(--ink-muted);">짝 ' + escapeHtml(partner.name) + '</span>' : (crewTeamOf(c) ? ' <span class="chip chip-warn">짝 없음</span>' : ''))
         : '<span class="chip chip-none">미배정</span>';
       return '<tr>' +
-        '<td>' + displayName(r.name) + '</td>' +
+        '<td>' + displayName(r.name) + (r.memberNo ? '' : ' <span class="chip chip-warn">이용자 화면에 없음</span>') + '</td>' +
         '<td style="white-space:nowrap;">' + serviceChip(r) + '</td>' +
         '<td>' + escapeHtml(r.area) + '</td>' +
         '<td>' + escapeHtml(r.address) + '</td>' +
@@ -830,7 +780,7 @@
         '<td>' + escapeHtml(r.note) + '</td>' +
         '<td style="white-space:nowrap;">' +
           '<button type="button" class="btn btn-line" style="padding:0 12px;" data-edit="' + r.id + '">수정</button> ' +
-          '<button type="button" class="btn btn-line" style="padding:0 12px;color:var(--danger-fg);" data-del="' + r.id + '">삭제</button>' +
+          (r.memberNo ? '' : '<button type="button" class="btn btn-line" style="padding:0 12px;color:var(--danger-fg);" data-del="' + r.id + '">삭제</button>') +
         '</td></tr>';
     }).join("");
 
