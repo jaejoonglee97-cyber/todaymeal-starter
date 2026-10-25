@@ -650,6 +650,7 @@
   revealToggle.addEventListener("click", () => {
     showFull = !showFull;
     revealToggle.textContent = showFull ? "이름 가리기" : "이름 전체 보기";
+    if (!printPreview.hidden) renderPrintPreview();
     renderRecipients();
     renderAssignment();
     renderDashboard();
@@ -1180,6 +1181,61 @@
     renderAssignment();
     renderDashboard();
   }
+
+  // ---------- 배정표 인쇄 미리보기 ----------
+  // 고른 날짜에 출근하는 2인 1조별로, 그날 배달 요일에 해당하는 대상자를 동선 순서로 한 장에 모읍니다.
+  const printDate = document.getElementById("printDate");
+  const printPreview = document.getElementById("printPreview");
+  printDate.value = todayStr();
+
+  function renderPrintPreview() {
+    const date = printDate.value || todayStr();
+    const d = new Date(date + "T00:00:00");
+    const dateText = d.getFullYear() + "년 " + (d.getMonth() + 1) + "월 " + d.getDate() + "일(" + DAY_NAMES[d.getDay()] + ")";
+    let orgName = "";
+    try { orgName = TodayMeal.org().name || ""; } catch (e) { /* 기관 설정 없음 */ }
+    const kinds = servicesOnDate(date).map(k => SERVICES[k].label);
+    const scheduled = recipients.filter(r => isScheduledOn(r, date));
+
+    const head = '<thead><tr><th style="width:8mm;">번호</th><th style="width:20mm;">이름</th><th style="width:13mm;">구분</th><th style="width:18mm;">구역</th>' +
+      '<th>주소</th><th style="width:24mm;">연락처</th><th style="width:36mm;">특이사항</th><th style="width:14mm;">완료 확인</th></tr></thead>';
+    const table = list => '<table>' + head + '<tbody>' + list.map((r, i) => {
+      const covering = r.crewId && crewOnDate(r, date) && crewOnDate(r, date).id !== r.crewId ? "[" + crewName(r.crewId) + " 대신] " : "";
+      return '<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(showFull ? r.name + " 님" : maskName(r.name)) + '</td>' +
+        '<td>' + SERVICES[serviceOf(r)].label + '</td><td>' + escapeHtml(r.area) + '</td><td class="l">' + escapeHtml(r.address) + '</td>' +
+        '<td>' + escapeHtml(r.phone) + '</td><td class="l">' + escapeHtml(covering + r.note) + '</td><td></td></tr>';
+    }).join("") + '</tbody></table>';
+
+    let html = '<div class="doc"><h1>배달 배정표</h1>' +
+      '<div class="doc-top"><span>' + escapeHtml([orgName, dateText, teamText(date)].filter(Boolean).join(" · ")) + '</span>' +
+      '<span>배달 ' + escapeHtml(kinds.length ? kinds.join("·") : "없음") + ' · 총 ' + scheduled.length + '명 · 출력 ' + todayStr().replace(/-/g, ".") + '</span></div>';
+
+    if (!scheduled.length) {
+      html += '<p class="empty">' + (kinds.length ? "이 날 배달할 대상자가 없어요." : "이 날은 배달이 없어요. (" + escapeHtml(teamText(date)) + ")") + '</p></div>';
+    } else {
+      const placed = new Set();
+      crewsOnDate(date).forEach(c => {
+        const list = scheduled.filter(r => crewOnDate(r, date) === c).sort(compareByPlace);
+        if (!list.length) return;
+        list.forEach(r => placed.add(r.id));
+        const team = crewTeamOf(c);
+        html += '<h2>' + escapeHtml(c.name) + (team ? " (" + team + "조)" : "") + ' · ' + escapeHtml(crewMemberText(c)) + ' · ' + list.length + '명</h2>' + table(list);
+      });
+      const rest = scheduled.filter(r => !placed.has(r.id)).sort(compareByPlace);
+      if (rest.length) html += '<h2>담당 조 없음 (미배정·교대 짝 없음) · ' + rest.length + '명</h2>' + table(rest);
+      html += '</div>';
+    }
+    document.getElementById("printPaper").innerHTML = html;
+  }
+
+  document.getElementById("printPreviewBtn").addEventListener("click", () => {
+    renderPrintPreview();
+    printPreview.hidden = false;
+    printPreview.scrollIntoView({ behavior: "smooth" });
+  });
+  printDate.addEventListener("change", () => { if (!printPreview.hidden) renderPrintPreview(); });
+  document.getElementById("printCloseBtn").addEventListener("click", () => { printPreview.hidden = true; });
+  document.getElementById("printBtn").addEventListener("click", () => window.print());
 
   async function assignFromRow(recipientId, crewId) {
     const r = recipients.find(x => x.id === recipientId);

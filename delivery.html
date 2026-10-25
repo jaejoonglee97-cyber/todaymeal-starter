@@ -114,6 +114,34 @@
     .page-head { align-items: flex-start; }
     #deliveryMap { height: 320px; }
   }
+
+  /* 배정표 인쇄 미리보기 (A4 세로) — 이용자 화면(users.html)의 서류 미리보기와 같은 모양 */
+  .print-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); margin: 0 0 var(--space-3); }
+  .print-bar .field { min-width: 180px; }
+  .paper-wrap { overflow-x: auto; background: var(--cream-100); border-radius: var(--radius-lg); padding: var(--space-5); margin-top: var(--space-3); }
+  .paper { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 15mm; background: var(--surface); box-shadow: var(--shadow-card); color: var(--ink); }
+  .doc { font: 400 12px/1.4 var(--font-sans); }
+  .doc .doc-top { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 4mm; }
+  .doc h1 { font: 700 20px/28px var(--font-sans); text-align: center; text-decoration: underline; text-underline-offset: 4px; margin: 2mm 0 4mm; }
+  .doc h2 { font: 700 13px/18px var(--font-sans); margin: 5mm 0 2mm; }
+  .doc table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+  .doc th, .doc td { border: 1px solid var(--ink); padding: 3px 4px; text-align: center; white-space: normal; background: transparent; color: var(--ink); font: 400 11px/1.35 var(--font-sans); word-break: keep-all; }
+  .doc th { font-weight: 700; background: var(--cream-100); }
+  .doc td.l { text-align: left; }
+  .doc .empty { margin: 8mm 0; text-align: center; }
+
+  @media print {
+    @page { size: A4; margin: 12mm; }
+    body { background: var(--surface); }
+    body > *:not(main), main > *:not(#tab-assignment), #tab-assignment > *:not(#assignCard),
+    #assignCard > *:not(#printPreview), #printPreview > *:not(.paper-wrap) { display: none !important; }
+    main, .container { padding: 0; max-width: none; }
+    #assignCard { box-shadow: none; padding: 0; background: transparent; }
+    .paper-wrap { padding: 0; margin: 0; background: transparent; overflow: visible; }
+    .paper { box-shadow: none; margin: 0; padding: 0; width: auto; min-height: 0; }
+    .doc thead { display: table-header-group; }
+    .doc tr { page-break-inside: avoid; }
+  }
 </style>
 </head>
 <body>
@@ -408,7 +436,7 @@
       <p class="caption-text" style="color:var(--ink-muted);margin-top:var(--space-2);">주소에 좌표가 연결된 대상자만 지도에 표시돼요. 배정 상태 기준이라 오늘 배달 요일(밑반찬·도시락)과 무관하게 전체가 나와요 — 오늘 배달 대상만 보려면 아래 "배달 배정 현황" 목록을 확인하세요.</p>
     </div>
 
-    <div class="card">
+    <div class="card" id="assignCard">
       <div class="driver-block-head">
         <h2 class="card-title">배달 배정 현황</h2>
         <div class="form-actions">
@@ -442,6 +470,21 @@
             <option value="side">밑반찬</option>
           </select>
         </div>
+      </div>
+      <div class="print-bar section-gap" style="margin-top:var(--space-4);">
+        <div class="field">
+          <label for="printDate">배정표 날짜</label>
+          <input class="input" type="date" id="printDate">
+        </div>
+        <button type="button" class="btn btn-line" id="printPreviewBtn">인쇄 미리보기</button>
+      </div>
+      <div id="printPreview" hidden>
+        <div class="print-bar">
+          <button type="button" class="btn btn-dark" id="printBtn">인쇄</button>
+          <button type="button" class="btn btn-line" id="printCloseBtn">미리보기 닫기</button>
+          <span class="caption-text" style="color:var(--ink-muted);">이름은 위 "이름 전체 보기" 상태대로 인쇄돼요.</span>
+        </div>
+        <div class="paper-wrap"><div class="paper" id="printPaper"></div></div>
       </div>
       <p class="caption-text" id="assignTodayNote" style="color:var(--ink-muted);margin:var(--space-2) 0 0;"></p>
       <div id="assignmentBody" style="margin-top:var(--space-2);"></div>
