@@ -201,6 +201,8 @@
     settingsMap = map;
     kakaoKey = (map.kakao_key && map.kakao_key.key) || "";
     originLatLng = map.origin_latlng || null;
+    await syncOrigin();
+    renderOriginText();
     document.getElementById("kakaoKeyInput").value = kakaoKey;
     document.getElementById("shiftTarget").value = Shift.getTarget();
     document.getElementById("crewCapacity").value = getCapacity();
@@ -343,12 +345,43 @@
     return true;
   }
 
-  // ---------- 길찾기(구글 지도) ----------
-  const ORIGIN_ADDRESS = "서울특별시 서대문구 독립문로8길 57";
-  function mapsDirectionsUrl(destination) {
-    const params = new URLSearchParams({
-      api: "1", origin: ORIGIN_ADDRESS, destination: destination, travelmode: "driving"
+  // ---------- 출발지(복지관) ----------
+  // 출발지는 기관 설정 → 기관 정보의 기관명·주소를 씁니다. 기관 설정은 그 브라우저에만 저장되므로,
+  // 배달원 휴대폰에서도 쓰도록 settings 표의 origin_latlng({ address, name, lat, lng })에 함께 저장합니다.
+  let originAddress = "";
+  let originName = "";
+  function orgOrigin() {
+    let saved = null;
+    try { saved = TodayMeal.savedSettings(); } catch (e) { /* 기관 설정 없음 */ }
+    const addr = ((saved && saved.org && saved.org.addr) || "").trim();
+    let name = "";
+    try { name = TodayMeal.org().name || ""; } catch (e) { /* 기관 설정 없음 */ }
+    // 기관 설정 화면의 견본 주소("서울특별시 ○○구 ○○로 00")는 아직 안 넣은 것으로 봅니다.
+    return { address: /○○/.test(addr) ? "" : addr, name };
+  }
+  async function syncOrigin() {
+    const mine = orgOrigin();
+    const stored = originLatLng || {};
+    originAddress = mine.address || stored.address || "";
+    originName = (mine.address ? mine.name : stored.name) || "복지관";
+    if (!mine.address || (stored.address === mine.address && stored.name === mine.name)) return;
+    // 주소가 바뀌면 좌표는 '주소 좌표 연결하기'를 누를 때 다시 구합니다.
+    originLatLng = stored.address === mine.address ? { ...stored, name: mine.name } : { address: mine.address, name: mine.name };
+    await sb.from("settings").upsert({ key: "origin_latlng", value: originLatLng });
+  }
+  function renderOriginText() {
+    document.querySelectorAll(".origin-name").forEach(el => { el.textContent = originName; });
+    document.querySelectorAll(".origin-text").forEach(el => {
+      el.textContent = originAddress ? originName + " (" + originAddress + ")" : "휴대폰의 지금 위치 (기관 설정 → 기관 정보에 주소를 넣으면 복지관에서 출발해요)";
     });
+  }
+  function hasOriginPoint() { return !!(originLatLng && originLatLng.lat != null && originLatLng.lng != null); }
+
+  // ---------- 길찾기(구글 지도) ----------
+  // 출발지가 없으면 구글 지도가 휴대폰의 지금 위치에서 출발합니다.
+  function mapsDirectionsUrl(destination) {
+    const params = new URLSearchParams({ api: "1", destination: destination, travelmode: "driving" });
+    if (originAddress) params.set("origin", originAddress);
     return "https://www.google.com/maps/dir/?" + params.toString();
   }
 
@@ -383,12 +416,12 @@
     const status = document.getElementById("geocodeStatus");
     if (!kakaoKey) { status.textContent = "먼저 카카오 API 키를 저장해주세요."; return; }
 
-    if (!originLatLng) {
+    if (originAddress && !hasOriginPoint()) {
       try {
-        const o = await kakaoGeocode(ORIGIN_ADDRESS, kakaoKey);
+        const o = await kakaoGeocode(originAddress, kakaoKey);
         if (o) {
-          originLatLng = o;
-          await sb.from("settings").upsert({ key: "origin_latlng", value: o });
+          originLatLng = { ...o, address: originAddress, name: originName };
+          await sb.from("settings").upsert({ key: "origin_latlng", value: originLatLng });
         }
       } catch (e) { /* 출발지 변환 실패는 무시하고 계속 진행 */ }
     }
@@ -532,8 +565,8 @@
     markerLayer = L.layerGroup().addTo(leafletMap);
 
     const points = [];
-    if (originLatLng) {
-      addPin(originLatLng.lat, originLatLng.lng, "복지", "is-base", "서대문노인종합복지관(출발지)");
+    if (hasOriginPoint()) {
+      addPin(originLatLng.lat, originLatLng.lng, "복지", "is-base", originName + "(출발지)");
       points.push([originLatLng.lat, originLatLng.lng]);
     }
     recipients.forEach(r => {

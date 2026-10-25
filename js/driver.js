@@ -47,9 +47,11 @@
     return String(a.area).localeCompare(String(b.area), "ko") || pa.road.localeCompare(pb.road, "ko") || pa.num - pb.num;
   }
 
-  const ORIGIN_ADDRESS = "서울특별시 서대문구 독립문로8길 57";
+  // 출발지(복지관)는 배달 관리 화면이 기관 설정의 기관명·주소를 settings 표에 저장해 둔 값을 씁니다.
+  // 출발지가 없으면 구글 지도가 휴대폰의 지금 위치에서 출발합니다.
   function mapsDirectionsUrl(destination) {
-    const params = new URLSearchParams({ api: "1", origin: ORIGIN_ADDRESS, destination: destination, travelmode: "driving" });
+    const params = new URLSearchParams({ api: "1", destination: destination, travelmode: "driving" });
+    if (originLatLng && originLatLng.address) params.set("origin", originLatLng.address);
     return "https://www.google.com/maps/dir/?" + params.toString();
   }
 
@@ -106,6 +108,11 @@
     shifts = data.shifts || {};
     recipients = (data.recipients || []).map(rowToRecipient);
     originLatLng = data.origin || null;
+    const originName = (originLatLng && originLatLng.name) || "복지관";
+    document.querySelectorAll(".origin-name").forEach(el => { el.textContent = originName; });
+    document.querySelectorAll(".origin-text").forEach(el => {
+      el.textContent = originLatLng && originLatLng.address ? originName + " (" + originLatLng.address + ")" : "휴대폰의 지금 위치";
+    });
     dailyLog = {};
     (data.logs || []).forEach(l => {
       dailyLog[l.recipient_id] = {
@@ -211,8 +218,8 @@
     markerLayer = L.layerGroup().addTo(leafletMap);
 
     const points = [];
-    if (originLatLng) {
-      addPin(originLatLng.lat, originLatLng.lng, "복지", "is-base", "서대문노인종합복지관(출발지)");
+    if (originLatLng && originLatLng.lat != null && originLatLng.lng != null) {
+      addPin(originLatLng.lat, originLatLng.lng, "복지", "is-base", (originLatLng.name || "복지관") + "(출발지)");
       points.push([originLatLng.lat, originLatLng.lng]);
     }
 
