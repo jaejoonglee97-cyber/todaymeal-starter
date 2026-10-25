@@ -343,58 +343,6 @@
     return true;
   }
 
-  // ---------- 샘플 데이터 (수동으로 눌러야만 들어갑니다 · 모두 가상 정보) ----------
-  // 배달원 60명 = 2인 1조 30개(A조 15개 · B조 15개). 구역마다 A조와 B조의 2인 1조 하나씩이 교대 짝이 됩니다.
-  const SAMPLE_AREAS = [
-    ["충현동", "충정로 23길", "충정로 31길"], ["천연동", "통일로 27길", "통일로 29길"], ["북아현동", "북아현로 14길", "북아현로 22길"],
-    ["신촌동", "연세로 5다길", "신촌로 12길"], ["연희동", "연희로 11길", "연희로 25길"], ["홍제1동", "홍제내길", "통일로 37길"],
-    ["홍제2동", "홍제내2길", "통일로 40길"], ["홍제3동", "세검정로 1길", "세검정로 6길"], ["홍은1동", "홍은중앙로 3길", "홍은중앙로 7길"],
-    ["홍은2동", "홍은중앙로 10길", "홍은중앙로 12길"], ["남가좌1동", "모래내로 15길", "모래내로 19길"], ["남가좌2동", "가좌로 7길", "가좌로 11길"],
-    ["북가좌1동", "증가로 10길", "증가로 14길"], ["북가좌2동", "수색로 6길", "수색로 10길"], ["영천동", "독립문로 6길", "독립문로 10길"]
-  ];
-  const SAMPLE_DRIVER_NAMES = [
-    "김영호", "이순자", "박정민", "최미경", "정동훈", "강은숙", "조성철", "윤혜진", "장기석", "임경희",
-    "한상우", "오지영", "서병철", "신옥자", "권태호", "황미란", "안재민", "송정희", "류성민", "전명숙",
-    "홍준기", "고영미", "문상철", "양선희", "배동수", "백현숙", "허진우", "남궁희", "노승현", "하은정",
-    "남주원", "심가은", "곽재윤", "성유나", "차민호", "주하린", "우성민", "구서영", "민도경", "진아름",
-    "엄태윤", "채소연", "원지성", "천예준", "방하율", "공민서", "현재원", "함지유", "변시후", "염다인",
-    "여준혁", "추나래", "도경민", "소윤아", "석진우", "선하람", "설민규", "마서진", "길보람", "연태오"
-  ];
-  const SAMPLE_VEHICLES = ["다마스", "도보", "승용차", "자전거", "오토바이"];
-  // 순서: 2인 1조 30개 → 교대 짝 잇기 → 배달원 60명(조·근무 조 포함). 대상자는 이용자 화면에서 불러옵니다.
-  async function insertSample() {
-    const crewNames = [];
-    ["A", "B"].forEach(team => SAMPLE_AREAS.forEach((_, k) => crewNames.push(team + (k + 1) + "조")));
-    const { data: insertedCrews, error: cErr } = await sb.from("crews").insert(crewNames.map(name => ({ name }))).select();
-    if (cErr) return "2인 1조 샘플을 넣지 못했어요: " + cErr.message;
-    const crewIdByName = {};
-    insertedCrews.forEach(c => { crewIdByName[c.name] = c.id; });
-    const per = SAMPLE_AREAS.length;
-    const partnerRows = crewNames.map((name, i) => ({
-      id: crewIdByName[name], name,
-      partner_id: crewIdByName[crewNames[i < per ? i + per : i - per]]
-    }));
-    const { error: pErr } = await sb.from("crews").upsert(partnerRows);
-    if (pErr) return "교대 짝을 잇지 못했어요: " + pErr.message;
-
-    const driverRows = SAMPLE_DRIVER_NAMES.map((name, i) => {
-      const team = i < per * 2 ? "A" : "B";
-      const k = Math.floor((i % (per * 2)) / 2);
-      return { name, phone: "", area: SAMPLE_AREAS[k][0], vehicle: SAMPLE_VEHICLES[i % SAMPLE_VEHICLES.length], team, crew_id: crewIdByName[team + (k + 1) + "조"] };
-    });
-    const { error: dErr } = await sb.from("drivers").insert(driverRows);
-    if (dErr) return "배달원 샘플을 넣지 못했어요: " + dErr.message;
-
-    return "";
-  }
-
-  document.getElementById("sampleResetBtn").addEventListener("click", async () => {
-    if (!confirm("샘플 배달원 60명(2인 1조 30개)을 지금 목록에 추가로 넣을까요? (기존 데이터는 지우지 않아요)")) return;
-    const problem = await insertSample();
-    await reloadAll();
-    alert(problem || "샘플 데이터를 추가했어요.");
-  });
-
   // ---------- 길찾기(구글 지도) ----------
   const ORIGIN_ADDRESS = "서울특별시 서대문구 독립문로8길 57";
   function mapsDirectionsUrl(destination) {
