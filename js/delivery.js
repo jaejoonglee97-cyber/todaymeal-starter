@@ -1328,13 +1328,14 @@
   }
 
   // ---------- 대시보드 ----------
-  function statCard(label, value, variant) {
+  function statCard(label, value, variant, sub) {
     // 색 카드도 .card의 안쪽 여백을 함께 씁니다.
     const cls = variant === "yellow" ? "card card-yellow" : variant === "purple" ? "card card-purple" : "card";
     const capColor = (variant === "yellow" || variant === "purple") ? "inherit" : "var(--ink-muted)";
     return '<div class="' + cls + '">' +
       '<p style="margin:0 0 4px;font:600 12px/16px var(--font-sans);color:' + capColor + ';">' + label + '</p>' +
       '<p class="display-m" style="margin:0;">' + value + '</p>' +
+      (sub ? '<p class="caption-text" style="margin:4px 0 0;color:' + capColor + ';">' + sub + '</p>' : '') +
       '</div>';
   }
 
@@ -1351,13 +1352,19 @@
     const label = dayLabel(selectedDate);
     const team = Shift.teamOnDate(selectedDate);
 
+    const dateLunch = dateTargets.filter(r => serviceOf(r) === "lunch").length;
+    const working = team === "A" || team === "B" ? drivers.filter(d => d.team === team) : [];
+    const workingCrews = team === "A" || team === "B" ? crewsOnDate(selectedDate).length : 0;
+
     document.getElementById("statGrid").innerHTML =
-      statCard("전체 대상자", total + "명") +
-      statCard("도시락 (" + SERVICES.lunch.dayText + ")", lunchTotal + "명") +
-      statCard("밑반찬 (" + SERVICES.side.dayText + ")", sideTotal + "명") +
-      statCard(label + " 근무 조", team === null ? "주말" : Shift.teamLabel(team)) +
-      statCard(label + " 배달 대상", dateTargets.length + "명") +
-      statCard("배달원 · 2인 1조", drivers.length + "명 · " + crews.length + "개") +
+      statCard("배달 대상 인원", total + "명", "",
+        "도시락 " + lunchTotal + "명 (" + SERVICES.lunch.dayText + ") · 밑반찬 " + sideTotal + "명 (" + SERVICES.side.dayText + ")") +
+      statCard(label + " 배달 대상", dateTargets.length + "명", "",
+        dateTargets.length ? "도시락 " + dateLunch + "명 · 밑반찬 " + (dateTargets.length - dateLunch) + "명" : escapeHtml(teamText(selectedDate))) +
+      // 배달 중단 인원은 나중에 상담 탭 자료와 연결합니다. 지금은 칸만 둡니다.
+      statCard("배달 중단 인원", "-", "", "상담 탭과 연결 예정") +
+      statCard(label + " 근무 조 · 인원", team === null ? "주말" : working.length ? team + "조 · " + working.length + "명" : Shift.teamLabel(team), "",
+        working.length ? "2인 1조 " + workingCrews + "개 · 배달원 전체 " + drivers.length + "명" : "배달원 전체 " + drivers.length + "명") +
       statCard("미배정 인원", unassigned + "명", "yellow") +
       statCard(label + " 배달 완료율", dateTargets.length ? rate + "%" : "배달 없음", "purple");
 
