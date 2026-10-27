@@ -1,8 +1,12 @@
 (function () {
   "use strict";
 
-  const sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+  // Supabase 연결 정보는 다른 화면과 같이 config.js(window.ONUL_CONFIG)에서 읽습니다.
+  const cfg = (window.ONUL_CONFIG && window.ONUL_CONFIG.supabase) || {};
+  const sb = window.supabase.createClient(cfg.url, cfg.anonKey);
   const PIN_KEY = "smp08_driver_pin";
+  // 이용자 이름은 기본으로 "김○○ 님"처럼 가리고, "이름 전체 보기"를 누를 때만 다 보여 줍니다.
+  let showFull = false;
 
   function todayStr() {
     const d = new Date();
@@ -14,11 +18,26 @@
     }[c]));
   }
 
-  // lunch: 도시락 주5회(월~금), side: 밑반찬 주2회(월·목)
+  function displayName(name) {
+    const trimmed = (name || "").trim();
+    return showFull ? trimmed + " 님" : (trimmed ? trimmed[0] + "○○ 님" : "");
+  }
+
+  // lunch: 도시락, side: 밑반찬. 배달 요일은 기관 설정 → 사업의 운영 요일을 읽어(delivery-days.js) applyServiceDays()로 채웁니다.
   const SERVICES = {
-    lunch: { label: "도시락", days: [1, 2, 3, 4, 5], dayText: "월~금", chip: "chip-lunch" },
-    side:  { label: "밑반찬", days: [1, 4],          dayText: "월·목", chip: "chip-side" }
+    lunch: { label: "도시락", days: [], dayText: "", chip: "chip-lunch" },
+    side:  { label: "밑반찬", days: [], dayText: "", chip: "chip-side" }
   };
+  function applyServiceDays(days) {
+    Object.keys(SERVICES).forEach(k => {
+      SERVICES[k].days = days[k];
+      SERVICES[k].dayText = window.DeliveryDays.text(days[k]);
+    });
+  }
+  applyServiceDays(window.DeliveryDays.DEFAULT);
+  function serviceDaysNote() {
+    return "도시락은 " + SERVICES.lunch.dayText + ", 밑반찬은 " + SERVICES.side.dayText + "에 배달해요.";
+  }
   const DAY_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
   function serviceOf(r) { return SERVICES[r.service] ? r.service : "lunch"; }
   function serviceChip(r) {
@@ -33,9 +52,11 @@
     return String(a.area).localeCompare(String(b.area), "ko") || pa.road.localeCompare(pb.road, "ko") || pa.num - pb.num;
   }
 
-  const ORIGIN_ADDRESS = "서울특별시 서대문구 독립문로8길 57";
+  // 출발지(복지관)는 배달 관리 화면이 기관 설정의 기관명·주소를 settings 표에 저장해 둔 값을 씁니다.
+  // 출발지가 없으면 구글 지도가 휴대폰의 지금 위치에서 출발합니다.
   function mapsDirectionsUrl(destination) {
-    const params = new URLSearchParams({ api: "1", origin: ORIGIN_ADDRESS, destination: destination, travelmode: "driving" });
+    const params = new URLSearchParams({ api: "1", destination: destination, travelmode: "driving" });
+    if (originLatLng && originLatLng.address) params.set("origin", originLatLng.address);
     return "https://www.google.com/maps/dir/?" + params.toString();
   }
 
@@ -65,7 +86,11 @@
   let currentPin = "";
 
   async function tryEnter(pin) {
-    const { data, error } = await sb.rpc("driver_get_assignments", { p_pin: pin });
+    const [{ data, error }, days] = await Promise.all([
+      sb.rpc("driver_get_assignments", { p_pin: pin }),
+      window.DeliveryDays.load(sb, false)
+    ]);
+    applyServiceDays(days);
     if (error) {
       pinError.textContent = "PIN이 올바르지 않아요.";
       sessionStorage.removeItem(PIN_KEY);
@@ -88,6 +113,11 @@
     shifts = data.shifts || {};
     recipients = (data.recipients || []).map(rowToRecipient);
     originLatLng = data.origin || null;
+    const originName = (originLatLng && originLatLng.name) || "복지관";
+    document.querySelectorAll(".origin-name").forEach(el => { el.textContent = originName; });
+    document.querySelectorAll(".origin-text").forEach(el => {
+      el.textContent = originLatLng && originLatLng.address ? originName + " (" + originLatLng.address + ")" : "휴대폰의 지금 위치";
+    });
     dailyLog = {};
     (data.logs || []).forEach(l => {
       dailyLog[l.recipient_id] = {
@@ -103,6 +133,14 @@
     const pin = document.getElementById("pinInput").value.trim();
     const ok = await tryEnter(pin);
     if (ok) boot();
+  });
+
+  const revealToggle = document.getElementById("revealToggle");
+  revealToggle.addEventListener("click", () => {
+    showFull = !showFull;
+    revealToggle.textContent = showFull ? "이름 가리기" : "이름 전체 보기";
+    renderAssignment();
+    renderMap();
   });
 
   document.getElementById("refreshBtn").addEventListener("click", async () => {
@@ -155,7 +193,7 @@
     document.getElementById("todayNote").textContent =
       "오늘(" + DAY_NAMES[todayDay] + ") 배달: " + (team === "off" ? "없음 (근무표상 휴일)" : todayKinds.length ? todayKinds.join(" · ") : "없음 (주말)") +
       (team === "A" || team === "B" ? " · " + team + "조 출근" : team === "" ? " · 근무 조 미정" : "") +
-      " — 도시락은 월~금, 밑반찬은 월·목에 배달해요.";
+      " — " + serviceDaysNote();
 
     renderAssignment();
     renderMap();
@@ -193,15 +231,15 @@
     markerLayer = L.layerGroup().addTo(leafletMap);
 
     const points = [];
-    if (originLatLng) {
-      addPin(originLatLng.lat, originLatLng.lng, "복지", "is-base", "서대문노인종합복지관(출발지)");
+    if (originLatLng && originLatLng.lat != null && originLatLng.lng != null) {
+      addPin(originLatLng.lat, originLatLng.lng, "복지", "is-base", (originLatLng.name || "복지관") + "(출발지)");
       points.push([originLatLng.lat, originLatLng.lng]);
     }
 
     const targetList = [].concat(...targetCrews().map(listFor)).filter(r => r.lat != null && r.lng != null);
     targetList.forEach(r => {
       const label = (r.name || "").slice(0, 1) || "?";
-      addPin(r.lat, r.lng, label, "is-assigned", r.name + " 님");
+      addPin(r.lat, r.lng, label, "is-assigned", displayName(r.name));
       points.push([r.lat, r.lng]);
     });
 
@@ -257,7 +295,7 @@
         const row = document.createElement("div");
         row.className = "delivery-row";
         row.innerHTML =
-          '<div class="info"><div><strong>' + escapeHtml(r.name) + ' 님</strong> ' + serviceChip(r) + '</div>' +
+          '<div class="info"><div><strong>' + escapeHtml(displayName(r.name)) + '</strong> ' + serviceChip(r) + '</div>' +
           '<div class="addr">' + escapeHtml(r.area) + ' · ' + escapeHtml(r.address) + '</div>' +
           (r.phone ? '<div class="addr">' + escapeHtml(r.phone) + '</div>' : '') +
           (r.note ? '<div class="note">' + escapeHtml(r.note) + '</div>' : '') + '</div>' +

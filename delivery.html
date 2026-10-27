@@ -19,7 +19,6 @@
   .service-nav .menu { display: flex; gap: var(--space-5); list-style: none; margin: 0; padding: 0; flex-wrap: wrap; flex: 1; }
   .service-nav .menu a { color: var(--ink-soft); text-decoration: none; font: 700 14px/1 var(--font-sans); padding: 10px 2px; border-bottom: 3px solid transparent; display: inline-block; }
   .service-nav .menu a.active { color: var(--brand); border-bottom-color: var(--brand); }
-  .service-nav .account { font-size: 13px; color: var(--ink-muted); display: flex; align-items: center; gap: var(--space-3); }
 
   .page-head { padding: var(--space-6) 0 var(--space-4); display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: var(--space-3); }
   .reveal-row { display: flex; justify-content: flex-end; margin-bottom: var(--space-4); }
@@ -77,7 +76,6 @@
   .cal-dot { width: 6px; height: 6px; border-radius: 50%; }
   .cal-day.is-selected .cal-dot { outline: 1px solid #fff; }
 
-  .login-wrap { max-width: 420px; margin: 0 auto; padding-top: var(--space-7); }
   .status-banner { margin-top: var(--space-5); }
 
   /* 근무 조 표시(상태가 아닌 소속이라 상태 칩 색 대신 검정·흰 바탕으로 구분하고 글자를 함께 씁니다). */
@@ -116,32 +114,50 @@
     .page-head { align-items: flex-start; }
     #deliveryMap { height: 320px; }
   }
+
+  /* 배정표 인쇄 미리보기 (A4 세로) — 이용자 화면(users.html)의 서류 미리보기와 같은 모양 */
+  .print-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); margin: 0 0 var(--space-3); }
+  .print-bar .field { min-width: 180px; }
+  .paper-wrap { overflow-x: auto; background: var(--cream-100); border-radius: var(--radius-lg); padding: var(--space-5); margin-top: var(--space-3); }
+  .paper { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 15mm; background: var(--surface); box-shadow: var(--shadow-card); color: var(--ink); }
+  .doc { font: 400 12px/1.4 var(--font-sans); }
+  .doc .doc-top { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 4mm; }
+  .doc h1 { font: 700 20px/28px var(--font-sans); text-align: center; text-decoration: underline; text-underline-offset: 4px; margin: 2mm 0 4mm; }
+  .doc h2 { font: 700 13px/18px var(--font-sans); margin: 5mm 0 2mm; }
+  .doc table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+  .doc th, .doc td { border: 1px solid var(--ink); padding: 3px 4px; text-align: center; white-space: normal; background: transparent; color: var(--ink); font: 400 11px/1.35 var(--font-sans); word-break: keep-all; }
+  .doc th { font-weight: 700; background: var(--cream-100); }
+  .doc td.l { text-align: left; }
+  .doc .empty { margin: 8mm 0; text-align: center; }
+
+  /* 대시보드 숫자 칸 4개 + 인쇄 버튼 한 줄 (좁아지면 버튼이 아래로, 칸은 2줄·1줄로 쌓임) */
+  .stat-row { display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: var(--space-4); align-items: stretch; }
+  #statGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
+  .dash-print-btn { width: 100%; height: 100%; padding: var(--space-4); border: 0; cursor: pointer; text-align: left;
+    display: flex; flex-direction: column; justify-content: center; gap: var(--space-1); font-family: var(--font-sans); }
+  .dash-print-btn .label { font: 600 12px/16px var(--font-sans); }
+  .dash-print-btn .action { display: flex; align-items: center; gap: var(--space-2); font: 700 17px/24px var(--font-sans); white-space: nowrap; }
+  .dash-print-btn svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  @media (max-width: 1000px) {
+    .stat-row { grid-template-columns: 1fr; }
+    #statGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dash-print-btn { min-height: 64px; }
+  }
+  @media (max-width: 600px) { #statGrid { grid-template-columns: 1fr; } }
+
+  /* 인쇄할 때만 보이는 종이. 대시보드와 배달 배정·현황의 인쇄 버튼이 이 안에 배달 목록을 채운 뒤 인쇄합니다. */
+  #printSheet { display: none; }
+  @media print {
+    @page { size: A4; margin: 12mm; }
+    body { background: var(--surface); }
+    body > *:not(#printSheet) { display: none !important; }
+    #printSheet { display: block; }
+    .doc thead { display: table-header-group; }
+    .doc tr { page-break-inside: avoid; }
+  }
 </style>
 </head>
 <body>
-
-<!-- 로그인 전 화면 -->
-<main class="container login-wrap" id="loginScreen">
-  <div class="card">
-    <h1 class="title" style="margin:0 0 var(--space-4);">배달 관리 로그인</h1>
-    <form id="loginForm">
-      <div class="field section-gap">
-        <label for="loginEmail">이메일</label>
-        <input class="input" type="email" id="loginEmail" autocomplete="username" required>
-      </div>
-      <div class="field section-gap">
-        <label for="loginPassword">비밀번호</label>
-        <input class="input" type="password" id="loginPassword" autocomplete="current-password" required>
-      </div>
-      <p class="caption-text" id="loginError" style="color:var(--danger-fg);min-height:16px;"></p>
-      <button type="submit" class="btn btn-primary" style="width:100%;">로그인</button>
-    </form>
-    <p class="caption-text" style="color:var(--ink-muted);margin-top:var(--space-4);">계정이 없으면 관리자에게 문의해주세요. (Supabase 대시보드 → Authentication → Users 에서 직원 계정을 만들 수 있어요.)</p>
-  </div>
-</main>
-
-<!-- 로그인 후 화면 -->
-<div id="appRoot" hidden>
 
 <header class="service-nav">
   <div class="container">
@@ -155,10 +171,6 @@
       <li><a href="#" class="active" aria-current="page">배달</a></li>
       <li><a href="#">예산·보고</a></li>
     </ul>
-    <div class="account">
-      <span id="accountEmail"></span>
-      <button type="button" class="btn btn-line" id="logoutBtn" style="padding:0 12px;min-height:36px;">로그아웃</button>
-    </div>
   </div>
 </header>
 
@@ -176,7 +188,6 @@
   </div>
 
   <div class="reveal-row" style="gap:var(--space-2);flex-wrap:wrap;">
-    <button type="button" class="btn btn-line" id="sampleResetBtn">샘플 데이터 넣기</button>
     <button type="button" class="btn btn-line" id="revealToggle">이름 전체 보기</button>
   </div>
 
@@ -190,7 +201,13 @@
 
   <!-- 대시보드 -->
   <section class="tab-panel active" id="tab-dashboard">
-    <div class="grid-auto section-gap" id="statGrid"></div>
+    <div class="stat-row section-gap">
+      <div id="statGrid"></div>
+      <button type="button" class="card-purple dash-print-btn" id="dashPrintBtn">
+        <span class="label" id="dashPrintNote"></span>
+        <span class="action"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>인쇄하기</span>
+      </button>
+    </div>
 
     <div class="card section-gap">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:var(--space-2);">
@@ -232,37 +249,15 @@
 
   <!-- 대상자 관리 -->
   <section class="tab-panel" id="tab-recipients">
-    <div class="card section-gap">
-      <h2 class="card-title" id="recipientFormTitle">대상자 등록</h2>
+    <div class="card section-gap" id="recipientFormCard" hidden>
+      <h2 class="card-title" id="recipientFormTitle">배달 정보 수정</h2>
+      <p class="caption-text" id="recipientFormInfo" style="color:var(--ink-muted);margin:var(--space-1) 0 0;"></p>
       <form id="recipientForm" style="margin-top:var(--space-4);">
         <input type="hidden" id="recipientId">
         <div class="grid-auto section-gap">
           <div class="field">
-            <label for="rName">이름 *</label>
-            <input class="input" type="text" id="rName" required>
-          </div>
-          <div class="field">
-            <label for="rArea">구역(동/마을) *</label>
-            <input class="input" type="text" id="rArea" placeholder="예: 행복동" required>
-          </div>
-          <div class="field">
-            <label for="rAddress">주소 *</label>
-            <input class="input" type="text" id="rAddress" placeholder="상세 주소" required>
-          </div>
-          <div class="field">
-            <label for="rPhone">연락처</label>
-            <input class="input" type="text" id="rPhone" placeholder="010-0000-0000">
-          </div>
-          <div class="field">
             <label for="rCrew">담당 2인 1조</label>
             <select class="input" id="rCrew"><option value="">미배정</option></select>
-          </div>
-          <div class="field">
-            <label for="rService">서비스 구분 *</label>
-            <select class="input" id="rService">
-              <option value="lunch">도시락 (주5회, 월~금)</option>
-              <option value="side">밑반찬 (주2회, 월·목)</option>
-            </select>
           </div>
         </div>
         <div class="field section-gap">
@@ -270,8 +265,8 @@
           <textarea class="input" id="rNote" style="min-height:70px;" placeholder="예: 대문 비밀번호 1234, 계단 3층, 개 조심"></textarea>
         </div>
         <div class="form-actions">
-          <button type="submit" class="btn btn-primary">대상자 저장</button>
-          <button type="button" class="btn btn-line" id="recipientFormCancel" style="display:none;">취소</button>
+          <button type="submit" class="btn btn-primary">배달 정보 저장</button>
+          <button type="button" class="btn btn-line" id="recipientFormCancel">취소</button>
         </div>
       </form>
     </div>
@@ -280,13 +275,10 @@
       <div class="driver-block-head">
         <h2 class="card-title">대상자 목록 <span class="caption-text" id="recipientCountSub" style="color:var(--ink-muted);font-weight:400;"></span></h2>
         <div class="form-actions">
-          <button type="button" class="btn btn-line" id="recipientTemplateBtn">엑셀 양식 내려받기</button>
-          <label class="btn btn-line" for="recipientExcelInput">엑셀로 추가</label>
-          <input type="file" id="recipientExcelInput" accept=".xlsx,.xls,.csv" style="display:none;">
-          <button type="button" class="btn btn-line" style="color:var(--danger-fg);" id="recipientClearBtn">목록 전체 삭제</button>
+          <a class="btn btn-line" href="users.html">이용자 화면 열기</a>
         </div>
       </div>
-      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">엑셀 첫 줄은 <strong>이름, 구역, 주소, 연락처, 구분, 특이사항</strong> 순서여야 해요. 구분에는 <strong>도시락</strong> 또는 <strong>밑반찬</strong>을 적어주세요(비어 있으면 도시락). 이름·구역·주소가 비어 있는 줄은 건너뜁니다.</p>
+      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">이용자 화면에서 서비스가 <strong>도시락</strong> 또는 <strong>밑반찬</strong>이고 상태가 <strong>이용</strong>인 분을 자동으로 불러와요. 이름·주소·연락처·서비스·관할동은 이용자 화면에서 고쳐 주세요. 여기서는 담당 2인 1조와 특이사항만 고칩니다.</p>
       <div class="grid-auto section-gap">
         <div class="field">
           <label for="recipientSearch">검색</label>
@@ -300,8 +292,8 @@
           <label for="recipientFilterService">서비스 구분</label>
           <select class="input" id="recipientFilterService">
             <option value="">전체</option>
-            <option value="lunch">도시락 (월~금)</option>
-            <option value="side">밑반찬 (월·목)</option>
+            <option value="lunch">도시락</option>
+            <option value="side">밑반찬</option>
           </select>
         </div>
       </div>
@@ -443,7 +435,7 @@
           <input class="input" type="text" id="kakaoKeyInput" placeholder="카카오디벨로퍼스에서 발급받은 REST API 키">
         </div>
       </div>
-      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">이 키는 Supabase의 settings 표에 저장돼서 로그인한 직원이면 누구나 같은 키를 써요(깃허브에는 올라가지 않습니다). <a href="https://developers.kakao.com/" target="_blank" rel="noopener">카카오디벨로퍼스</a>에서 애플리케이션을 만들고 "REST API 키"를 복사해서 붙여넣어주세요.</p>
+      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">이 키는 Supabase의 settings 표에 저장돼서 이 화면을 여는 직원 모두가 같은 키를 써요(깃허브에는 올라가지 않습니다). <a href="https://developers.kakao.com/" target="_blank" rel="noopener">카카오디벨로퍼스</a>에서 애플리케이션을 만들고 "REST API 키"를 복사해서 붙여넣어주세요.</p>
       <div class="form-actions">
         <button type="button" class="btn btn-line" id="kakaoKeySave">키 저장</button>
         <button type="button" class="btn btn-line" id="geocodeBtn">주소 좌표 연결하기</button>
@@ -456,14 +448,14 @@
       <h2 class="card-title">지도</h2>
       <div id="deliveryMap" style="margin-top:var(--space-3);"></div>
       <div class="map-legend">
-        <span><i style="background:var(--ink);"></i>서대문노인종합복지관(출발지)</span>
+        <span><i style="background:var(--ink);"></i><span class="origin-name">복지관</span>(출발지)</span>
         <span><i style="background:var(--brand);"></i>배정됨</span>
         <span><i style="background:var(--ink-soft);"></i>미배정</span>
       </div>
       <p class="caption-text" style="color:var(--ink-muted);margin-top:var(--space-2);">주소에 좌표가 연결된 대상자만 지도에 표시돼요. 배정 상태 기준이라 오늘 배달 요일(밑반찬·도시락)과 무관하게 전체가 나와요 — 오늘 배달 대상만 보려면 아래 "배달 배정 현황" 목록을 확인하세요.</p>
     </div>
 
-    <div class="card">
+    <div class="card" id="assignCard">
       <div class="driver-block-head">
         <h2 class="card-title">배달 배정 현황</h2>
         <div class="form-actions">
@@ -480,7 +472,7 @@
       </div>
       <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-2);">좌표가 연결된 미배정 대상자를 가까운 무리로 나눠, 2인 1조마다 담당 인원만큼 넣어요. 이미 배정된 대상자는 그대로 둬요. 좌표가 없으면 위 "지도 설정"에서 먼저 주소 좌표를 연결해 주세요.</p>
       <p class="caption-text" id="autoAssignResult" style="margin:0 0 var(--space-3);" aria-live="polite"></p>
-      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">길찾기 출발지: 서대문노인종합복지관 (서울특별시 서대문구 독립문로8길 57) · "배달원용 화면"은 공유 PIN을 입력하면 누구나 실시간으로 같은 데이터를 봅니다.</p>
+      <p class="caption-text" style="color:var(--ink-muted);margin:0 0 var(--space-3);">길찾기 출발지: <span class="origin-text"></span> · "배달원용 화면"은 공유 PIN을 입력하면 누구나 실시간으로 같은 데이터를 봅니다.</p>
       <div class="grid-auto" style="margin-top:var(--space-3);">
         <div class="field">
           <label for="assignView">보기</label>
@@ -493,10 +485,25 @@
           <label for="assignService">서비스 구분</label>
           <select class="input" id="assignService">
             <option value="">전체</option>
-            <option value="lunch">도시락 (월~금)</option>
-            <option value="side">밑반찬 (월·목)</option>
+            <option value="lunch">도시락</option>
+            <option value="side">밑반찬</option>
           </select>
         </div>
+      </div>
+      <div class="print-bar section-gap" style="margin-top:var(--space-4);">
+        <div class="field">
+          <label for="printDate">배정표 날짜</label>
+          <input class="input" type="date" id="printDate">
+        </div>
+        <button type="button" class="btn btn-line" id="printPreviewBtn">인쇄 미리보기</button>
+      </div>
+      <div id="printPreview" hidden>
+        <div class="print-bar">
+          <button type="button" class="btn btn-dark" id="printBtn">인쇄</button>
+          <button type="button" class="btn btn-line" id="printCloseBtn">미리보기 닫기</button>
+          <span class="caption-text" style="color:var(--ink-muted);">이름은 위 "이름 전체 보기" 상태대로 인쇄돼요.</span>
+        </div>
+        <div class="paper-wrap"><div class="paper" id="printPaper"></div></div>
       </div>
       <p class="caption-text" id="assignTodayNote" style="color:var(--ink-muted);margin:var(--space-2) 0 0;"></p>
       <div id="assignmentBody" style="margin-top:var(--space-2);"></div>
@@ -505,12 +512,15 @@
 
 </main>
 
-</div>
+<div id="printSheet"></div>
 
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="vendor/supabase/supabase.js"></script>
-<script src="js/supabase-config.js"></script>
+<script src="config.js"></script>
+<script src="core/todaymeal.js"></script>
+<script src="orgs/default.js"></script>
+<script src="delivery-days.js"></script>
 <script src="delivery-shift.js"></script>
 <script src="js/delivery.js"></script>
 <script src="core/menu.js"></script>

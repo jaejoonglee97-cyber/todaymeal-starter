@@ -6,16 +6,13 @@
 --           2인 1조·근무 조 칸이 추가됩니다(기존 데이터는 그대로 둡니다).
 --
 -- 접근 권한 설계
---   - 관리자 화면(delivery.html): Supabase Auth 로그인(이메일/비밀번호) 필요.
---     직원 계정은 Supabase 대시보드 → Authentication → Users 에서 관리자가 직접
---     만들어줍니다(가입 화면은 따로 없음). 로그인한 사람(authenticated)은
---     모든 표에 자유롭게 읽고 쓸 수 있습니다. 이 저장소는 신뢰된 직원 소수만
---     쓰는 내부 도구라는 전제입니다 — 사람별로 보이는 범위를 나누지 않습니다.
---   - 배달원 화면(driver.html): 정식 로그인 없이 "공유 PIN"만 입력합니다.
---     표 자체는 익명(anon) 접근을 모두 막아두고, 아래 두 RPC 함수
---     (driver_get_assignments / driver_mark_delivered)만 SECURITY DEFINER로
---     PIN을 검사한 뒤 필요한 데이터만 돌려줍니다. PIN은 settings 표에
---     저장하고, 이 RPC를 통해서만 간접적으로 확인됩니다.
+--   - 관리자 화면(delivery.html): 로그인이 없습니다. 다섯 표 모두 누구나(anon)
+--     읽고 쓸 수 있습니다.
+--     주의: 화면 주소를 아는 사람은 누구나 어르신 이름·주소·연락처와 배달원
+--     PIN(settings 표)을 보고 고칠 수 있습니다. 주소는 직원끼리만 나눕니다.
+--   - 배달원 화면(driver.html): "공유 PIN"을 입력하면 아래 두 RPC 함수
+--     (driver_get_assignments / driver_mark_delivered)가 PIN을 검사한 뒤
+--     필요한 데이터만 돌려줍니다.
 --   - 근무 조(A·B조) 교대 근무표("shift_2026-10" 같은 키), 한 조 기본 근무일
 --     ("shift_target"), 2인 1조 담당 인원("crew_capacity")도 settings 표에 둡니다.
 --   - 카카오 REST API 키와 복지관 출발지 좌표도 settings 표에 저장해
@@ -111,6 +108,11 @@ alter table drivers add constraint drivers_team_check check (team in ('', 'A', '
 create index if not exists drivers_crew_id_idx on drivers(crew_id);
 create index if not exists recipients_crew_id_idx on recipients(crew_id);
 
+-- 대상자는 이용자 화면(member_users)에서 불러옵니다. 서비스가 도시락·밑반찬이고 상태가 '이용'인 분만
+-- 배달 화면이 열릴 때 회원번호(member_no)로 이어 붙이고, 이름·주소·연락처·서비스·구역(관할동)을 맞춥니다.
+alter table recipients add column if not exists member_no text;
+create unique index if not exists recipients_member_no_idx on recipients(member_no);
+
 -- ----------------------------------------------------------------------------
 -- 4. 설정값 (카카오 API 키, 복지관 출발지 좌표, 배달원 공유 PIN, 근무표)
 -- ----------------------------------------------------------------------------
@@ -134,29 +136,32 @@ alter table delivery_logs enable row level security;
 alter table settings enable row level security;
 alter table crews enable row level security;
 
--- 로그인한 직원(관리자 화면)은 다섯 표 모두 자유롭게 읽고 씁니다.
+-- 관리자 화면에 로그인이 없으므로 다섯 표 모두 누구나 읽고 씁니다.
 drop policy if exists "staff manage drivers" on drivers;
-create policy "staff manage drivers" on drivers
-  for all to authenticated using (true) with check (true);
+drop policy if exists "누구나 읽고 쓰기" on drivers;
+create policy "누구나 읽고 쓰기" on drivers
+  for all to anon, authenticated using (true) with check (true);
 
 drop policy if exists "staff manage recipients" on recipients;
-create policy "staff manage recipients" on recipients
-  for all to authenticated using (true) with check (true);
+drop policy if exists "누구나 읽고 쓰기" on recipients;
+create policy "누구나 읽고 쓰기" on recipients
+  for all to anon, authenticated using (true) with check (true);
 
 drop policy if exists "staff manage delivery_logs" on delivery_logs;
-create policy "staff manage delivery_logs" on delivery_logs
-  for all to authenticated using (true) with check (true);
+drop policy if exists "누구나 읽고 쓰기" on delivery_logs;
+create policy "누구나 읽고 쓰기" on delivery_logs
+  for all to anon, authenticated using (true) with check (true);
 
 drop policy if exists "staff manage settings" on settings;
-create policy "staff manage settings" on settings
-  for all to authenticated using (true) with check (true);
+drop policy if exists "누구나 읽고 쓰기" on settings;
+create policy "누구나 읽고 쓰기" on settings
+  for all to anon, authenticated using (true) with check (true);
 
 drop policy if exists "staff manage crews" on crews;
-create policy "staff manage crews" on crews
-  for all to authenticated using (true) with check (true);
+drop policy if exists "누구나 읽고 쓰기" on crews;
+create policy "누구나 읽고 쓰기" on crews
+  for all to anon, authenticated using (true) with check (true);
 
--- anon(비로그인) 역할에는 표에 대한 정책을 하나도 주지 않습니다 — RLS가 기본
--- 거부이므로, 배달원 화면은 아래 RPC 함수를 거치지 않으면 아무것도 못 읽습니다.
 
 -- ============================================================================
 -- 배달원용 RPC (PIN으로 직접 검사, SECURITY DEFINER로 표를 우회해서 조회)
