@@ -4,8 +4,6 @@
   // Supabase 연결 정보는 다른 화면과 같이 config.js(window.ONUL_CONFIG)에서 읽습니다.
   const cfg = (window.ONUL_CONFIG && window.ONUL_CONFIG.supabase) || {};
   const sb = window.supabase.createClient(cfg.url, cfg.anonKey);
-  // 이용자 표의 기관 id — 배달 요일(이용자 화면 운영 요일)을 읽을 때 씁니다.
-  const ORG = (() => { try { return (window.TodayMeal && TodayMeal.org().id) || "default"; } catch (e) { return "default"; } })();
   const PIN_KEY = "smp08_driver_pin";
   // 이용자 이름은 기본으로 "김○○ 님"처럼 가리고, "이름 전체 보기"를 누를 때만 다 보여 줍니다.
   let showFull = false;
@@ -25,7 +23,7 @@
     return showFull ? trimmed + " 님" : (trimmed ? trimmed[0] + "○○ 님" : "");
   }
 
-  // lunch: 도시락, side: 밑반찬. 배달 요일은 이용자 화면 설정의 운영 요일을 읽어 applyServiceDays()로 채웁니다.
+  // lunch: 도시락, side: 밑반찬. 배달 요일은 기관 설정 → 사업의 운영 요일을 읽어(delivery-days.js) applyServiceDays()로 채웁니다.
   const SERVICES = {
     lunch: { label: "도시락", days: [], dayText: "", chip: "chip-lunch" },
     side:  { label: "밑반찬", days: [], dayText: "", chip: "chip-side" }
@@ -90,7 +88,7 @@
   async function tryEnter(pin) {
     const [{ data, error }, days] = await Promise.all([
       sb.rpc("driver_get_assignments", { p_pin: pin }),
-      window.DeliveryDays.load(sb, ORG)
+      window.DeliveryDays.load(sb, false)
     ]);
     applyServiceDays(days);
     if (error) {

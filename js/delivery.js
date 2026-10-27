@@ -54,7 +54,7 @@
   }
 
   // ---------- 서비스 구분 ----------
-  // lunch: 도시락, side: 밑반찬. 배달 요일은 이용자 화면 설정의 운영 요일을 읽어 applyServiceDays()로 채웁니다.
+  // lunch: 도시락, side: 밑반찬. 배달 요일은 기관 설정 → 사업의 운영 요일을 읽어(delivery-days.js) applyServiceDays()로 채웁니다.
   const SERVICES = {
     lunch: { label: "도시락", days: [], dayText: "", chip: "chip-lunch" },
     side:  { label: "밑반찬", days: [], dayText: "", chip: "chip-side" }
@@ -229,7 +229,7 @@
   async function boot() {
     const loadingBanner = document.getElementById("loadingBanner");
     loadingBanner.hidden = false;
-    const [days] = await Promise.all([window.DeliveryDays.load(sb, ORG), syncFromMembers()]);
+    const [days] = await Promise.all([window.DeliveryDays.load(sb, true), syncFromMembers()]);
     applyServiceDays(days);
     fillServiceOptions();
     await Promise.all([loadDrivers(), loadCrews(), loadRecipients(), loadSettings()]);
