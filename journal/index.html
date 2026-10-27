@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>오늘한끼 식사제공/운영일지</title>
+<link rel="stylesheet" href="../common.css">
+<link rel="stylesheet" href="journal.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="container topbar-inner">
+    <a class="logo" href="#make" aria-label="오늘한끼 처음으로">
+      <span class="logo-mark" aria-hidden="true"></span>
+      <span class="logo-text">오늘한끼</span>
+    </a>
+    <nav class="mainnav" aria-label="주 메뉴">
+      <a href="#make">홈</a>
+      <a href="#make">이용자</a>
+      <a href="#make">출석·식수</a>
+      <a href="#make" aria-current="page">식단·일지</a>
+      <a href="#make">검수·위생</a>
+      <a href="#make">배달</a>
+      <a href="#make">예산·보고</a>
+    </nav>
+  </div>
+</header>
+
+<div class="subbar">
+  <nav class="container subnav" aria-label="식단·일지 메뉴">
+    <a href="#make">식단</a>
+    <a href="#make">운영일지</a>
+    <a href="#make" aria-current="page">식사제공/운영일지</a>
+  </nav>
+</div>
+
+<main class="container page">
+  <div class="page-head">
+    <h1 class="display-l">식사제공/운영일지</h1>
+    <p class="lead">기관 양식 PDF 위에 시스템 기록을 채워 일지를 만들어요. 출력할 항목과 기간은 그때그때 고를 수 있어요.</p>
+    <p class="chip chip-warn" id="example-note">지금은 예시 데이터예요. 공용 DB가 연결되면 실제 기록으로 바뀌어요.</p>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="식사제공/운영일지 메뉴">
+    <button class="tab" role="tab" id="tab-btn-make" aria-controls="tab-make" aria-selected="true">일지 만들기</button>
+    <button class="tab" role="tab" id="tab-btn-templates" aria-controls="tab-templates" aria-selected="false" tabindex="-1">양식 관리</button>
+    <button class="tab" role="tab" id="tab-btn-photos" aria-controls="tab-photos" aria-selected="false" tabindex="-1">사진 올리기</button>
+  </div>
+
+  <!-- 일지 만들기 -->
+  <section class="tabpanel" id="tab-make" role="tabpanel" aria-labelledby="tab-btn-make">
+    <div class="make-grid">
+      <div class="card make-controls">
+        <div class="field">
+          <label for="tpl-select">양식</label>
+          <select id="tpl-select" class="input"></select>
+        </div>
+
+        <fieldset class="group">
+          <legend class="card-title">출력 기간</legend>
+          <div class="seg" role="radiogroup" aria-label="기간 종류">
+            <label class="seg-item"><input type="radio" name="range-mode" value="day" id="mode-day" checked> 하루</label>
+            <label class="seg-item"><input type="radio" name="range-mode" value="range" id="mode-range"> 기간</label>
+          </div>
+          <div class="date-row">
+            <label class="field">
+              <span id="date-from-label">날짜</span>
+              <input type="date" id="date-from" class="input">
+            </label>
+            <label class="field" id="date-to-wrap" hidden>
+              <span>까지</span>
+              <input type="date" id="date-to" class="input">
+            </label>
+          </div>
+          <div class="quick" aria-label="자주 쓰는 기간">
+            <button type="button" class="btn btn-line btn-pill btn-sm" data-quick="today">오늘</button>
+            <button type="button" class="btn btn-line btn-pill btn-sm" data-quick="yesterday">어제</button>
+            <button type="button" class="btn btn-line btn-pill btn-sm" data-quick="week">이번 주</button>
+            <button type="button" class="btn btn-line btn-pill btn-sm" data-quick="month">이번 달</button>
+            <button type="button" class="btn btn-line btn-pill btn-sm" data-quick="lastMonth">지난달</button>
+          </div>
+          <p class="hint" id="range-info"></p>
+        </fieldset>
+
+        <fieldset class="group">
+          <legend class="card-title">출력할 항목</legend>
+          <div class="preset-row">
+            <label class="sr-only" for="preset-select">저장한 출력 설정</label>
+            <select id="preset-select" class="input"></select>
+          </div>
+          <div class="check-tools">
+            <button type="button" class="btn btn-line btn-sm" id="check-all">모두 고르기</button>
+            <button type="button" class="btn btn-line btn-sm" id="check-none">모두 빼기</button>
+          </div>
+          <div id="checklist" class="checklist"></div>
+          <div class="preset-save">
+            <label class="sr-only" for="preset-name">출력 설정 이름</label>
+            <input id="preset-name" class="input" type="text" placeholder="예) 구청 제출용">
+            <button type="button" class="btn btn-line" id="preset-save">이 조합 저장</button>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="make-preview">
+        <div class="card-yellow alert" id="photo-alert" hidden>
+          <p class="label" id="photo-alert-kicker">누락 알림</p>
+          <p class="card-title" id="photo-alert-text"></p>
+          <button type="button" class="btn btn-dark btn-sm" id="photo-alert-go">빠진 사진 채우기</button>
+        </div>
+
+        <div class="card preview-card">
+          <div class="preview-head">
+            <div class="pager">
+              <button type="button" class="btn btn-line icon-btn" id="page-prev" aria-label="이전 쪽">
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+              </button>
+              <p class="pager-info" id="page-info" aria-live="polite"></p>
+              <button type="button" class="btn btn-line icon-btn" id="page-next" aria-label="다음 쪽">
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+              </button>
+            </div>
+            <div class="summary" id="summary" aria-label="이 쪽 칸 상태"></div>
+          </div>
+          <div class="preview-body">
+            <div class="stage" id="preview-stage">
+              <canvas id="preview-canvas" aria-label="일지 미리보기. 칸을 누르면 값을 고칠 수 있어요."></canvas>
+              <p class="empty-state" id="preview-empty" hidden></p>
+            </div>
+            <aside class="cell-editor" id="cell-editor" aria-live="polite">
+              <p class="card-title">칸 고치기</p>
+              <p class="hint" id="cell-hint">미리보기에서 칸을 누르면 여기에서 값을 고칠 수 있어요.</p>
+              <div id="cell-form" hidden>
+                <p class="cell-name"><span id="cell-label"></span> <span class="chip" id="cell-status"></span></p>
+                <label class="field" for="cell-value">이 쪽에 들어갈 글</label>
+                <textarea id="cell-value" class="input textarea" rows="6"></textarea>
+                <div class="cell-actions">
+                  <button type="button" class="btn btn-dark" id="cell-apply">이 쪽에 적용</button>
+                  <button type="button" class="btn btn-line" id="cell-reset">원래 값으로</button>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </div>
+
+        <div class="make-actions">
+          <button type="button" class="btn btn-primary btn-lg" id="btn-make">PDF 만들기</button>
+          <p class="hint" id="make-status" aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 양식 관리 -->
+  <section class="tabpanel" id="tab-templates" role="tabpanel" aria-labelledby="tab-btn-templates" hidden>
+    <div class="tpl-head">
+      <div>
+        <h2 class="title">등록한 양식</h2>
+        <p class="hint">기관이 쓰는 양식에서 내용을 지운 <b>빈 양식 PDF</b>를 올리고, 칸마다 항목을 연결해요. 먼저 시험해 보고 싶으면 <a href="test.html">양식 테스트</a>에서 해 보세요.</p>
+      </div>
+      <label class="btn btn-dark upload-btn">
+        <input type="file" id="tpl-upload" accept="application/pdf" class="sr-only">
+        빈 양식 PDF 올리기
+      </label>
+    </div>
+    <div class="tpl-list" id="tpl-list"></div>
+
+    <div class="card tpl-editor" id="tpl-editor" hidden>
+      <div class="editor-head">
+        <label class="field grow">
+          <span>양식 이름</span>
+          <input id="ed-name" class="input" type="text">
+        </label>
+        <label class="field">
+          <span>작성 단위</span>
+          <select id="ed-unit" class="input">
+            <option value="day_all">하루 1쪽 · 모든 사업</option>
+            <option value="day_program">하루 × 사업마다 1쪽</option>
+          </select>
+        </label>
+        <fieldset class="field ed-programs">
+          <legend>들어가는 사업 (순서대로)</legend>
+          <div id="ed-programs" class="pill-row"></div>
+        </fieldset>
+      </div>
+
+      <div class="editor-body">
+        <div class="editor-stage-wrap">
+          <div class="editor-tools">
+            <button type="button" class="btn btn-line icon-btn" id="ed-prev" aria-label="이전 쪽">
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+            </button>
+            <p class="pager-info" id="ed-page-info"></p>
+            <button type="button" class="btn btn-line icon-btn" id="ed-next" aria-label="다음 쪽">
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+            </button>
+            <p class="hint">빈 곳을 끌면 새 칸이 생겨요. 칸을 끌어 옮기고, 오른쪽 아래 모서리로 크기를 맞춰요.</p>
+          </div>
+          <div class="editor-stage" id="ed-stage" tabindex="0" aria-label="양식 쪽. 칸을 그리고 고르는 곳">
+            <canvas id="ed-canvas"></canvas>
+            <div class="box-layer" id="ed-boxes"></div>
+          </div>
+        </div>
+
+        <aside class="editor-side">
+          <p class="card-title">고른 칸</p>
+          <p class="hint" id="ed-hint">칸을 고르거나 새로 그려 주세요.</p>
+          <div id="ed-form" hidden>
+            <label class="field">
+              <span>연결할 항목</span>
+              <select id="ed-field" class="input"></select>
+            </label>
+            <label class="field" id="ed-format-wrap">
+              <span>표기법</span>
+              <select id="ed-format" class="input"></select>
+            </label>
+            <div class="two">
+              <label class="field"><span>글자 크기 (pt)</span><input id="ed-font" class="input" type="number" min="5" max="30" step="0.5"></label>
+              <label class="field"><span>최소 크기 (pt)</span><input id="ed-minfont" class="input" type="number" min="5" max="30" step="0.5"></label>
+            </div>
+            <div class="two">
+              <label class="field"><span>가로 정렬</span>
+                <select id="ed-align" class="input"><option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option></select>
+              </label>
+              <label class="field"><span>세로 정렬</span>
+                <select id="ed-valign" class="input"><option value="middle">가운데</option><option value="top">위</option></select>
+              </label>
+            </div>
+            <div class="four">
+              <label class="field"><span>x</span><input id="ed-x" class="input" type="number" step="0.5"></label>
+              <label class="field"><span>y</span><input id="ed-y" class="input" type="number" step="0.5"></label>
+              <label class="field"><span>너비</span><input id="ed-w" class="input" type="number" step="0.5" min="8"></label>
+              <label class="field"><span>높이</span><input id="ed-h" class="input" type="number" step="0.5" min="8"></label>
+            </div>
+            <button type="button" class="btn btn-line" id="ed-delete">이 칸 지우기</button>
+          </div>
+        </aside>
+      </div>
+
+      <div class="editor-foot">
+        <p class="label" id="ed-count"></p>
+        <div class="editor-foot-actions">
+          <button type="button" class="btn btn-line" id="ed-close">닫기</button>
+          <button type="button" class="btn btn-primary" id="ed-save">양식 저장</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 사진 올리기 -->
+  <section class="tabpanel" id="tab-photos" role="tabpanel" aria-labelledby="tab-btn-photos" hidden>
+    <div class="photo-grid">
+      <div class="card photo-today">
+        <h2 class="title">오늘 사진 올리기</h2>
+        <p class="hint">배식·배달을 마치면 바로 올려 주세요. 날짜는 자동으로 들어가요.</p>
+        <label class="field">
+          <span>날짜</span>
+          <input type="date" id="ph-date" class="input">
+        </label>
+        <fieldset class="field">
+          <legend>사업</legend>
+          <div class="pill-row" id="ph-programs" role="radiogroup" aria-label="사업"></div>
+        </fieldset>
+        <div class="photo-buttons">
+          <label class="btn btn-primary btn-lg upload-btn">
+            <input type="file" id="ph-camera" accept="image/*" capture="environment" class="sr-only">
+            사진 찍기
+          </label>
+          <label class="btn btn-line btn-lg upload-btn">
+            <input type="file" id="ph-album" accept="image/*" multiple class="sr-only">
+            앨범에서 고르기
+          </label>
+        </div>
+        <div class="thumbs" id="ph-thumbs"></div>
+        <h3 class="card-title">이날 등록 현황</h3>
+        <ul class="status-list" id="ph-status"></ul>
+      </div>
+
+      <div class="card photo-month">
+        <h2 class="title">빠진 사진 채우기</h2>
+        <p class="hint">한 달 운영일 중 사진이 없는 날을 보여 줘요. 여러 장을 한꺼번에 올리면 찍은 날짜로 자동으로 넣어요.</p>
+        <div class="month-tools">
+          <label class="field">
+            <span>달</span>
+            <input type="month" id="ph-month" class="input">
+          </label>
+          <label class="field">
+            <span>넣을 사업</span>
+            <select id="ph-bulk-program" class="input">
+              <option value="auto">자동 (그날 사진이 빠진 사업)</option>
+            </select>
+          </label>
+          <label class="btn btn-line upload-btn">
+            <input type="file" id="ph-bulk" accept="image/*" multiple class="sr-only">
+            한꺼번에 올리기
+          </label>
+        </div>
+        <p class="label" id="ph-month-summary"></p>
+        <ul class="bulk-result" id="ph-bulk-result" aria-live="polite"></ul>
+        <div class="table-wrap">
+          <table class="month-table" id="ph-month-table"></table>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<!-- PDF 도구: pdf.js(양식 화면 그리기), pdf-lib(PDF 만들기) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+
+<script src="js/util.js"></script>
+<script src="js/fields.js"></script>
+<script src="js/store.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/fake-data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/sample-template.js"></script>
+<script src="js/output.js"></script>
+<script src="js/photos.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/app.js"></script>
+<script src="../core/menu.js"></script>
+</body>
+</html>

@@ -51,8 +51,10 @@
     return m ? decodeURIComponent(m[1]) : "";
   }
 
-  // 기관 설정 화면에서 저장한 값 (지금 기관 것만)
+  // 기관 설정 화면에서 저장한 값 (지금 기관 것만). Supabase 를 쓰면 useSettings() 로 넣은 값이 먼저예요.
+  var override = null;
   function saved() {
+    if (override) return override;
     try {
       var s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
       return s && s.orgId === api.currentId() ? s : null;
@@ -76,6 +78,7 @@
     },
     // 고르는 순서: 주소의 ?org= → 이 브라우저에서 마지막으로 고른 기관 → <html data-org> → "default"
     currentId: function () {
+      if (override && override.orgId && registry[override.orgId]) return override.orgId;
       var candidates = [query("org")];
       try { candidates.push(localStorage.getItem(ORG_KEY)); } catch (e) { /* 무시 */ }
       candidates.push(document.documentElement.getAttribute("data-org"), "default");
@@ -118,6 +121,8 @@
     settingsDefaults: defaultsOf,
     settingsKey: SETTINGS_KEY,
     savedSettings: saved,
+    // Supabase 등에서 읽어 온 기관 설정을 씀 (TodayMeal.db.loadSettings 결과)
+    useSettings: function (obj) { override = obj; },
     // "attendance.closeTime" → 저장한 값, 없으면 등록한 기본값
     setting: function (path) {
       var p = path.split("."), def = sections.filter(function (x) { return x.key === p[0]; })[0];

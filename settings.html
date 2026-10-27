@@ -11,14 +11,14 @@
   <!-- 상단 메뉴 -->
   <header class="top-nav">
     <div class="container top-nav-inner">
-      <a class="logo display-m" href="index.html">오늘한끼</a>
+      <a class="logo display-m" href="dashboard.html">오늘한끼</a>
       <nav aria-label="주 메뉴">
         <ul class="menu">
-          <li><a href="index.html">홈</a></li>
+          <li><a href="dashboard.html">홈</a></li>
           <li><a href="users.html">이용자</a></li>
           <li><a href="attendance.html">출석·식수</a></li>
           <li><a href="meals.html">식단·일지</a></li>
-          <li><a href="inspection.html">검수·위생</a></li>
+          <li><a href="hygiene.html">검수·위생</a></li>
           <li><a href="delivery.html">배달</a></li>
           <li><a href="budget.html">예산·보고</a></li>
         </ul>
@@ -63,8 +63,13 @@
   <script src="orgs/default.js"></script>
   <script src="orgs/example-b.js"></script>
   <!-- 화면별 설정: 각 화면 담당자가 settings/<화면>.js 를 만들고 여기 한 줄 추가 (MODULES.md 참고) -->
-  <script src="settings/example-attendance.js"></script>
+  <script src="settings/attendance.js"></script>
+  <script src="settings/budget.js"></script>
+  <script src="settings/meals.js"></script>
+  <script src="settings/daily-log.js"></script>
+  <script src="settings/receiving.js"></script>
   <!-- 이 화면 -->
   <script src="settings.js"></script>
+<script src="core/menu.js"></script>
 </body>
 </html>

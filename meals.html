@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>식단 작성 — 오늘한끼</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="meal/meal.css">
+  <link rel="stylesheet" href="meal/print.css">
+  <link rel="stylesheet" href="meal/meals.css">
+</head>
+<body>
+  <!-- 상단 메뉴 + 식단·일지 메뉴 (MealUI.boot 가 채워요) -->
+  <div id="app-header"></div>
+
+  <!-- 첫 화면 띠: 식단 작성 / 조리계획서 / 조리실 화면에 따라 글이 바뀌어요 -->
+  <section class="hero-band">
+    <div class="container hero-head">
+      <div>
+        <p class="eyebrow">식단·일지 · <span id="hero-org"></span></p>
+        <h1 class="display-l" id="hero-title">식단 작성</h1>
+        <p class="hero-desc" id="hero-desc">사업마다 한 주 식단을 적어요. 메뉴 이름이 조리계획서와 맞으면 바로 불러와요.</p>
+      </div>
+      <div class="hero-actions" id="hero-actions"></div>
+    </div>
+  </section>
+
+  <main class="container page-main" id="main" tabindex="-1"></main>
+
+  <!-- 조리계획서 쓰기·고치기 (두 탭이 함께 써요) -->
+  <dialog class="recipe-dialog" id="recipe-dialog" aria-labelledby="recipe-dialog-title"></dialog>
+
+  <!-- 공통 뼈대 -->
+  <script src="core/todaymeal.js"></script>
+  <script src="core/xlsx-read.js"></script>
+  <!-- 기관 설정 -->
+  <script src="orgs/default.js"></script>
+  <script src="orgs/example-b.js"></script>
+  <script src="settings/meals.js"></script>
+  <script src="settings/daily-log.js"></script>
+  <script src="settings/receiving.js"></script>
+  <!-- 식단·일지 공통 -->
+  <script src="meal/store.js"></script>
+  <script src="meal/common.js"></script>
+  <script src="meal/forms.js"></script>
+  <script src="meal/sample.js"></script>
+  <!-- 이 화면 -->
+  <script src="meal/forms-menu.js"></script>
+  <script src="meal/meals.js"></script>
+<script src="core/menu.js"></script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>인쇄 — 오늘한끼</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="meal/meal.css">
+  <link rel="stylesheet" href="meal/print.css">
+  <link rel="stylesheet" href="meal/print-center.css">
+</head>
+<body>
+  <!-- 상단 메뉴 + 식단·일지 메뉴 (MealUI.boot 가 채워요) -->
+  <div id="app-header"></div>
+
+  <section class="hero-band">
+    <div class="container hero-head">
+      <div>
+        <p class="eyebrow">식단·일지 · <span id="hero-org"></span></p>
+        <h1 class="display-l">인쇄</h1>
+        <p class="hero-desc">식단표·조리계획서·보존식 라벨·입고 사진·운영일지를 A4 서식 그대로 뽑아요. 여러 개를 골라 한 번에 인쇄할 수 있어요. PDF로 저장하려면 인쇄 창에서 ‘PDF로 저장’을 골라요.</p>
+      </div>
+      <div class="hero-actions">
+        <p class="save-state" id="page-summary" aria-live="polite">양식을 골라 주세요</p>
+        <button type="button" class="btn btn-primary" id="btn-print" disabled>인쇄하기</button>
+      </div>
+    </div>
+  </section>
+
+  <main class="container page-main print-layout" id="main" tabindex="-1">
+    <section class="card print-preview" aria-labelledby="preview-title">
+      <h2 class="visually-hidden" id="preview-title">미리보기</h2>
+      <div class="sheet-scroll"><div class="sheets" id="sheets" aria-busy="false"></div></div>
+    </section>
+    <aside class="print-controls no-print" aria-label="인쇄할 양식과 조건">
+      <div class="card stack" id="controls"></div>
+    </aside>
+  </main>
+
+  <!-- 공통 뼈대 -->
+  <script src="core/todaymeal.js"></script>
+  <!-- 기관 설정 -->
+  <script src="orgs/default.js"></script>
+  <script src="orgs/example-b.js"></script>
+  <script src="settings/meals.js"></script>
+  <script src="settings/daily-log.js"></script>
+  <script src="settings/receiving.js"></script>
+  <!-- 식단·일지 공통 -->
+  <script src="meal/store.js"></script>
+  <script src="meal/common.js"></script>
+  <script src="meal/forms.js"></script>
+  <script src="meal/sample.js"></script>
+  <script src="meal/log-calc.js"></script>
+  <!-- 인쇄 양식 (각 화면이 등록) -->
+  <script src="meal/forms-menu.js"></script>
+  <script src="meal/vendor-formats.js"></script>
+  <script src="meal/forms-receiving.js"></script>
+  <script src="meal/forms-log.js"></script>
+  <!-- 이 화면 -->
+  <script src="meal/print-center.js"></script>
+<script src="core/menu.js"></script>
+</body>
+</html>
