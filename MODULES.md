@@ -6,9 +6,9 @@
 
 ```
 core/                     공통 뼈대 (모든 화면이 함께 씀 — 공통 담당만 고침)
-  todaymeal.js            기관 설정 등록·선택·읽기 (TodayMeal)
+  todaymeal.js            기관 설정 등록·선택·읽기, 모드와 '오늘', 저장소 목록·되돌리기 (TodayMeal)
   xlsx-read.js            올린 엑셀(.xlsx)의 글자·병합 읽기 (XlsxRead)
-  menu.js                 공통 위쪽 메뉴 연결 — 모든 화면의 홈·이용자·출석·식수… 링크를 실제 화면으로 맞춰요
+  menu.js                 공통 위쪽 메뉴 연결 — 모든 화면의 홈·이용자·출석·식수… 링크를 실제 화면으로 맞추고, 모드 띠를 넣어요
   xlsx-lite.js            엑셀(.xlsx) 파일 만들기 — 병합·테두리·제목 (XlsxLite)
   db-config.js            저장 위치 설정: local(브라우저) / supabase
   db.js                   Supabase 연결: 로그인, 표 읽기·쓰기 (TodayMeal.db)
@@ -63,6 +63,7 @@ docs/meal-backend.md      위 테이블·API·저장 어댑터 설명
 화면은 아래 순서로 불러옵니다.
 
 ```html
+<script src="config.js"></script>            <!-- 기관 DB 연결 정보 (비어 있으면 브라우저 저장) -->
 <script src="core/todaymeal.js"></script>
 <script src="orgs/default.js"></script>
 <script src="settings/내화면.js"></script>   <!-- 내 화면 설정 칸이 있으면 -->
@@ -73,6 +74,38 @@ docs/meal-backend.md      위 테이블·API·저장 어댑터 설명
 var org = TodayMeal.org();                    // 기관명, 사업(programs), 재원(funds) — 기관 설정 화면에서 바꾼 값이 반영됨
 org.programs.forEach(function (p) { ... });   // { key: "dining", name: "경로식당" } (name 은 보고서에 쓸 이름)
 TodayMeal.setting("attendance.closeTime");    // 내 화면 설정 값 (저장한 값이 없으면 기본값)
+```
+
+## 모드와 '오늘' (`TodayMeal.today()`)
+
+교육장에서 모두 같은 화면을 보도록, 오늘한끼에는 세 가지 모드가 있어요.
+
+| 모드 | `TodayMeal.mode()` | '오늘' | 저장 |
+|---|---|---|---|
+| 체험 (처음 열면 이 모드) | `"demo"` | 교육 기준일 **2026-10-13 (화)** 로 고정 | 이 브라우저 |
+| 우리 기관 시험 | `"trial"` | 실제 오늘 | 이 브라우저 |
+| 기관 DB 연결 | `"live"` (`config.js`에 Supabase 값이 있을 때) | 실제 오늘 | 기관 DB |
+
+- **'오늘'은 꼭 공통 함수로 구해요.** 화면에서 `new Date()`로 오늘 날짜를 구하면 체험 중에 화면마다 날짜가 달라져요.
+  - `TodayMeal.today()` — 오늘 `Date`. 순서: 주소의 `?date=2026-10-15` → 체험이면 교육 기준일 → 실제 오늘
+  - `TodayMeal.todayYmd()` — 같은 날을 `"YYYY-MM-DD"`로
+  - `TodayMeal.baseToday()` — 주소의 `?date=`를 빼고 본 오늘. 예시 자료를 만들 때, 「오늘로」 버튼에 써요
+  - `TodayMeal.now()` — 오늘 날짜 + 지금 시각. 기록 시각에 써요
+  - 저장 시각(`updated_at` 같은 서버 기록)처럼 실제 시각이 필요한 곳은 `new Date()`를 그대로 써요.
+- 체험·시험 중에는 `core/menu.js`가 화면 맨 위에 **모드 띠**를 넣어요. 체험 중에는 「체험 처음으로 되돌리기」, 시험 중에는 「체험으로 돌아가기」 버튼이 있어요.
+- `TodayMeal.reset("demo")`는 이 브라우저의 오늘한끼 기록을 모두 지우고 그 화면을 다시 열어요. (`"trial"`이면 지운 뒤 우리 기관 시험 모드로 시작해요.) 지우기는 다시 열린 화면에서 다른 스크립트보다 먼저 해요.
+
+### 새 저장소를 만들면 목록에 더해요
+
+「체험 처음으로 되돌리기」는 `core/todaymeal.js` 맨 위의 `STORAGE` 목록에 있는 것만 지워요.
+**새 화면이 `localStorage`·`sessionStorage`·IndexedDB에 저장하면 그 이름을 목록에 꼭 더해요.** (끝이 `*`이면 그 글자로 시작하는 이름 모두)
+
+```js
+var STORAGE = {
+  local:   ["todaymeal.mode", "ohk-users-v1", "todaymeal.meal.*", …],
+  session: ["todaymeal.attendance.*", …],
+  idb:     ["todaymeal-meal", "onulhankki-hygiene", "onul-journal"]
+};
 ```
 
 ## 위쪽 메뉴 (`core/menu.js`)

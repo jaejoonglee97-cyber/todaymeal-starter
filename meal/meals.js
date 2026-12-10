@@ -922,7 +922,7 @@
   };
   ACTS["day-prev"] = function () { planGo({ date: stepDay(P.date, -1) }); };
   ACTS["day-next"] = function () { planGo({ date: stepDay(P.date, 1) }); };
-  ACTS["day-today"] = function () { var t = D.ymd(new Date()); if (t !== P.date) planGo({ date: t }); };
+  ACTS["day-today"] = function () { var t = D.ymd(TodayMeal.baseToday()); if (t !== P.date) planGo({ date: t }); };
   ACTS["day-go"] = function (b) { planGo({ date: b.getAttribute("data-date") }); };
   ACTS.check = function (b) {
     var name = b.getAttribute("data-name");

@@ -33,7 +33,7 @@ window.Journal = window.Journal || {};
     },
 
     today() {
-      return U.iso(new Date());
+      return U.iso(window.TodayMeal ? TodayMeal.today() : new Date());   // 체험 중이면 교육 기준일
     },
 
     monthStart(s) {

@@ -39,7 +39,7 @@ const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
 const lastDay = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m, 0).getDate(); };
 const md = s => `${+s.slice(5, 7)}/${+s.slice(8, 10)}`;
 const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !isNaN(parse(s));
-const TODAY = fmt(new Date());
+const TODAY = fmt(TodayMeal.today());   // 체험 중이면 교육 기준일
 const THIS_YM = TODAY.slice(0, 7);
 
 /* ───────── 도움 함수 ───────── */
@@ -49,7 +49,7 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const icon = id => `<svg class="icon" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 const telHref = p => 'tel:' + String(p || '').replace(/[^\d+]/g, '');
 const maskName = n => !n ? '' : n.length <= 1 ? n : n[0] + '○'.repeat(Math.max(2, n.length - 1)).slice(0, Math.max(2, n.length - 1));
-const age = b => isDate(b) ? (new Date().getFullYear() - +b.slice(0, 4)) : '';
+const age = b => isDate(b) ? (+TODAY.slice(0, 4) - +b.slice(0, 4)) : '';
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;
   clearTimeout(toast.timer); toast.timer = setTimeout(() => { t.hidden = true; }, 3200);
@@ -66,7 +66,7 @@ const ui = { svcFilter: 'all', year: +TODAY.slice(0, 4), showNames: false, searc
   docSvc: 'dining', docMonth: THIS_YM };
 
 function defaultSettings() {
-  const y = new Date().getFullYear();
+  const y = +TODAY.slice(0, 4);
   return {
     orgType: 'senior', orgName: '○○노인종합복지관', district: '○○구',
     cap: { dining: 40, lunchbox: 12, sidedish: 6 },

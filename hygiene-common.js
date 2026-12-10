@@ -20,13 +20,8 @@ const mask = name => { const n = String(name || '').trim(); return n ? n[0] + '�
 // 목록에서는 "김○○ 영양사"처럼 이름만 가려요
 const maskPerson = s => { const [n, ...rest] = String(s || '').trim().split(/\s+/); return [mask(n), ...rest].join(' '); };
 
-// ?date=2026-10-13 으로 '오늘'을 바꿔 볼 수 있어요
-const TODAY = (() => {
-  const q = new URLSearchParams(location.search).get('date');
-  if (q && /^\d{4}-\d{2}-\d{2}$/.test(q)) return parseYmd(q);
-  const n = new Date();
-  return new Date(n.getFullYear(), n.getMonth(), n.getDate());
-})();
+// '오늘'은 공통 함수에서 받아요: 주소의 ?date=2026-10-13 → 체험 중이면 교육 기준일 → 실제 오늘
+const TODAY = TodayMeal.today();
 const now = () => { const n = new Date(); const t = new Date(TODAY); t.setHours(n.getHours(), n.getMinutes(), 0, 0); return t; };
 const mondayOf = d => addDays(d, -((d.getDay() + 6) % 7));
 

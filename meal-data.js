@@ -16,13 +16,8 @@ const dayDiff = (a, b) => Math.round((parseYmd(ymd(a)) - parseYmd(ymd(b))) / 864
 const md = d => `${d.getMonth() + 1}/${d.getDate()}`;
 const mdw = d => `${md(d)}(${WEEK[d.getDay()]})`;
 
-// ?date=2026-10-13 으로 '오늘'을 바꿔 볼 수 있어요
-const TODAY = (() => {
-  const q = new URLSearchParams(location.search).get('date');
-  if (q && /^\d{4}-\d{2}-\d{2}$/.test(q)) return parseYmd(q);
-  const n = new Date();
-  return new Date(n.getFullYear(), n.getMonth(), n.getDate());
-})();
+// '오늘'은 공통 함수에서 받아요: 주소의 ?date=2026-10-13 → 체험 중이면 교육 기준일 → 실제 오늘
+const TODAY = TodayMeal.today();
 function nowStamp() { const n = new Date(); return `${ymd(TODAY)}T${pad(n.getHours())}:${pad(n.getMinutes())}`; }
 
 /* ───────── 운영 달력 ─────────

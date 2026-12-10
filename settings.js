@@ -14,7 +14,7 @@
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
-  function todayIso() { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function todayIso() { return TodayMeal.todayYmd(); }   // 체험 중이면 교육 기준일
   function chip(cls, t) { return "<span class='chip " + cls + "'>" + h(t) + "</span>"; }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function colName(i) { var s = ""; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s; return s; }
@@ -155,7 +155,7 @@
     s.innerHTML = chip("chip-warn", "저장하지 않은 변경이 있어요");
   }
   function addLog(what) {
-    var d = new Date();
+    var d = TodayMeal.now();
     state.log.unshift({ at: todayIso() + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()), who: "김○○", what: what });
   }
   function save(what) {

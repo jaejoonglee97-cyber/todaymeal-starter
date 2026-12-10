@@ -227,7 +227,7 @@
   function n(v) { return Number(v) || 0; }
   function won(v) { return Math.round(n(v)).toLocaleString("ko-KR"); }
   function pad(x) { return (x < 10 ? "0" : "") + x; }
-  function todayIso() { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function todayIso() { return TodayMeal.todayYmd(); }   // 체험 중이면 교육 기준일
   function chip(cls, t) { return "<span class='chip " + cls + "'>" + h(t) + "</span>"; }
   function uid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
   function lineOf(id) { return LINES.filter(function (l) { return l.id === id; })[0]; }
@@ -241,7 +241,7 @@
   /* ===== 기간 ===== */
   var period;
   function startPeriod() {
-    var d = new Date(), y = d.getFullYear(), m = d.getMonth() + 1, q = Math.ceil(m / 3);
+    var d = TodayMeal.today(), y = d.getFullYear(), m = d.getMonth() + 1, q = Math.ceil(m / 3);
     if (S("showPrevQuarter") !== false && m % 3 === 1) { q -= 1; if (q === 0) { q = 4; y -= 1; } }
     return { year: y, quarter: q, month: q * 3 - 2 };
   }
@@ -710,7 +710,7 @@
     $("#org-name").textContent = ORG.name;
     $("#db-state").textContent = dbState;
     if (MY_ROLE === "viewer") $$("[data-act=add-expense],[data-act=add-receipt]").forEach(function (b) { b.hidden = true; });
-    var years = {}; years[new Date().getFullYear()] = 1; years[period.year] = 1;
+    var years = {}; years[TodayMeal.today().getFullYear()] = 1; years[period.year] = 1;
     Object.keys(state.years).forEach(function (y) { years[y] = 1; });
     $("#sel-year").innerHTML = Object.keys(years).sort().map(function (y) { return "<option value='" + y + "'" + (Number(y) === period.year ? " selected" : "") + ">" + y + "년</option>"; }).join("");
     $("#sel-quarter").value = String(period.quarter);

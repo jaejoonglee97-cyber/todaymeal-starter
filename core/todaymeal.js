@@ -13,6 +13,17 @@
  * 화면별 설정 (각 화면 담당자가 settings/<화면>.js 에서 등록 → 기관 설정 화면에 자동으로 나타남):
  *   TodayMeal.registerSettings({ key: "attendance", name: "출석·식수", cards: [{ title: "...", fields: [...] }] });
  *   TodayMeal.setting("attendance.closeTime")  // 실무자가 저장한 값 (없으면 기본값)
+ *
+ * 모드와 '오늘' (모든 화면이 같은 날짜를 보게 해요):
+ *   TodayMeal.mode()        // "demo" 체험 · "trial" 우리 기관 시험 · "live" 기관 DB(Supabase) 연결
+ *   TodayMeal.today()       // 오늘 Date. 주소의 ?date= → 체험이면 교육 기준일 → 실제 오늘
+ *   TodayMeal.todayYmd()    // 위와 같은 날을 "YYYY-MM-DD" 로
+ *   TodayMeal.baseToday()   // 주소의 ?date= 를 빼고 본 오늘 (예시 자료 만들 때, 「오늘로」 버튼)
+ *   TodayMeal.now()         // 오늘 날짜 + 지금 시각 (기록 시각)
+ *   new Date() 로 오늘을 직접 구하지 않아요. 체험 중에는 날짜가 교육 기준일로 고정돼야 해요.
+ *
+ * 브라우저 저장소: 새 화면이 localStorage·sessionStorage·IndexedDB 에 저장하면
+ *   아래 STORAGE 목록에 이름을 더해요. 「체험 처음으로 되돌리기」가 이 목록을 보고 지워요.
  */
 (function (global) {
   "use strict";
@@ -20,7 +31,56 @@
   var registry = {};
   var ORG_KEY = "todaymeal.org";
   var SETTINGS_KEY = "todaymeal.settings.v1";
+  var MODE_KEY = "todaymeal.mode";
+  var RESET_PARAM = "todaymeal-reset";
+  var DEMO_DATE = "2026-10-13";   // 교육 기준일 (화). 체험 모드의 '오늘'
   var sections = [];
+
+  // 화면들이 쓰는 브라우저 저장소. 끝이 * 이면 그 글자로 시작하는 이름 모두.
+  var STORAGE = {
+    local: [
+      "todaymeal.mode", "todaymeal.org", "todaymeal.settings.v1", "todaymeal.session",   // 공통·기관 설정·예산 로그인
+      "ohk-users-v1",                                   // 이용자 관리
+      "todaymeal.meal.*", "onulhankki.menus",           // 식단·입고·운영일지·인쇄
+      "onulhankki.hygiene.*",                           // 위생관리·보존식
+      "todaymeal.budget.*",                             // 예산·보고
+      "smp08_delivery_*"                                // 배달 근무표
+    ],
+    session: [
+      "todaymeal.attendance.*",                         // 출석·안부확인·식수 집계
+      "smp08_driver_pin"                                // 배달원 화면
+    ],
+    idb: ["todaymeal-meal", "onulhankki-hygiene", "onul-journal"]   // 사진·파일 (식단·위생·기관 양식 일지)
+  };
+
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function ymd(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+  function parseYmd(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "");
+    if (!m) return null;
+    var d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] ? d : null;
+  }
+  function liveConfigured() {
+    var c = global.ONUL_CONFIG && global.ONUL_CONFIG.supabase;
+    return !!(c && c.url && c.anonKey);
+  }
+  function matches(name, list) {
+    return list.some(function (p) { return p.slice(-1) === "*" ? name.indexOf(p.slice(0, -1)) === 0 : name === p; });
+  }
+  function sweep(store, list) {
+    var names = [];
+    for (var i = 0; i < store.length; i++) names.push(store.key(i));
+    names.forEach(function (k) { if (matches(k, list)) store.removeItem(k); });
+  }
+  function clearAll() {
+    try { sweep(localStorage, STORAGE.local); } catch (e) { /* 저장소를 못 쓰는 창 */ }
+    try { sweep(sessionStorage, STORAGE.session); } catch (e) { /* 저장소를 못 쓰는 창 */ }
+    // 이 화면은 아직 IndexedDB 를 열지 않았어요. 지우기가 먼저 줄을 서서, 뒤에 여는 화면은 빈 저장소를 받아요.
+    STORAGE.idb.forEach(function (name) {
+      try { global.indexedDB && global.indexedDB.deleteDatabase(name); } catch (e) { /* 무시 */ }
+    });
+  }
 
   function isPlain(o) { return o !== null && typeof o === "object" && !Array.isArray(o); }
 
@@ -135,8 +195,58 @@
     // "{기관명} {연도}년" 같은 글에 값 채우기
     fill: function (text, vars) {
       return String(text).replace(/\{([^{}]+)\}/g, function (m, k) { return vars[k] !== undefined ? vars[k] : m; });
-    }
+    },
+
+    /* ===== 모드와 '오늘' ===== */
+    // config.js 에 기관 DB가 들어 있으면 "live", 아니면 이 브라우저에서 고른 모드 (처음에는 체험)
+    mode: function () {
+      if (liveConfigured()) return "live";
+      var m = null;
+      try { m = localStorage.getItem(MODE_KEY); } catch (e) { /* 무시 */ }
+      return m === "trial" ? "trial" : "demo";
+    },
+    demoDate: DEMO_DATE,
+    baseToday: function () {
+      if (api.mode() === "demo") return parseYmd(DEMO_DATE);
+      var n = new Date();
+      return new Date(n.getFullYear(), n.getMonth(), n.getDate());
+    },
+    today: function () { return parseYmd(query("date")) || api.baseToday(); },
+    todayYmd: function () { return ymd(api.today()); },
+    now: function () {
+      var n = new Date(), t = api.today();
+      t.setHours(n.getHours(), n.getMinutes(), n.getSeconds(), 0);
+      return t;
+    },
+    ymd: ymd,
+    parseYmd: parseYmd,
+
+    /* ===== 브라우저 저장소와 되돌리기 ===== */
+    storage: STORAGE,
+    // 이 브라우저의 기록을 모두 지우고 to 모드("demo" 체험 · "trial" 우리 기관 시험)로 이 화면을 다시 열어요.
+    // 지우기는 다시 연 화면에서 다른 스크립트보다 먼저 해요. 그래야 닫히는 화면이 옛 기록을 다시 써 넣지 못해요.
+    reset: function (to) {
+      if (api.mode() === "live") throw new Error("기관 DB에 연결된 상태에서는 되돌릴 수 없어요.");
+      var u = new URL(global.location.href);
+      u.searchParams.set(RESET_PARAM, to === "trial" ? "trial" : "demo");
+      global.location.replace(u.href);
+    },
+    justReset: ""   // 방금 되돌렸으면 "demo" 또는 "trial"
   };
 
   global.TodayMeal = api;
+
+  // 「체험 처음으로 되돌리기」 뒤에 다시 열린 화면: 다른 화면 스크립트가 저장소를 읽기 전에 지워요.
+  (function () {
+    var to = query(RESET_PARAM);
+    if ((to !== "demo" && to !== "trial") || liveConfigured()) return;
+    clearAll();
+    if (to === "trial") { try { localStorage.setItem(MODE_KEY, "trial"); } catch (e) { /* 무시 */ } }
+    api.justReset = to;
+    try {
+      var u = new URL(global.location.href);
+      u.searchParams.delete(RESET_PARAM);
+      global.history.replaceState(null, "", u.pathname + u.search + u.hash);
+    } catch (e) { /* 주소 정리는 못 해도 괜찮아요 */ }
+  })();
 })(window);

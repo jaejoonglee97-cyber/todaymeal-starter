@@ -70,7 +70,7 @@
 
   function today() {
     var q = query("date");
-    return isDate(q) ? q : ymd(new Date());
+    return isDate(q) ? q : ymd(TodayMeal.baseToday());   // 체험 중이면 교육 기준일
   }
 
   /* ───────── 기관 설정 읽기 ───────── */

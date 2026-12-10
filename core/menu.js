@@ -5,6 +5,9 @@
  * - 지금 화면이 속한 메뉴에 aria-current="page"(밑줄)를 붙여요.
  * - 보이는 위쪽 메뉴가 없는 화면(로그인 전 등)에는 같은 디자인의 얇은 메뉴 띠를 넣어요.
  *
+ * - 체험·우리 기관 시험 중이면 화면 맨 위에 모드 띠(「체험 처음으로 되돌리기」 버튼)를 넣어요.
+ *   core/todaymeal.js 를 불러온 화면에서만 보여요.
+ *
  * 쓰는 법: HTML 맨 아래(</ body> 바로 위)에 script 태그 한 줄로 core/menu.js 를 불러요.
  *   (하위 폴더 화면이면 ../core/menu.js)
  * 새 화면을 만들면 아래 MENU의 pages 에 파일 이름만 더해요.
@@ -86,8 +89,50 @@
       ".ohk-portal-set{flex:none;align-self:center;min-height:44px;border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--surface);padding:0 var(--space-4)}" +
       ".ohk-portal a:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}" +
       "@media (max-width:560px){.ohk-portal-in{padding:0 var(--space-4);gap:var(--space-3)}.ohk-portal-set{display:none}}" +
-      "@media print{.ohk-portal{display:none}}";
+      /* 모드 띠: 체험은 주의(warn) 바탕, 우리 기관 시험은 보조(cream-100) 바탕. 색만이 아니라 글자로도 모드를 알려요 */
+      ".ohk-mode{background:var(--warn-bg);color:var(--ink);border-bottom:1px solid var(--line);font:400 15px/22px var(--font-sans)}" +
+      ".ohk-mode[data-mode=trial]{background:var(--cream-100)}" +
+      ".ohk-mode-in{max-width:1240px;margin:0 auto;padding:var(--space-2) var(--space-6);display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);min-height:56px}" +
+      ".ohk-mode-text{flex:1 1 320px;margin:0}" +
+      ".ohk-mode-text strong{color:var(--warn-fg);font-weight:700}" +
+      ".ohk-mode[data-mode=trial] .ohk-mode-text strong{color:var(--ink)}" +
+      ".ohk-mode-done{font-weight:700}" +
+      ".ohk-mode-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 var(--space-4);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font:700 15px/1 var(--font-sans);cursor:pointer}" +
+      ".ohk-mode-btn:focus-visible{outline:3px solid var(--ink);outline-offset:2px}" +
+      "@media (max-width:560px){.ohk-mode-in{padding:var(--space-2) var(--space-4)}.ohk-mode-more{display:none}.ohk-mode-btn{width:100%}}" +
+      "@media print{.ohk-portal,.ohk-mode{display:none}}";
     document.head.appendChild(st);
+  }
+
+  /* 모드 띠: 지금 체험인지, 우리 기관 시험인지 화면 맨 위에 늘 보여 줘요 (기관 DB 연결 중이면 넣지 않아요) */
+  var band = null;
+  var WEEK = "일월화수목금토";
+  function dateText(d) { return d.getFullYear() + "년 " + (d.getMonth() + 1) + "월 " + d.getDate() + "일 (" + WEEK.charAt(d.getDay()) + ")"; }
+  function makeBand() {
+    var T = window.TodayMeal;
+    if (!T || !T.mode || window.self !== window.top) return;   // 다른 화면 안에 들어간 화면(미리보기)에는 넣지 않아요
+    var mode = T.mode();
+    if (mode !== "demo" && mode !== "trial") return;
+    addStyle();
+    var demo = mode === "demo";
+    band = document.createElement("div");
+    band.className = "ohk-mode";
+    band.setAttribute("data-mode", mode);
+    band.setAttribute("role", "region");
+    band.setAttribute("aria-label", "지금 쓰는 모드");
+    var text = demo
+      ? "<strong>체험 중</strong> · <span class='ohk-mode-more'>예시 기관 자료로 </span>" + dateText(T.today()) + " 기준이에요<span class='ohk-mode-more'> · 기록은 이 브라우저에만 저장돼요</span>"
+      : "<strong>우리 기관 시험 중</strong> · 오늘 " + dateText(T.today()) + "<span class='ohk-mode-more'> · 기록은 이 브라우저에만 저장돼요</span>";
+    var done = T.justReset ? " <span class='ohk-mode-done' role='status'>" + (T.justReset === "demo" ? "· 처음 상태로 되돌렸어요" : "· 새로 시작했어요") + "</span>" : "";
+    band.innerHTML = "<div class='ohk-mode-in'><p class='ohk-mode-text'>" + text + done + "</p>" +
+      "<button type='button' class='ohk-mode-btn'>" + (demo ? "체험 처음으로 되돌리기" : "체험으로 돌아가기") + "</button></div>";
+    band.querySelector("button").addEventListener("click", function () {
+      var ask = demo
+        ? "체험을 처음 상태로 되돌릴까요?\n이 브라우저에서 바꾼 기록과 설정이 모두 지워지고 예시 자료로 다시 시작해요."
+        : "예시 기관 체험으로 돌아갈까요?\n이 브라우저에 넣은 우리 기관 기록과 설정이 모두 지워져요. 지운 기록은 되살릴 수 없어요.";
+      if (window.confirm(ask)) T.reset("demo");
+    });
+    document.body.insertBefore(band, document.body.firstChild);
   }
   function makeBar() {
     addStyle();
@@ -99,7 +144,7 @@
         return "<a href='" + url(m.href) + "'" + (!onSettings && current === m ? " aria-current='page'" : "") + ">" + m.label + "</a>";
       }).join("") + "</nav>" +
       "<a class='ohk-portal-set' href='" + url(SETTINGS.href) + "'" + (onSettings ? " aria-current='page'" : "") + ">" + SETTINGS.label + "</a></div>";
-    document.body.insertBefore(bar, document.body.firstChild);
+    document.body.insertBefore(bar, band ? band.nextSibling : document.body.firstChild);
   }
   function visible(el) { return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length); }
 
@@ -115,6 +160,7 @@
   }
 
   function start() {
+    makeBand();
     apply();
     // 화면이 메뉴를 나중에 그리거나(식단·일지), 로그인 뒤에 보여 주는 경우(배달)도 맞춰요
     var t = null;

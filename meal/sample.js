@@ -63,8 +63,8 @@
   function between(s, a, b) { return a + Math.floor(rnd(s) * (b - a + 1)); }
 
   function seed() {
-    // 예시는 주소의 ?date= 와 상관없이 실제 오늘을 기준으로 넣어요
-    var D = MealUI.date, today = D.ymd(new Date()), from = MealUI.fyStart(today);
+    // 예시는 주소의 ?date= 와 상관없이 기준 오늘(체험 중이면 교육 기준일)로 넣어요
+    var D = MealUI.date, today = D.ymd(TodayMeal.baseToday()), from = MealUI.fyStart(today);
     var menuTo = D.addDays(D.weekStart(today), 13), logTo = D.addDays(today, -1);
     var progs = MealUI.programs(), byKey = {};
     progs.forEach(function (p) { byKey[p.key] = p; });

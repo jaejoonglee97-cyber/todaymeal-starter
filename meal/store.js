@@ -49,7 +49,7 @@
   }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function nowStamp() {
-    var d = new Date();
+    var d = global.TodayMeal ? TodayMeal.now() : new Date();   // 체험 중이면 교육 기준일 + 지금 시각
     return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
   }
   function uid(prefix) {
