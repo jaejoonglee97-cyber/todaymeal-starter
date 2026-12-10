@@ -222,7 +222,7 @@
   <noscript><p class="noscript-note">이 미리보기에서는 화면이 움직이지 않아요. 크롬·사파리·엣지 같은 브라우저로 열거나, 공유 링크로 봐 주세요.</p></noscript>
   <div class="page-head">
     <div>
-      <span class="chip chip-warn">가짜 데이터로 보는 화면이에요 · 이 탭을 닫으면 처음으로 돌아가요</span>
+      <span class="chip chip-warn" id="dataNote" hidden></span>
       <h1 class="title page-title">안부확인·상담</h1>
     </div>
     <div class="segmented" role="group" aria-label="사업 고르기" id="programSwitch"></div>
@@ -303,6 +303,7 @@
 <script src="core/todaymeal.js"></script>
 <script src="orgs/default.js"></script>
 <script src="settings/attendance.js"></script>
+<script src="users-sample.js"></script>
 <script src="meal-data.js"></script>
 <script>
 (() => {

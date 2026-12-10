@@ -40,14 +40,15 @@
   var STORAGE = {
     local: [
       "todaymeal.mode", "todaymeal.org", "todaymeal.settings.v1", "todaymeal.session",   // 공통·기관 설정·예산 로그인
-      "ohk-users-v1",                                   // 이용자 관리
+      "ohk-users-v1",                                   // 이용자 관리 (출석·식수도 이 명단을 읽어요)
+      "todaymeal.attendance.*",                         // 출석·안부확인·식수 집계 기록
       "todaymeal.meal.*", "onulhankki.menus",           // 식단·입고·운영일지·인쇄
       "onulhankki.hygiene.*",                           // 위생관리·보존식
       "todaymeal.budget.*",                             // 예산·보고
       "smp08_delivery_*"                                // 배달 근무표
     ],
     session: [
-      "todaymeal.attendance.*",                         // 출석·안부확인·식수 집계
+      "todaymeal.attendance.*",                         // 예전 출석 체험 기록 (지금은 localStorage 에 저장해요)
       "smp08_driver_pin"                                // 배달원 화면
     ],
     idb: ["todaymeal-meal", "onulhankki-hygiene", "onul-journal"]   // 사진·파일 (식단·위생·기관 양식 일지)

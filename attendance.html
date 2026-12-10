@@ -229,7 +229,7 @@
   <noscript><p class="noscript-note">이 미리보기에서는 화면이 움직이지 않아요. 크롬·사파리·엣지 같은 브라우저로 열거나, 공유 링크로 봐 주세요.</p></noscript>
   <div class="page-head">
     <div>
-      <span class="chip chip-warn">가짜 데이터로 보는 화면이에요 · 이 탭을 닫으면 처음으로 돌아가요</span>
+      <span class="chip chip-warn" id="dataNote" hidden></span>
       <h1 class="title page-title">출석·식수</h1>
     </div>
     <div class="segmented" role="group" aria-label="사업 고르기" id="programSwitch"></div>
@@ -329,6 +329,7 @@
 <script src="core/todaymeal.js"></script>
 <script src="orgs/default.js"></script>
 <script src="settings/attendance.js"></script>
+<script src="users-sample.js"></script>
 <script src="meal-data.js"></script>
 <script>
 (() => {
@@ -362,7 +363,7 @@ const matchQuery = matchPerson;
 
 /* ───────── 화면 상태 ───────── */
 const state = {
-  tab: 'check', program: 'dining', date: TODAY, filter: 'all', query: '',
+  tab: 'check', program: Object.keys(PROGRAMS)[0], date: TODAY, filter: 'all', query: '',
   bookY: TODAY.getFullYear(), bookM: TODAY.getMonth(), bookFund: 'all', printTotals: false,
 };
 const $ = s => document.querySelector(s);
@@ -444,7 +445,7 @@ function rowHtml(p) {
     <span class="row-no" aria-hidden="true">${p.no}</span>
     <div class="row-info">
       <p class="row-name"><span class="sr-only">${p.no}번</span>${esc(p.name)} <span class="chip ${st.cls}">${st.text}</span>${tags.join('')}</p>
-      <p class="row-meta">${p.age}세 · ${p.cls} · ${p.fund}</p>
+      <p class="row-meta">${p.age === null ? '' : `${p.age}세 · `}${p.cls} · ${p.fund}</p>
     </div>
     <div class="row-actions" role="group" aria-label="${p.no}번 ${esc(p.name)} 님 기록">${btns}</div>
     ${reason}

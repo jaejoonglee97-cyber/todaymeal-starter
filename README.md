@@ -17,5 +17,5 @@ Supabase 표 만들기와 깃허브 올리기는 [팀 작업 안내](TEAM-SUPABA
   - Supabase가 비어 있으면 빈 화면으로 시작해요. 둘러보려면 **설정 → 예시 자료로 되돌리기**(가짜 이용자 42명)를 눌러요.
   - 브라우저 저장일 때는 **설정 → 백업 내려받기**로 기관 PC에 보관해 주세요.
 - **파일 하나로 쓰기**: [`dist/users-standalone.html`](dist/users-standalone.html)을 내려받아 크롬·엣지로 열면 돼요. (엑셀 기능 때문에 인터넷 연결 필요)
-  - `users.html`·`users.js`·`users-db.js`·`common.css`를 고친 뒤에는 `python3 scripts/build-standalone.py`로 다시 만들어요.
+  - `users.html`·`users.js`·`users-sample.js`·`users-db.js`·`common.css`를 고친 뒤에는 `python3 scripts/build-standalone.py`로 다시 만들어요.
 - 요구사항: [prd.md](prd.md)

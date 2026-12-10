@@ -43,7 +43,23 @@ meal/                     식단·일지 구역 공통 (위 네 화면이 함께
 vendor/pdfjs/             PDF 읽기 도구 (외부 CDN 이 막혀도 PDF 거래내역서를 읽게)
 supabase/meal.sql         식단·일지 공용 저장소 테이블 설계 (아직 화면과 연결 안 함)
 docs/meal-backend.md      위 테이블·API·저장 어댑터 설명
+users-sample.js           이용자 명단 예시와 읽기 (UsersSample) — 이용자 관리와 출석·식수가 같은 명단을 써요
+users-db.js · users.js    이용자 관리 저장소(UsersDB)와 화면
+meal-data.js              출석·안부확인·식수 집계 공통 데이터 (MD) — 이용자 관리 명단을 읽고 기록을 이 브라우저에 저장
 ```
+
+### 이용자 명단을 읽을 때 (`users-sample.js`)
+
+이용자 명단이 필요한 화면은 따로 가짜 명단을 만들지 않고 이용자 관리 명단을 읽어요.
+
+```js
+var S = UsersSample.local(TodayMeal.todayYmd());   // 이 브라우저에 저장된 명단 (없으면 예시 기관 명단을 만들어 저장)
+S.users      // [{ no: "M0012", name: "김○○", svc: "dining", status: "이용", regDate, endDate, hist, phone, dong, … }]
+S.settings   // 이용자 관리 설정 (관할 동주민센터 centers 등)
+```
+
+- 출석·식수(`meal-data.js`)는 이 명단에서 「이용」·「종결」인 분을 사업별로 나눠 써요. 회원번호의 숫자(M0012 → 12)가 출석부 번호예요.
+- 운영 모드(기관 DB 연결)에서는 명단이 기관 DB에 있어서 이 함수로 읽지 않아요. 출석·식수는 1.1에서 기관 DB에 연결해요.
 
 ## 기관 설정 화면에서 정하는 것
 
@@ -102,8 +118,8 @@ TodayMeal.setting("attendance.closeTime");    // 내 화면 설정 값 (저장�
 
 ```js
 var STORAGE = {
-  local:   ["todaymeal.mode", "ohk-users-v1", "todaymeal.meal.*", …],
-  session: ["todaymeal.attendance.*", …],
+  local:   ["todaymeal.mode", "ohk-users-v1", "todaymeal.attendance.*", "todaymeal.meal.*", …],
+  session: ["smp08_driver_pin", …],
   idb:     ["todaymeal-meal", "onulhankki-hygiene", "onul-journal"]
 };
 ```

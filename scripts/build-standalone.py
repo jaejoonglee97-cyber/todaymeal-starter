@@ -16,7 +16,7 @@ def build():
     css = (ROOT / 'common.css').read_text(encoding='utf-8')
     css = re.sub(r'@import url\([^)]*\);\s*', '', css)
     html = html.replace('<link rel="stylesheet" href="common.css">', f'{FONTS}\n<style>\n{css}</style>')
-    # 저장소 안의 스크립트(config.js, core/…, users-db.js, users.js)를 모두 파일 안에 넣어요
+    # 저장소 안의 스크립트(config.js, core/…, users-sample.js, users-db.js, users.js)를 모두 파일 안에 넣어요
     def inline(m):
         code = (ROOT / m.group(1)).read_text(encoding='utf-8')
         assert '</script' not in code, m.group(1)

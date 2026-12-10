@@ -224,7 +224,7 @@
   <noscript><p class="noscript-note">이 미리보기에서는 화면이 움직이지 않아요. 크롬·사파리·엣지 같은 브라우저로 열거나, 공유 링크로 봐 주세요.</p></noscript>
   <div class="page-head">
     <div>
-      <span class="chip chip-warn">가짜 데이터로 보는 화면이에요 · 이 탭을 닫으면 처음으로 돌아가요</span>
+      <span class="chip chip-warn" id="dataNote" hidden></span>
       <h1 class="title page-title">식수 집계</h1>
     </div>
   </div>
@@ -295,7 +295,7 @@
       <ul class="legend-row" id="sLegend"></ul>
     </section>
     <section class="card dash-card span-4" aria-labelledby="kTitle">
-      <div class="dash-head"><h2 class="card-title" id="kTitle">구분별 출석률</h2><p class="caption">수급자 · 차상위 · 기타</p></div>
+      <div class="dash-head"><h2 class="card-title" id="kTitle">구분별 출석률</h2><p class="caption">수급자 · 차상위 · 기타 · 일반</p></div>
       <div class="chart" id="cCls"></div>
       <div class="chip-row" id="clsChips"></div>
     </section>
@@ -334,6 +334,7 @@
 <script src="core/todaymeal.js"></script>
 <script src="orgs/default.js"></script>
 <script src="settings/attendance.js"></script>
+<script src="users-sample.js"></script>
 <script src="meal-data.js"></script>
 <script>
 (() => {
@@ -366,10 +367,11 @@ const sameDayLocal = (a, b) => ymd(a) === ymd(b);
 const minDate = (a, b) => dayDiff(a, b) <= 0 ? a : b;
 
 const UNITS = [['day', '일'], ['week', '주'], ['month', '월'], ['quarter', '분기'], ['half', '반기'], ['year', '연']];
-const PROGS = [['dining', '경로식당'], ['lunchbox', '도시락'], ['sidedish', '밑반찬'], ['all', '전체']];
-const AGE_BANDS = [['60대', 60, 69], ['70대', 70, 79], ['80대', 80, 89], ['90세 이상', 90, 200]];
-const CLS = ['수급자', '차상위', '기타'];
-const state = { program: 'dining', unit: 'month', anchor: TODAY };
+// 사업 이름과 운영 여부는 기관 설정에서 읽어요 (meal-data.js 의 PROGRAMS)
+const PROGS = [...Object.entries(PROGRAMS).map(([k, p]) => [k, p.name]), ['all', '전체']];
+const AGE_BANDS = [['60세 미만', 0, 59], ['60대', 60, 69], ['70대', 70, 79], ['80대', 80, 89], ['90세 이상', 90, 200], ['나이 모름', -1, -1]];
+const CLS = ['수급자', '차상위', '기타', '일반'];   // 일반: 노인복지관의 일반 이용자 (자부담)
+const state = { program: Object.keys(PROGRAMS)[0], unit: 'month', anchor: TODAY };
 const progList = () => state.program === 'all' ? Object.keys(PROGRAMS) : [state.program];
 const planOf = () => progList().reduce((s, k) => s + PROGRAMS[k].plan, 0);
 const isDelivery = () => state.program !== 'all' && PROGRAMS[state.program].delivery;
@@ -423,7 +425,7 @@ function bucketsOf(unit, period) {
 
 /* ───────── 집계: 출결 기록 한 번 훑어서 여러 분석을 같이 뽑아요 ───────── */
 const blank = () => ({ P: 0, A: 0 });
-const ageBand = age => AGE_BANDS.find(([, lo, hi]) => age >= lo && age <= hi)[0];
+const ageBand = age => (typeof age === 'number' && AGE_BANDS.find(([, lo, hi]) => age >= lo && age <= hi) || ['나이 모름'])[0];
 function analyze(from, to) {
   const s = { meals: 0, P: 0, A: 0, paid: 0, fund: { '시·구': 0, '자부담': 0 }, reasons: {}, days: new Set(), work: 0, sub: 0, special: 0,
     progDays: {}, progMeals: {}, si: 0, gu: 0, byType: { meal: blank(), special: blank(), sub: blank() },
@@ -736,7 +738,7 @@ function renderArea(period) {
   });
 }
 function kindOf(d) {
-  const t = dayType(state.program === 'all' ? 'dining' : state.program, d);
+  const t = dayType(state.program === 'all' ? Object.keys(PROGRAMS)[0] : state.program, d);
   return { sub: '대체식', special: '특식', meal: '', off: '급식 없음' }[t];
 }
 
