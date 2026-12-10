@@ -10,9 +10,10 @@
     name: "△△종합사회복지관",
 
     // 이 기관은 경로식당과 도시락만 운영해요.
+    region: "△△구",
     programs: [
-      { key: "dining", name: "경로식당" },
-      { key: "lunchbox", name: "도시락" }
+      { key: "dining", name: "경로식당", capacity: 60, days: [0, 1, 2, 3, 4], price: 4500 },
+      { key: "lunchbox", name: "도시락", capacity: 30, days: [0, 1, 2, 3, 4], price: 4500 }
     ]
   });
 })();

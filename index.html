@@ -214,17 +214,17 @@
     <!-- 큰 노란 배너: 오늘 출석 진행 + 빠른 입력 -->
     <section class="card-yellow card-hero" aria-labelledby="hero-title">
       <p class="hero-date">10월 13일 화요일 · 경로식당 일반식</p>
-      <h1 id="hero-title" class="display-l">오늘 출석 체크가<br>98명까지 왔어요</h1>
+      <h1 id="hero-title" class="display-l">오늘 출석 체크가<br>52명까지 왔어요</h1>
       <div>
-        <div class="progress" role="progressbar" aria-label="출석 체크 진행률" aria-valuemin="0" aria-valuemax="146" aria-valuenow="102">
-          <span style="width:70%"></span>
+        <div class="progress" role="progressbar" aria-label="출석 체크 진행률" aria-valuemin="0" aria-valuemax="76" aria-valuenow="56">
+          <span style="width:74%"></span>
         </div>
-        <p class="t-label" style="margin-top:8px">146명 중 102명 체크 · 70%</p>
+        <p class="t-label" style="margin-top:8px">76명 중 56명 체크 · 74%</p>
       </div>
       <div class="tally">
-        <span class="chip chip-ok">출석 98명</span>
+        <span class="chip chip-ok">출석 52명</span>
         <span class="chip chip-danger">결석 4명</span>
-        <span class="chip chip-none">미체크 44명</span>
+        <span class="chip chip-none">미체크 20명</span>
       </div>
       <div class="hero-actions">
         <a class="btn btn-primary" href="attendance.html">출석 체크</a>
@@ -237,9 +237,9 @@
       <section class="count-card" aria-labelledby="count-title">
         <div>
           <h2 id="count-title" class="t-label">오늘 식수 일계</h2>
-          <p class="display-xl">98<small>식</small></p>
+          <p class="display-xl">70<small>식</small></p>
         </div>
-        <p class="t-label" style="text-align:right">도시락 34식<br>유료·자부담 6식</p>
+        <p class="t-label" style="text-align:right">경로식당 52식 (체크 중)<br>도시락 18식</p>
       </section>
       <!-- 정보 카드: 오늘 식단 -->
       <section class="card" aria-labelledby="menu-title">
@@ -343,23 +343,23 @@
     <div class="grid-auto stats">
       <article class="card stat">
         <h3 class="t-label muted">이번 달 누적 식수</h3>
-        <p class="display-l">1,512<span class="unit">식</span></p>
-        <p class="delta"><span class="chip chip-ok">계획 대비 97%</span><span class="t-caption">운영 11일</span></p>
+        <p class="display-l">759<span class="unit">식</span></p>
+        <p class="delta"><span class="chip chip-ok">계획 대비 91%</span><span class="t-caption">운영 11일 (오늘 진행 중)</span></p>
       </article>
       <article class="card stat">
         <h3 class="t-label muted">하루 평균 식수</h3>
-        <p class="display-l">137<span class="unit">식</span></p>
-        <p class="delta"><span class="chip chip-warn">계획 150식보다 13식 적음</span></p>
+        <p class="display-l">71<span class="unit">식</span></p>
+        <p class="delta"><span class="chip chip-warn">계획 76식보다 5식 적음</span></p>
       </article>
       <article class="card stat">
         <h3 class="t-label muted">출석률</h3>
-        <p class="display-l">93.8<span class="unit">%</span></p>
-        <div class="meter" role="img" aria-label="출석률 93.8%"><span style="width:93.8%"></span></div>
+        <p class="display-l">93.0<span class="unit">%</span></p>
+        <div class="meter" role="img" aria-label="출석률 93.0%"><span style="width:93%"></span></div>
       </article>
       <article class="card stat">
         <h3 class="t-label muted">집행 추정액 (시·구 보조)</h3>
-        <p class="display-l">680<span class="unit">만원</span></p>
-        <p class="delta"><span class="t-caption">시 612만원 · 구 68만원</span></p>
+        <p class="display-l">342<span class="unit">만원</span></p>
+        <p class="delta"><span class="t-caption">시 307만원 · 구 34만원</span></p>
       </article>
     </div>
 
@@ -378,7 +378,7 @@
           <span><i style="background:var(--ink-soft)"></i>일반식</span>
           <span><i style="background:var(--yellow)"></i>특식</span>
           <span><i style="background:var(--brand-deep)"></i>오늘 (진행 중)</span>
-          <span><i class="l-plan"></i>계획 150식</span>
+          <span><i class="l-plan"></i>계획 76식</span>
         </div>
         <details>
           <summary>표로 보기</summary>
@@ -405,9 +405,9 @@
           <table>
             <thead><tr><th>사업</th><th class="num">식수</th><th>상태</th></tr></thead>
             <tbody>
-              <tr><td>경로식당</td><td class="num">98식</td><td><span class="chip chip-warn">체크 중</span></td></tr>
-              <tr><td>도시락</td><td class="num">34식</td><td><span class="chip chip-ok">전달 완료</span></td></tr>
-              <tr><td>밑반찬</td><td class="num">-</td><td><span class="chip chip-none">운영 안 함</span></td></tr>
+              <tr><td>경로식당</td><td class="num">52식</td><td><span class="chip chip-warn">체크 중</span></td></tr>
+              <tr><td>도시락</td><td class="num">18식</td><td><span class="chip chip-ok">전달 완료</span></td></tr>
+              <tr><td>밑반찬</td><td class="num">-</td><td><span class="chip chip-none">수요일에 나가요</span></td></tr>
             </tbody>
           </table>
         </div>
@@ -436,15 +436,16 @@
       <button class="btn btn-line" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>기록 +</button>
     </article>`).join('');
 
-  // 10월 일별 식수 (일요일 휴무, 10/2 노인의날 특식, 13일은 진행 중)
+  // 예시 기관 경로식당 10월 일별 식수 (이용 76명 · 일요일 휴무 · 10/2 노인의날 특식 ·
+  // 토요일과 공휴일(10/3 개천절, 10/5 대체공휴일, 10/9 한글날)은 대체식 · 13일은 진행 중)
   const days = [
-    { d: 1, w: '목', v: 141, r: 96.6 }, { d: 2, w: '금', v: 148, r: 98.7, type: '특식' },
-    { d: 3, w: '토', v: 128, r: 87.7 }, { d: 4, w: '일', off: true },
-    { d: 5, w: '월', v: 143, r: 97.9 }, { d: 6, w: '화', v: 139, r: 95.2 },
-    { d: 7, w: '수', v: 137, r: 93.8 }, { d: 8, w: '목', v: 140, r: 95.9 },
-    { d: 9, w: '금', v: 131, r: 89.7 }, { d: 10, w: '토', v: 126, r: 86.3 },
-    { d: 11, w: '일', off: true }, { d: 12, w: '월', v: 101, r: 69.2 },
-    { d: 13, w: '화', v: 98, r: 67.1, today: true },
+    { d: 1, w: '목', v: 72, r: 94.7 }, { d: 2, w: '금', v: 74, r: 97.4, type: '특식' },
+    { d: 3, w: '토', v: 69, r: 90.8, type: '대체식' }, { d: 4, w: '일', off: true },
+    { d: 5, w: '월', v: 70, r: 92.1, type: '대체식' }, { d: 6, w: '화', v: 71, r: 93.4 },
+    { d: 7, w: '수', v: 73, r: 96.1 }, { d: 8, w: '목', v: 72, r: 94.7 },
+    { d: 9, w: '금', v: 68, r: 89.5, type: '대체식' }, { d: 10, w: '토', v: 67, r: 88.2, type: '대체식' },
+    { d: 11, w: '일', off: true }, { d: 12, w: '월', v: 71, r: 93.4 },
+    { d: 13, w: '화', v: 52, r: 68.4, today: true },
   ];
   // 표로 보기
   document.querySelector('#chart-table tbody').innerHTML = days.map(x => x.off
@@ -455,7 +456,7 @@
   const svg = document.getElementById('meal-chart');
   const tip = document.getElementById('tip');
   const NS = 'http://www.w3.org/2000/svg';
-  const PLAN = 150, MAX = 175;
+  const PLAN = 76, MAX = 90;
   const el = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); parent.appendChild(n); return n; };
 
   function draw() {
@@ -469,7 +470,7 @@
     const bw = Math.min(28, band - 6);
 
     const g = el('g', { class: 'grid axis' }, svg);
-    [0, 50, 100, 150].forEach(v => {
+    [0, 30, 60, 90].forEach(v => {
       el('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g);
       const t = el('text', { x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }, g); t.textContent = v;
     });
@@ -502,7 +503,7 @@
     // 계획선은 막대 위에
     const plan = el('g', { class: 'plan' }, svg);
     el('line', { x1: m.l, x2: W - m.r, y1: y(PLAN), y2: y(PLAN) }, plan);
-    const pt = el('text', { x: W - m.r, y: y(PLAN) - 6, 'text-anchor': 'end' }, plan); pt.textContent = '계획 150식';
+    const pt = el('text', { x: W - m.r, y: y(PLAN) - 6, 'text-anchor': 'end' }, plan); pt.textContent = '계획 ' + PLAN + '식';
     plan.parentNode.insertBefore(plan, svg.querySelector('.hit'));
   }
   draw();

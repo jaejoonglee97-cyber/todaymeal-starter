@@ -48,12 +48,13 @@
       { date: "2026-09-08", program: "substitute", fund: "district", payee: "□□식품", detail: "대체식 간편식(죽·두유)", amount: 930000, note: "" },
       { date: "2026-09-10", program: "lunchbox", fund: "district", payee: "한국전력공사", detail: "조리실 전기요금(8월분)", amount: 212000, note: "자동이체" }
     ],
+    // 예시 기관 3분기: 경로식당 76명·평일 63일, 도시락 18명·92일(주말·공휴일 대체식 포함), 밑반찬 24명·수요일 14번
     meals: {
-      dining: { days: 64, people: 120, total: 7420 },
-      lunchbox: { days: 64, people: 45, total: 2860 },
-      sidedish: { days: 13, people: 60, total: 780 },
-      therapeutic: { days: 39, people: 15, total: 585 },
-      substitute: { days: 64, people: 30, total: 1920 }
+      dining: { days: 63, people: 76, total: 4453 },
+      lunchbox: { days: 92, people: 18, total: 1606 },
+      sidedish: { days: 14, people: 24, total: 331 },
+      therapeutic: { days: 39, people: 10, total: 380 },
+      substitute: { days: 63, people: 30, total: 1890 }
     }
   };
 
@@ -73,30 +74,28 @@
   };
 
   /* ===== 기본 설정 ===== */
+  var FILE = (window.TodayMeal && TodayMeal.orgFile()) || {};   // 기관 설정 파일 (orgs/default.js)
   function defaults() {
     return {
-      org: { name: (window.TodayMeal && TodayMeal.org() && TodayMeal.org().name) || "○○노인복지관", gu: "서대문구", head: "홍○○", addr: "서울특별시 ○○구 ○○로 00", tel: "02-000-0000", fyStart: 1 },
+      // 기관 이름·지역·기관장·사업은 기관 설정 파일(orgs/default.js)의 값으로 시작해요
+      org: { name: FILE.name || "○○노인복지관", gu: FILE.region || "○○구", head: FILE.head || "", addr: "○○시 ○○구 ○○로 00", tel: "02-000-0000", fyStart: 1 },
       // 조직(팀)과 팀별 결재선. 결재선마다 칸(직위)과 결재자를 정해요.
       teams: [
         { id: "t1", name: "복지1팀", lines: [
-          { id: "l1", name: "기본 결재", steps: [{ title: "담당", person: "김○○" }, { title: "팀장", person: "박○○" }, { title: "관장", person: "" }] },
-          { id: "l2", name: "100만원 이상 지출", steps: [{ title: "담당", person: "김○○" }, { title: "팀장", person: "박○○" }, { title: "사무국장", person: "" }, { title: "관장", person: "" }] }
+          { id: "l1", name: "기본 결재", steps: [{ title: "담당", person: "박○○" }, { title: "팀장", person: "최○○" }, { title: "관장", person: "" }] },
+          { id: "l2", name: "100만원 이상 지출", steps: [{ title: "담당", person: "박○○" }, { title: "팀장", person: "최○○" }, { title: "사무국장", person: "" }, { title: "관장", person: "" }] }
         ] },
         { id: "t2", name: "복지2팀", lines: [
-          { id: "l3", name: "기본 결재", steps: [{ title: "담당", person: "" }, { title: "팀장", person: "최○○" }, { title: "관장", person: "" }] }
+          { id: "l3", name: "기본 결재", steps: [{ title: "담당", person: "" }, { title: "팀장", person: "윤○○" }, { title: "관장", person: "" }] }
         ] },
         { id: "t3", name: "영양팀", lines: [
-          { id: "l4", name: "기본 결재", steps: [{ title: "담당", person: "이○○" }, { title: "사무국장", person: "" }, { title: "관장", person: "" }] }
+          { id: "l4", name: "기본 결재", steps: [{ title: "담당", person: "김○○" }, { title: "사무국장", person: "" }, { title: "관장", person: "" }] }
         ] }
       ],
-      programs: [
-        { key: "dining", name: "경로식당", on: true, alias: "경로식당", capacity: 120, days: [0, 1, 2, 3, 4], price: 3500 },
-        { key: "paiddining", name: "실비급식", on: true, alias: "실비 경로식당", capacity: 220, days: [0, 1, 2, 3, 4], price: 2000 },
-        { key: "lunchbox", name: "도시락", on: true, alias: "재가 도시락 배달", capacity: 45, days: [0, 1, 2, 3, 4], price: 4500 },
-        { key: "therapeutic", name: "치료식", on: true, alias: "치료식", capacity: 15, days: [0, 2, 4], price: 6500 },
-        { key: "sidedish", name: "밑반찬", on: true, alias: "밑반찬 배달", capacity: 60, days: [2], price: 6000 },
-        { key: "substitute", name: "대체식", on: true, alias: "대체식", capacity: 30, days: [0, 1, 2, 3, 4], price: 4000 }
-      ],
+      // 사업: 기관 설정 파일의 사업 목록 그대로 (끈 사업도 켜고 끌 수 있게 모두 보여요). 보고서 이름은 처음에 사업 이름과 같아요
+      programs: (FILE.programs || []).map(function (p) {
+        return { key: p.key, name: p.name, on: p.on !== false, alias: p.name, capacity: Number(p.capacity) || 0, days: (p.days || []).slice(), price: Number(p.price) || 0 };
+      }),
       funds: [
         { key: "city", name: "시보조금", on: true, alias: "시비" },
         { key: "district", name: "구보조금", on: true, alias: "구비" },
@@ -128,16 +127,17 @@
         { id: "f2", name: "보조금 정산서", file: "", sheet: null, cellMap: {}, table: null, format: null, approval: { team: "t1", line: "l2" }, share: "org", updated: "" },
         { id: "f3", name: "월별 급식 현황", file: "", sheet: null, cellMap: {}, table: null, format: null, approval: { team: "t3", line: "l4" }, share: "org", updated: "" }
       ],
+      // 예시 기관 직원: 관장 홍○○ · 급식 담당 사회복지사 박○○ · 팀장 최○○ · 영양사 김○○ (조리 인력은 운영일지 설정에 있어요)
       staff: [
-        { name: "김○○", title: "사회복지사", team: "t1", role: "기관 관리자" },
-        { name: "박○○", title: "팀장", team: "t1", role: "담당자" },
-        { name: "최○○", title: "팀장", team: "t2", role: "담당자" },
-        { name: "정○○", title: "사회복지사", team: "t2", role: "담당자" },
-        { name: "이○○", title: "영양사", team: "t3", role: "담당자" }
+        { name: "박○○", title: "사회복지사", team: "t1", role: "기관 관리자" },
+        { name: "최○○", title: "팀장", team: "t1", role: "담당자" },
+        { name: "윤○○", title: "팀장", team: "t2", role: "담당자" },
+        { name: "한○○", title: "사회복지사", team: "t2", role: "담당자" },
+        { name: "김○○", title: "영양사", team: "t3", role: "담당자" }
       ],
       log: [
-        { at: "2026-10-02 14:20", who: "김○○", what: "구청 보고(지출 내역) 양식의 칸 연결을 바꿨어요" },
-        { at: "2026-09-28 10:05", who: "김○○", what: "도시락 사업의 보고서 이름을 ‘재가 도시락 배달’로 바꿨어요" }
+        { at: "2026-10-02 14:20", who: "박○○", what: "구청 보고(지출 내역) 양식의 칸 연결을 바꿨어요" },
+        { at: "2026-09-28 10:05", who: "박○○", what: "밑반찬 운영 요일을 수요일로 바꿨어요" }
       ]
     };
   }
@@ -156,7 +156,7 @@
   }
   function addLog(what) {
     var d = TodayMeal.now();
-    state.log.unshift({ at: todayIso() + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()), who: "김○○", what: what });
+    state.log.unshift({ at: todayIso() + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()), who: "박○○", what: what });
   }
   function save(what) {
     if (what) addLog(what);
@@ -541,7 +541,8 @@
       return sectionHead("org") +
         "<div class='card form-card'><div class='form-grid'>" +
         "<label class='field'>기관명" + input("org.name", o.name) + "</label>" +
-        "<label class='field'>자치구<select class='input' data-bind='org.gu'>" + GU.map(function (g) { return "<option" + (g === o.gu ? " selected" : "") + ">" + g + "</option>"; }).join("") + "</select></label>" +
+        "<label class='field'>자치구·시군구" + input("org.gu", o.gu, "type='text' list='gu-list' placeholder='예) ○○구'") +
+          "<datalist id='gu-list'>" + GU.map(function (g) { return "<option value='" + g + "'>"; }).join("") + "</datalist></label>" +
         "<label class='field'>기관장 이름" + input("org.head", o.head) + "</label>" +
         "<label class='field'>전화" + input("org.tel", o.tel, "type='tel'") + "</label>" +
         "<label class='field span-2'>주소" + input("org.addr", o.addr) + "</label>" +

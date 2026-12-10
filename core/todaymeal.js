@@ -4,7 +4,7 @@
  * TodayMeal.org() 에서 꺼내 씁니다. 기관마다 orgs/<기관>.js 파일 하나만 만들면 됩니다.
  * 자세한 규칙은 MODULES.md 를 봅니다.
  *
- *   TodayMeal.registerOrg({ id: "default", name: "○○노인복지관", programs: [...], modules: { attendance: {...} } });
+ *   TodayMeal.registerOrg({ id: "default", name: "한끼노인복지관", programs: [...], modules: { attendance: {...} } });
  *   TodayMeal.registerOrg({ id: "b", extends: "default", name: "△△복지관", programs: [...] });
  *
  *   var org = TodayMeal.org();             // 지금 고른 기관 설정 (extends 를 모두 합친 결과)
@@ -149,19 +149,30 @@
       if (!registry[id]) return;
       try { localStorage.setItem(ORG_KEY, id); } catch (e) { /* 무시 */ }
     },
-    // 기관 설정 화면에서 저장한 기관명·사업·재원이 있으면 기관 설정 파일 위에 덮어써요.
+    // 지금 기관 설정. 기관 설정 화면에서 저장한 기관명·지역·기관장·사업·재원이 있으면 기관 설정 파일 위에 덮어써요.
+    // 사업(programs)·재원(funds)은 켜 둔 것만 돌려줘요: [{ key, name, capacity, days, price }]
     org: function () {
       var o = resolve(api.currentId()), s = saved();
-      if (!o || !s) return o;
+      if (!o) return o;
       var over = {};
-      if (s.org && s.org.name) over.name = s.org.name;
+      if (s && s.org) {
+        if (s.org.name) over.name = s.org.name;
+        if (s.org.gu) over.region = s.org.gu;
+        if (s.org.head) over.head = s.org.head;
+      }
       var pick = function (list) {
-        return list.filter(function (x) { return x.on; }).map(function (x) { return { key: x.key, name: x.alias || x.name }; });
+        return (list || []).filter(function (x) { return x.on !== false; }).map(function (x) {
+          var out = { key: x.key, name: x.alias || x.name };
+          ["capacity", "days", "price"].forEach(function (k) { if (x[k] !== undefined) out[k] = x[k]; });
+          return out;
+        });
       };
-      if (s.programs) over.programs = pick(s.programs);
-      if (s.funds) over.funds = pick(s.funds);
+      over.programs = pick(s && s.programs ? s.programs : o.programs);
+      over.funds = pick(s && s.funds ? s.funds : o.funds);
       return merge(o, over);
     },
+    // 기관 설정 파일(orgs/*.js) 그대로 — 끈 사업(on: false)까지 모두 (기관 설정 화면의 기본값에 써요)
+    orgFile: function () { return resolve(api.currentId()); },
     module: function (name) { var o = api.org(); return (o && o.modules && o.modules[name]) || {}; },
     // 화면에 기관 고르기 목록을 보일 때 씁니다. (기관이 하나뿐이면 숨겨도 됩니다)
     list: function () {

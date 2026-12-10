@@ -97,13 +97,14 @@
         menus[k][d] = { lunch: rec };
 
         if (d > logTo) continue;
+        // 식수는 예시 기관(경로식당 76명 · 도시락 18명 · 밑반찬 24명)에 맞춰요
         var log = null, base = d + k;
-        if (k === "dining") log = { count: between(base, 26, 34), staffCook: "고○○, 송○○", staffServe: "자원봉사자 " + names[n % 6] + ", " + names[(n + 2) % 6] };
+        if (k === "dining") log = { count: between(base, 68, 76), staffCook: "고○○, 송○○", staffServe: "자원봉사자 " + names[n % 6] + ", " + names[(n + 2) % 6] };
         else if (k === "paiddining") {
           var g = { "복지관 회원": between(base + "a", 180, 215), "유급방문": between(base + "b", 1, 5), "무급봉사자": between(base + "c", 1, 5), "직원(복지관)": between(base + "d", 6, 14) };
           log = { groups: g, count: Object.keys(g).reduce(function (s, x) { return s + g[x]; }, 0), staffCook: "고○○, 송○○, 정○○" };
-        } else if (k === "sidedish") log = { count: between(base, 28, 31), volunteers: between(base + "v", 6, 12), staffCook: "고○○", staffServe: names.slice(0, 4).join(", ") + " 외", staffPack: "김○○, 박○○, 하○○" };
-        else if (k === "lunchbox") log = { count: between(base, 16, 19), staffCook: "고○○, 송○○", staffServe: "배달 봉사자 " + names[n % 6] + " 외" };
+        } else if (k === "sidedish") log = { count: between(base, 22, 24), volunteers: between(base + "v", 6, 12), staffCook: "고○○", staffServe: names.slice(0, 4).join(", ") + " 외", staffPack: "김○○, 박○○, 하○○" };
+        else if (k === "lunchbox") log = { count: between(base, 17, 18), staffCook: "고○○, 송○○", staffServe: "배달 봉사자 " + names[n % 6] + " 외" };
         if (log) {
           log.savedAt = stamp;
           (logs[k] = logs[k] || {})[d] = log;

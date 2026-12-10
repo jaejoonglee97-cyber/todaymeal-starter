@@ -9,7 +9,7 @@
   const DAY_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
   const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
   // 기관 설정을 읽기 전 잠깐 쓰는 값
-  const DEFAULT = { lunch: [1, 2, 3, 4, 5], side: [2, 5] };
+  const DEFAULT = { lunch: [1, 2, 3, 4, 5], side: [3] };
   const PROGRAM_KEY = { lunchbox: "lunch", sidedish: "side" };
   const SHARED_KEY = "delivery_days";
 

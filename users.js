@@ -65,11 +65,20 @@ let S;
 const ui = { svcFilter: 'all', year: +TODAY.slice(0, 4), showNames: false, search: '', fStatus: '', fSvc: '', fRank: '',
   docSvc: 'dining', docMonth: THIS_YM };
 
+// 기관 이름·지역·정원은 기관 설정 파일(orgs/default.js)과 기관 설정 화면의 값으로 시작해요
+function orgDefaults() {
+  let org = null;
+  try { org = window.TodayMeal && TodayMeal.org(); } catch (e) { /* 기관 설정 없음 */ }
+  const progs = (org && org.programs) || [];
+  const cap = k => { const p = progs.find(x => x.key === k); return p ? +p.capacity || 0 : 0; };
+  return { name: (org && org.name) || '○○노인복지관', region: (org && org.region) || '○○구',
+    cap: { dining: cap('dining'), lunchbox: cap('lunchbox'), sidedish: cap('sidedish') } };
+}
 function defaultSettings() {
-  const y = +TODAY.slice(0, 4);
+  const y = +TODAY.slice(0, 4), o = orgDefaults();
   return {
-    orgType: 'senior', orgName: '○○노인종합복지관', district: '○○구',
-    cap: { dining: 40, lunchbox: 12, sidedish: 6 },
+    orgType: 'senior', orgName: o.name, district: o.region,
+    cap: o.cap,
     appr: { dining: { on: false, limit: '', doc: '' }, lunchbox: { on: false, limit: '', doc: '' }, sidedish: { on: false, limit: '', doc: '' } },
     centers: [{ dong: '○○1동', phone: '02-0000-0001' }, { dong: '○○2동', phone: '02-0000-0002' },
       { dong: '△△1동', phone: '02-0000-0003' }, { dong: '△△2동', phone: '02-0000-0004' }],
@@ -173,7 +182,13 @@ function changeService(u, to, date, reason) {
   return true;
 }
 
-/* ───────── 예시 데이터 (가린 이름·가짜 연락처만) ───────── */
+/* ───────── 예시 데이터 (가린 이름·가짜 연락처만) ─────────
+ * 예시 기관 「한끼노인복지관」 이야기 (출석·식수 화면의 예시와 같은 숫자예요):
+ *   경로식당 76명 · 도시락 18명 · 밑반찬 24명 이용 중
+ *   선정 절차 4명(경로식당 2명 · 도시락 2명) — 도시락은 이분들이 시작하면 정원 20명이 차요 → 도시락 대기 3명
+ *   이번 달 종결 1명(4일 전 시설입소), 지난 종결 4명
+ *   한 달 전 거동이 불편해져 경로식당 → 도시락으로 바꾼 분 1명
+ */
 function seed() {
   const rnd = mulberry32(20261014);
   const pick = a => a[Math.floor(rnd() * a.length)];
@@ -181,10 +196,22 @@ function seed() {
   S = { settings: defaultSettings(), users: [], att: {}, checks: [], changes: [] };
   const sur = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황'];
   const start = `${+TODAY.slice(0, 4) - 1}-01-01`;
-  const waitIdx = [3, 17, 29], applyIdx = { 8: 1, 21: 2, 33: 3, 24: 4 }, endIdx = [5, 12, 27, 38];
-  for (let i = 0; i < 42; i++) {
-    const svc = i < 26 ? 'dining' : i < 36 ? 'lunchbox' : 'sidedish';
-    const general = svc === 'dining' && i % 7 === 0 && i > 0;
+  const monthStart = TODAY.slice(0, 8) + '01';
+  const rows = [];
+  const add = (n, svc, status, extra) => { for (let k = 0; k < n; k++) rows.push(Object.assign({ svc, status }, extra)); };
+  add(76, 'dining', '이용');
+  add(17, 'lunchbox', '이용');
+  add(1, 'lunchbox', '이용', { moved: true });
+  add(24, 'sidedish', '이용');
+  [[1, 'dining'], [2, 'lunchbox'], [3, 'dining'], [4, 'lunchbox']].forEach(([step, svc]) => add(1, svc, '신청', { step }));
+  add(3, 'lunchbox', '대기');
+  add(1, 'dining', '종결', { endNow: true });
+  add(2, 'dining', '종결'); add(1, 'lunchbox', '종결'); add(1, 'sidedish', '종결');
+  // 등록 번호가 사업별로 몰리지 않게 섞어요 (씨앗이 같아서 누가 열어도 같은 순서예요)
+  for (let i = rows.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [rows[i], rows[j]] = [rows[j], rows[i]]; }
+  rows.forEach((r, i) => {
+    const svc = r.moved ? 'dining' : r.svc;
+    const general = svc === 'dining' && r.status === '이용' && rnd() < 0.12;
     const rank = general ? '' : pick([2, 2, 2, 3, 3, 1, 4]);
     const u = {
       no: 'M' + pad(i + 1).padStart(4, '0'), name: pick(sur) + '○○',
@@ -198,21 +225,25 @@ function seed() {
     u.address = `${S.settings.district} ${u.dong} ○○로 ${ri(10, 99)}`;
     if (u.type === '기타') u.reason = rank === 1 ? '생계급여 탈락, 독거' : '구청장 인정';
     if (u.type === '차상위') u.reason = '차상위, 부양가족 없음';
-    if (waitIdx.includes(i)) { u.status = '대기'; u.applyDate = addDays(TODAY, -ri(10, 90)); }
-    else if (applyIdx[i]) {
-      u.status = '신청'; u.step = String(applyIdx[i]); u.applyDate = addDays(TODAY, -ri(5, 40));
+    if (r.status === '대기') { u.status = '대기'; u.applyDate = addDays(TODAY, -ri(10, 90)); }
+    else if (r.status === '신청') {
+      u.status = '신청'; u.step = String(r.step); u.applyDate = addDays(TODAY, -ri(5 + (r.step - 1) * 6, 40));
       if (u.step === '1') u.rank = '';
-      for (let s = 1; s <= +u.step; s++) u.stepDates[s] = addDays(u.applyDate, (s - 1) * 6);
+      for (let st = 1; st <= r.step; st++) u.stepDates[st] = addDays(u.applyDate, (st - 1) * 6);
+    } else if (r.status === '종결' && !r.endNow) {
+      u.regDate = addDays(start, ri(-300, 120));
+      u.applyDate = addDays(u.regDate, -ri(14, 40));
+      u.status = '종결';
+      u.endDate = addDays(u.regDate, ri(60, Math.max(61, daysBetween(u.regDate, monthStart) - 1)));
+      u.endReason = pick(['전출', '본인포기', '사망']);
     } else {
       u.regDate = addDays(start, ri(-300, daysBetween(start, TODAY) - 40));
       u.applyDate = addDays(u.regDate, -ri(14, 40));
-      if (endIdx.includes(i)) { u.status = '종결'; u.endDate = addDays(u.regDate, ri(60, Math.max(61, daysBetween(u.regDate, TODAY) - 5))); u.endReason = pick(['전출', '시설입소', '본인포기', '사망']); }
+      if (r.endNow) { u.status = '종결'; u.endDate = addDays(TODAY, -4); u.endReason = '시설입소'; }
     }
     S.users.push(u);
-  }
-  // 거동불편으로 경로식당 → 도시락 변경 예시
-  const chg = S.users[2]; changeService(chg, 'lunchbox', addDays(TODAY, -30), '거동불편'); chg.mobility = true;
-
+    if (r.moved) { changeService(u, 'lunchbox', addDays(TODAY, -30), '거동불편'); u.mobility = true; }
+  });
   return S;
 }
 

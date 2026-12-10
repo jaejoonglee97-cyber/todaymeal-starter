@@ -102,12 +102,13 @@
     rcv("2026-06-25", "dining", "city", "interest", 4120, "상반기 예금이자");
 
     var people = {};
-    [["07", [130, 31, 27, 4, 3400, 30]], ["08", [128, 31, 26, 4, 3310, 28]], ["09", [131, 30, 26, 5, 3380, 30]]].forEach(function (m) {
-      var p = m[1];
+    // 예시 기관(한끼노인복지관): 경로식당 76명 · 도시락 18명 · 밑반찬 24명(수요일, 달마다 4~5번)
+    [["07", [76, 31, 27, 4, 1910, 12], 5], ["08", [75, 31, 26, 4, 1830, 11], 4], ["09", [76, 30, 26, 5, 1850, 12], 5]].forEach(function (m) {
+      var p = m[1], wed = m[2];
       people["2026-" + m[0]] = {
         dining: { served: p[0], totalDays: p[1], servedDays: p[2], substitute: p[3], monthTotal: p[4], selfPaid: p[5] },
-        lunchbox: { served: 45, totalDays: p[1], servedDays: p[1], substitute: 9, monthTotal: 45 * p[1], selfPaid: 0 },
-        sidedish: { served: 60, totalDays: p[1], servedDays: 9, substitute: 1, monthTotal: 60 * 8, selfPaid: 0 }
+        lunchbox: { served: 18, totalDays: p[1], servedDays: p[1], substitute: 9, monthTotal: 18 * p[1], selfPaid: 0 },
+        sidedish: { served: 24, totalDays: p[1], servedDays: wed, substitute: 0, monthTotal: 24 * wed, selfPaid: 0 }
       };
     });
 
@@ -116,7 +117,7 @@
       years: { "2026": {
         opening: { dining: { base: 349129, special: 0, interest: 2310 }, opex: { base: 300490 }, dietitian: { base: 13170 },
           sidedish: { base: 83573 }, "lunchbox-winter": { base: 885000 } },
-        applied: { "3": { dining: 130, lunchbox: 45, sidedish: 60 } },
+        applied: { "3": { dining: 80, lunchbox: 20, sidedish: 25 } },
         notes: { "3": { "lunchbox-winter": "동절기(11~2월) 지원분이라 3분기 집행 없음" } }
       } }
     };

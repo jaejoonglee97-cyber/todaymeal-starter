@@ -46,10 +46,10 @@
               { key: "count", type: "number", label: "연간 횟수", unit: "회", min: 0 },
               { key: "people", type: "number", label: "연간 인원", unit: "명", min: 0 }
             ],
+            // 예시 기관: 경로식당 하루 약 72명 × 313일, 밑반찬 24명 × 주 1회(52회), 도시락 18명 × 365일
             "default": [
-              { program: "dining", count: 320, people: 9600 },
-              { program: "paiddining", count: 247, people: 53352 },
-              { program: "sidedish", count: 137, people: 4110 },
+              { program: "dining", count: 313, people: 22540 },
+              { program: "sidedish", count: 52, people: 1248 },
               { program: "lunchbox", count: 365, people: 6570 }
             ] }
         ]

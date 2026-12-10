@@ -23,7 +23,7 @@ function nowStamp() { const n = new Date(); return `${ymd(TODAY)}T${pad(n.getHou
 /* ───────── 운영 달력 ─────────
    경로식당: 지침상 주 6일. 식당은 월~금 열고, 토요일과 명절·공휴일에는 대체식이 나가요.
    도시락:   지침상 주 7일. 월~금 배달, 주말과 공휴일에는 대체식이 나가요.
-   밑반찬:   주 2회(화·금), 감조정 불가라 공휴일에도 나가요. */
+   밑반찬:   주 1회(수), 감조정 불가라 공휴일에도 나가요. */
 const HOLIDAYS = {
   '2026-01-01': '신정', '2026-02-16': '설날 연휴', '2026-02-17': '설날', '2026-02-18': '설날 연휴',
   '2026-03-01': '삼일절', '2026-03-02': '대체공휴일', '2026-05-05': '어린이날', '2026-05-24': '부처님오신날',
@@ -41,7 +41,7 @@ const SPECIAL_DAYS = {
 const PROGRAMS = {
   dining:   { name: '경로식당', delivery: false, workDays: [1, 2, 3, 4, 5], subDays: [6],    holidayToSub: true,  plan: 76, yearDays: 313, price: 4500 },
   lunchbox: { name: '도시락',   delivery: true,  workDays: [1, 2, 3, 4, 5], subDays: [0, 6], holidayToSub: true,  plan: 18, yearDays: 365, price: 4500 },
-  sidedish: { name: '밑반찬',   delivery: true,  workDays: [2, 5],          subDays: [],     holidayToSub: false, plan: 24, yearDays: 104, price: 5000 },
+  sidedish: { name: '밑반찬',   delivery: true,  workDays: [3],             subDays: [],     holidayToSub: false, plan: 24, yearDays: 52,  price: 5000 },
 };
 const SI_RATE = 0.9;                                  // 일반식·대체식·밑반찬: 시 90 : 구 10
 const SPECIAL_PRICE = { si: 4250, gu: 250 };          // 특식 4,500원: 시 4,250 · 구 250

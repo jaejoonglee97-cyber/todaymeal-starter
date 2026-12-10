@@ -15,7 +15,7 @@
   // 사업별 운영 요일 (기관 설정에서 가져올 값)
   const SCHEDULE = {
     dining: (d) => { const w = U.weekday(d); return w >= 1 && w <= 5 && !HOLIDAYS.has(d); },
-    sidedish: (d) => { const w = U.weekday(d); return (w === 1 || w === 4) && !HOLIDAYS.has(d); },
+    sidedish: (d) => { const w = U.weekday(d); return w === 3 && !HOLIDAYS.has(d); },   // 예시 기관: 수요일
     lunchbox: () => true
   };
 
@@ -55,9 +55,10 @@
 
   function baseCount(p, d) {
     const r = U.rand(`count|${p}|${d}`);
-    if (p === 'dining') return 112 + Math.floor(r() * 22);
-    if (p === 'sidedish') return 57 + Math.floor(r() * 3);
-    return 134 + Math.floor(r() * 6);
+    // 예시 기관(한끼노인복지관): 경로식당 76명 · 밑반찬 24명 · 도시락 18명
+    if (p === 'dining') return 68 + Math.floor(r() * 9);
+    if (p === 'sidedish') return 22 + Math.floor(r() * 3);
+    return 17 + Math.floor(r() * 2);
   }
 
   // 경로식당은 문을 닫는 다음 날들(일요일 제외)의 대체식을 미리 나눠 줍니다
@@ -118,10 +119,10 @@
 
   function staff(p) {
     if (p === 'dining') {
-      return ['1. 영양 : 김○○ 영양사', '2. 조리 : 박○○ 조리사', '3. 조리보조 및 위생관리 : 이○○, 최○○, 정○○, 강○○', '4. 식당 환경관리 및 배식지원 : 자원봉사자 8명'];
+      return ['1. 영양 : 김○○ 영양사', '2. 조리 : 고○○ 조리사', '3. 조리보조 및 위생관리 : 송○○ 조리원, 정○○ 조리보조원', '4. 식당 환경관리 및 배식지원 : 자원봉사자 8명'];
     }
     if (p === 'sidedish') {
-      return ['1. 조리 : 박○○ 조리사', '2. 포장 : 자원봉사자 6명', '3. 배달 : 노인일자리 참여자 12명'];
+      return ['1. 조리 : 고○○ 조리사', '2. 포장 : 자원봉사자 6명', '3. 배달 : 노인일자리 참여자 6명'];
     }
     return ['1. 위탁업체 : [위탁업체명]', '2. 도시락 배분 : 주민센터 공공근로 인력 6명, 노인일자리 참여자 4명'];
   }
@@ -184,7 +185,8 @@
     isExample: true,
     HOLIDAYS,
     SUBSTITUTE_COUNT_ON,
-    org: () => ({ name: '예시노인복지관' }),
+    // 기관 이름은 기관 설정에서 읽어요 (없으면 예시 기관 이름)
+    org: () => { try { return { name: TodayMeal.org().name }; } catch (e) { return { name: '한끼노인복지관' }; } },
     operates,
     mealStats,
     menu,
