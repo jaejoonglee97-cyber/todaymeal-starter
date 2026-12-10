@@ -335,17 +335,20 @@ body { margin: 0; background: var(--cream-50); color: var(--ink); font: 400 15px
 <script>
 /* 오늘한끼 · Supabase 연결 정보
  *
- * Supabase 대시보드 → Project Settings → API 에서 복사해 넣어요.
- *   url     : Project URL
- *   anonKey : publishable 키(sb_publishable_…) 또는 anon public 키. 브라우저에 공개돼도 되는 키예요.
+ * 비워 두면 기록은 각자 브라우저에만 저장돼요. (처음에는 비워 둔 채로 둘러보세요)
+ *
+ * 우리 기관 Supabase에 연결할 때는 Supabase 프로젝트 화면의 Connect 버튼
+ * (또는 Settings → API Keys)에서 두 값을 복사해 넣어요.
+ *   url     : Project URL (https://xxxx.supabase.co)
+ *   anonKey : Publishable key (sb_publishable_…). 브라우저에 공개돼도 되는 키예요.
  *             secret 키(sb_secret_…)나 service_role 키는 절대 넣지 않아요.
  *
- * 둘 다 비어 있으면 기록은 각자 브라우저에만 저장돼요.
+ * 자세한 순서는 docs/setup-guide.md 의 「Supabase 가입부터 앱 연결까지」를 봐 주세요.
  */
 window.ONUL_CONFIG = {
   supabase: {
-    url: 'https://rqwfbnbwvbgigzwkhspc.supabase.co',
-    anonKey: 'sb_publishable_DVc6sAtzd1XNXBzkb_zv1Q_zr5M5Jjg',   // publishable 키 (공개해도 되는 키)
+    url: '',
+    anonKey: '',
   },
 };
 </script>
@@ -1734,7 +1737,7 @@ window.addEventListener('beforeunload', e => { if (DB.pending()) { DB.flush(); e
   "use strict";
 
   var MENU = [
-    { label: "홈", href: "index.html", pages: ["index.html", "dashboard.html", ""] },
+    { label: "홈", href: "index.html", pages: ["index.html", "dashboard.html", "screens.html", ""] },
     { label: "이용자", href: "users.html", pages: ["users.html"] },
     { label: "출석·식수", href: "attendance.html", pages: ["attendance.html", "welfare-check.html", "meal-count.html"] },
     { label: "식단·일지", href: "meals.html", pages: ["meals.html", "receiving.html", "daily-log.html", "print.html", "journal/"] },
