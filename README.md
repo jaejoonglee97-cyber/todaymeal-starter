@@ -1,5 +1,7 @@
 # smp08
 
+**처음 오셨나요?** 우리 기관에 들여오는 방법은 [기관 도입 가이드](docs/setup-guide.md), 화면 쓰는 법은 [화면별 사용법](docs/user-guide.md)을 봐 주세요.
+
 작업 전에 [브랜치 사용 규칙](CONTRIBUTING.md)을 꼭 읽어주세요.
 Supabase 표 만들기와 깃허브 올리기는 [팀 작업 안내](TEAM-SUPABASE.md)를 따릅니다.
 
