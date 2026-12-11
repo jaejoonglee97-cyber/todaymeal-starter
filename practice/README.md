@@ -203,4 +203,6 @@ node scripts/practice-shots.js       # practice/img/ 사진을 다시 찍어요 
 ```
 
 과제 내용을 바꾸려면 `scripts/practice-done.py` 의 `TASKS` 를 고쳐요. 이 카드의 부탁 문장도 같이 고쳐요.
+
+교육 시간표와 진행 순서는 [강사용 교육 진행안](../docs/teaching-guide.md)에 있어요.
 </details>

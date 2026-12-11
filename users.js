@@ -965,7 +965,7 @@ $('#file-in').addEventListener('change', async e => {
 let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (current === 'dash') render(); }, 200); });
 window.addEventListener('hashchange', route);
 
-if (!window.XLSX) setTimeout(() => toast('엑셀 기능을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'), 300);
+if (!window.XLSX) setTimeout(() => toast('엑셀 기능을 불러오지 못했어요. 새로고침해 보고, 그래도 안 되면 오늘한끼 폴더에 vendor 폴더가 있는지 확인해 주세요.'), 300);
 ACT['reload'] = async () => { await DB.flush(); if (await load()) route(); };
 ACT['retry-save'] = () => DB.flush();
 window.addEventListener('beforeunload', e => { if (DB.pending()) { DB.flush(); e.preventDefault(); e.returnValue = ''; } });

@@ -8,7 +8,7 @@
  *   anonKey : Publishable key (sb_publishable_…). 브라우저에 공개돼도 되는 키예요.
  *             secret 키(sb_secret_…)나 service_role 키는 절대 넣지 않아요.
  *
- * 자세한 순서는 docs/setup-guide.md 의 「Supabase 가입부터 앱 연결까지」를 봐 주세요.
+ * 자세한 순서는 docs/setup-guide.md 의 「4단계 · 기관 DB 연결 (Supabase)」을 봐 주세요.
  */
 window.ONUL_CONFIG = {
   supabase: {
