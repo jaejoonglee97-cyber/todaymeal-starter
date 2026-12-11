@@ -38,7 +38,7 @@
   <div class="page-head">
     <h1 class="display-l">식사제공/운영일지</h1>
     <p class="lead">기관 양식 PDF 위에 시스템 기록을 채워 일지를 만들어요. 출력할 항목과 기간은 그때그때 고를 수 있어요.</p>
-    <p class="chip chip-warn" id="example-note">지금은 예시 데이터예요. 공용 DB가 연결되면 실제 기록으로 바뀌어요.</p>
+    <p class="chip chip-warn" id="example-note">실험 기능이에요. 지금은 지어낸 예시 기록으로 채워요. 출석·식단 기록과는 아직 이어지지 않았어요.</p>
   </div>
 
   <div class="tabs" role="tablist" aria-label="식사제공/운영일지 메뉴">
@@ -307,9 +307,9 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <!-- PDF 도구: pdf.js(양식 화면 그리기), pdf-lib(PDF 만들기) -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="../vendor/pdfjs/pdf.min.js"></script>
+<script src="../vendor/pdfjs/pdf.worker.min.js"></script>
+<script src="../vendor/pdf-lib/pdf-lib.min.js"></script>
 
 <script src="../config.js"></script>
 <script src="../core/todaymeal.js"></script>

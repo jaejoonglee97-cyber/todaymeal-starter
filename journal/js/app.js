@@ -706,7 +706,7 @@
       $('example-note').textContent = 'PDF 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';
       return;
     }
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '../vendor/pdfjs/pdf.worker.min.js';
     $('example-note').hidden = !J.data.isExample;
     J.output.downloads();
     bind();

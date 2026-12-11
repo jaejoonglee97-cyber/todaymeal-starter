@@ -241,8 +241,8 @@
       var loaded = false;
       try { document.fonts.forEach(function (f) { if (f.family.replace(/["']/g, '') === 'IBM Plex Sans KR' && f.status === 'loaded') loaded = true; }); } catch (e) { /* 아래 확인 필요 */ }
       if (loaded) set('font', name, 'ok', '됨', '오늘한끼 글꼴(IBM Plex Sans KR)로 보여요.');
-      else set('font', name, 'warn', '확인 필요', '인터넷 글꼴을 못 받아서 컴퓨터 기본 글꼴로 보여요. <b>실습에는 문제없어요.</b>',
-        '회사망이면 fonts.googleapis.com·fonts.gstatic.com 이 막혀 있을 수 있어요. 그대로 써도 돼요.');
+      else set('font', name, 'warn', '확인 필요', '오늘한끼 글꼴을 못 읽어서 컴퓨터 기본 글꼴로 보여요. <b>실습에는 문제없어요.</b>',
+        '글꼴은 저장소의 vendor/fonts 폴더에 있어요. 폴더째 받았는지 확인해요. 그대로 써도 돼요.');
     }
     set('font', name, 'wait', '확인 중', '확인하고 있어요.');
     if (!document.fonts || !document.fonts.ready) return look();

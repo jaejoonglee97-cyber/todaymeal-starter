@@ -1,6 +1,7 @@
 /* 오늘한끼 공통 CSS — 원본: 오늘한끼 디자인 시스템 「협업 개발 가이드」. 디자인 담당만 수정합니다. */
 
-@import url("https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap");
+/* 글꼴은 저장소 안(vendor/fonts)에서 읽어요. 교육장 인터넷이 약하거나 회사망이 글꼴 주소를 막아도 같은 모양으로 보여요. */
+@import url("vendor/fonts/fonts.css");
 
 :root {
   /* 색 */

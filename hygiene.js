@@ -953,7 +953,8 @@ document.querySelector('.nav [aria-current="page"]').scrollIntoView({ block: 'ne
     if (TodayMeal.useExamples()) await db.seedMenus(sampleMenuTable());
     ({ checklist, samples, staff } = data);
     applyChecklistConfig(data.settings?.checklist);
-    if (db.mode === 'supabase') $('saveModeNote').textContent = '기관 데이터베이스에 저장돼요.';
+    $('saveModeNote').textContent = db.mode === 'supabase' ? '기관 데이터베이스에 저장돼요.'
+      : TodayMeal.useExamples() ? '지금은 이 브라우저에만 저장돼요. 예시 기록은 모두 지어낸 것이에요.' : '이 브라우저에만 저장돼요.';
   } catch {
     loadFailed = true;
     $('saveModeNote').textContent = '기록을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';

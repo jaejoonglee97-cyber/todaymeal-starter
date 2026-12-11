@@ -1,7 +1,8 @@
-/* 기관 설정 화면 (미리보기) — 실무자가 포털 안에서 기관 정보·사업·재원·보고 주기·보고 양식·권한을 정합니다.
+/* 기관 설정 화면 — 실무자가 포털 안에서 기관 정보·사업·재원·보고 주기·보고 양식·권한을 정합니다.
  *
- * 보고 양식은 기관이 쓰는 엑셀 파일을 올리고, 칸을 눌러 들어갈 값을 고르는 방식입니다.
- * 지금은 미리보기라서 설정을 이 브라우저(localStorage)에만 저장하고, 값은 예시 자료로 채워 보여 줍니다.
+ * 설정은 이 브라우저(localStorage)에만 저장해요. 모든 PC에 같게 하려면 orgs/default.js 에 옮겨 적어요.
+ * 보고 양식은 기관이 쓰는 엑셀 파일을 올리고, 칸을 눌러 들어갈 값을 고르는 방식이에요. 채운 모습은 예시 자료로 보여 줘요.
+ * 「보고 양식」·「권한·기록」은 준비 중이에요 (SECTIONS 의 soon 문구가 화면에 보여요).
  */
 (function () {
   "use strict";
@@ -112,12 +113,7 @@
       categories: [
         { name: "식재료비", on: true }, { name: "소모품비", on: true }, { name: "공공요금", on: true }, { name: "기타 운영비", on: true }
       ],
-      schedules: [
-        { name: "구청 보고(지출 내역)", cycle: "분기", due: 10, remind: 3 },
-        { name: "보조금 정산서", cycle: "분기", due: 15, remind: 5 },
-        { name: "월별 급식 현황", cycle: "월", due: 5, remind: 2 },
-        { name: "보조금 신청서", cycle: "연", due: 31, remind: 14 }
-      ],
+      schedules: clone(FILE.schedules || []),
       forms: [
         {
           id: "f1", name: "구청 보고(지출 내역)", file: "○○구_보조금집행보고_양식.xlsx", sheet: clone(SAMPLE_SHEET),
@@ -129,7 +125,7 @@
           approval: { team: "t1", line: "l1" },
           table: { row: 10, cols: { A: "no", B: "date", C: "program", D: "fund", E: "detail", F: "payee", G: "amount", H: "note" }, sort: "date", subtotal: "none", overflow: "insert", maxRows: 20 },
           format: { date: "dot", money: "plain", mask: true, programs: [], funds: [], fileName: "{기관명}_구청보고_{연도}년_{분기}분기" },
-          share: "gu", updated: "2026-10-02"
+          share: "org", updated: "2026-10-02"
         },
         { id: "f2", name: "보조금 정산서", file: "", sheet: null, cellMap: {}, table: null, format: null, approval: { team: "t1", line: "l2" }, share: "org", updated: "" },
         { id: "f3", name: "월별 급식 현황", file: "", sheet: null, cellMap: {}, table: null, format: null, approval: { team: "t3", line: "l4" }, share: "org", updated: "" }
@@ -179,7 +175,7 @@
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 무시 */ }
     dirty = false;
     $("#save-state").innerHTML = chip("chip-ok", "저장했어요");
-    toast("설정을 저장했어요. 미리보기라서 이 브라우저에만 저장돼요.");
+    toast("설정을 저장했어요. 이 브라우저에만 저장돼요. 모든 PC에 같게 하려면 기관 파일(orgs/default.js)에 옮겨요.");
   }
   var toastTimer;
   function toast(msg) {
@@ -444,8 +440,10 @@
     { key: "calendar", name: "운영 달력", desc: "공휴일·휴관일과 특식일을 정해요. 출석·식수·운영일지가 이 날짜로 그날의 식사 종류를 정해요." },
     { key: "funds", name: "재원·지출 종류", desc: "쓰는 재원과 지출 종류 목록을 정해요." },
     { key: "schedule", name: "보고 주기", desc: "보고서마다 주기와 마감일, 알림을 정해요." },
-    { key: "forms", name: "보고 양식", desc: "기관이 쓰는 엑셀 양식을 올리고, 칸마다 들어갈 값을 연결해요." },
-    { key: "roles", name: "권한·기록", desc: "누가 설정을 바꿀 수 있는지 정하고, 바뀐 기록을 봐요." }
+    { key: "forms", name: "보고 양식", desc: "기관이 쓰는 엑셀 양식을 올리고, 칸마다 들어갈 값을 연결해요.",
+      soon: "양식을 올리고 칸을 연결해 채워진 모습을 보는 것까지 돼요. 예산·보고 화면에서 이 양식으로 내려받는 기능과 같은 구 기관과 나누는 기능은 아직 만들고 있어요." },
+    { key: "roles", name: "권한·기록", desc: "누가 설정을 바꿀 수 있는지 정하고, 바뀐 기록을 봐요.",
+      soon: "권한은 기관 DB에 로그인을 붙인 뒤에 쓸 수 있어요. 지금은 이 컴퓨터를 쓰는 누구나 설정을 바꿀 수 있고, 바뀐 기록도 이 브라우저에서 바꾼 것만 보여요." }
   ];
   MODULES.forEach(function (m) { SECTIONS.push({ key: "mod:" + m.key, name: m.name, desc: m.desc || "", module: m }); });
   var BUILTIN_COUNT = SECTIONS.length - MODULES.length;
@@ -468,10 +466,7 @@
     $("#side-nav").innerHTML = SECTIONS.map(function (s, i) {
       var extra = "", groupHead = "";
       if (i === BUILTIN_COUNT) groupHead = "<li class='side-group'>화면별 설정</li>";
-      if (s.key === "forms") {
-        var need = state.forms.filter(function (f) { return formStatus(f).cls !== "chip-ok"; }).length;
-        if (need) extra = " " + chip("chip-warn", "확인 " + need);
-      }
+      if (s.soon) extra = " " + chip("chip-none", "준비 중");
       return groupHead + "<li><button type='button' class='side-btn' data-section='" + s.key + "'" + (s.key === current ? " aria-current='true'" : "") + ">" +
         "<span class='side-no'>" + (i + 1) + "</span><span>" + h(s.name) + "</span>" + extra + "</button></li>";
     }).join("");
@@ -549,7 +544,8 @@
 
   function sectionHead(key, actions) {
     var s = SECTIONS.filter(function (x) { return x.key === key; })[0];
-    return "<div class='panel-head'><div><h2 class='title'>" + h(s.name) + "</h2><p class='panel-desc'>" + h(s.desc) + "</p></div>" + (actions || "") + "</div>";
+    return "<div class='panel-head'><div><h2 class='title'>" + h(s.name) + (s.soon ? " " + chip("chip-none", "준비 중") : "") + "</h2><p class='panel-desc'>" + h(s.desc) + "</p>" +
+      (s.soon ? "<p class='panel-desc'>" + h(s.soon) + "</p>" : "") + "</div>" + (actions || "") + "</div>";
   }
   function input(bind, value, attrs) {
     return "<input class='input' data-bind='" + bind + "' value='" + h(value) + "' " + (attrs || "type='text'") + ">";
@@ -679,13 +675,13 @@
     },
     forms: function () {
       if (editor) return renderEditor();
-      return sectionHead("forms", "<div class='panel-actions'><button type='button' class='btn btn-line' data-act='import-gu'>같은 구 양식 가져오기</button><button type='button' class='btn btn-dark' data-act='new-form'>양식 추가 +</button></div>") +
+      return sectionHead("forms", "<div class='panel-actions'><button type='button' class='btn btn-line' data-act='import-gu'>같은 구 양식 가져오기 · 준비 중</button><button type='button' class='btn btn-dark' data-act='new-form'>양식 추가 +</button></div>") +
         "<div class='form-list'>" + state.forms.map(function (f) {
           var st = formStatus(f);
           return "<article class='card form-item'><div class='form-item-main'><h3 class='card-title'>" + h(f.name) + "</h3>" +
             "<p class='help'>" + (f.sheet ? h(f.file) + " · 칸 연결 " + Object.keys(f.cellMap).length + "곳" + (f.table ? " · 표 1개" : "") + (f.updated ? " · " + h(f.updated) + " 수정" : "") : "아직 양식 파일을 올리지 않았어요.") + "</p>" +
             "<p class='help'>결재선: " + h(lineName(f.approval)) + "</p>" +
-            "<p>" + chip(st.cls, st.text) + (f.share === "gu" ? " " + chip("chip-none", state.org.gu + " 공유 중") : "") + "</p></div>" +
+            "<p>" + chip(st.cls, st.text) + "</p></div>" +
             "<button type='button' class='btn " + (f.sheet ? "btn-line" : "btn-dark") + "' data-act='edit-form' data-id='" + f.id + "'>" + (f.sheet ? "양식 설정하기" : "양식 올리기") + "</button></article>";
         }).join("") + "</div>" +
         "<div class='card shared-box' id='shared-box' hidden></div>";
@@ -931,8 +927,8 @@
       "<ul class='check-list'>" + checks.map(function (c) { return "<li>" + chip(c[0], c[0] === "chip-ok" ? "확인" : "확인 필요") + " " + h(c[1]) + "</li>"; }).join("") + "</ul>" +
       "<div class='sheet-wrap'>" + gridHtml(out.sheet, { mode: "view", values: out.values, filledKeys: out.filledKeys, newRows: out.newRows }) + "</div>" +
       "<fieldset class='fs'><legend class='label'>이 양식을 누구와 쓸까요?</legend><div class='radio-group'>" +
-        "<label class='radio'><input type='radio' name='share' value='org' data-dset='share'" + (d.share === "org" ? " checked" : "") + "><span>우리 기관만</span></label>" +
-        "<label class='radio'><input type='radio' name='share' value='gu' data-dset='share'" + (d.share === "gu" ? " checked" : "") + "><span>" + h(state.org.gu) + " 기관과 공유 (칸 연결도 함께)</span></label>" +
+        "<label class='radio'><input type='radio' name='share' value='org' data-dset='share' checked><span>우리 기관만</span></label>" +
+        "<label class='radio'><input type='radio' name='share' value='gu' data-dset='share' disabled><span>" + h(state.org.gu) + " 기관과 공유 (칸 연결도 함께) · 준비 중</span></label>" +
       "</div></fieldset></div>";
   }
 
@@ -1139,20 +1135,13 @@
           save("‘" + dr.name + "’ 양식 설정을 저장했어요");
           editor = null; render(); break;
         case "import-gu":
+          // 같은 구 기관끼리 양식 나누기는 기관 DB가 있어야 해서 아직 준비 중이에요.
           var box = $("#shared-box");
           box.hidden = false;
-          box.innerHTML = "<h3 class='card-title'>" + h(state.org.gu) + " 기관이 공유한 양식</h3><ul class='plain-list'>" +
-            [["△△종합사회복지관", "구청 보고(지출 내역)", "2026-09-30"], ["□□노인복지관", "보조금 정산서", "2026-07-12"]].map(function (s, i) {
-              return "<li><div class='grow'><p class='card-title'>" + h(s[1]) + "</p><p class='help'>" + h(s[0]) + " · " + s[2] + " 수정 · 칸 연결 포함</p></div>" +
-                "<button type='button' class='btn btn-line' data-act='do-import' data-i='" + i + "'>가져오기</button></li>";
-            }).join("") + "</ul>";
+          box.innerHTML = "<h3 class='card-title'>같은 구 양식 가져오기 " + chip("chip-none", "준비 중") + "</h3>" +
+            "<p class='help'>" + h(state.org.gu || "같은 구") + " 기관끼리 칸 연결까지 마친 양식을 나눠 쓰는 기능이에요. 기관 DB를 연결한 기관끼리 쓸 수 있게 만들고 있어요. 지금은 ‘양식 추가 +’로 우리 기관 양식 파일을 직접 올려 주세요.</p>";
           box.scrollIntoView({ behavior: "smooth", block: "nearest" });
           break;
-        case "do-import":
-          var src = clone(state.forms[0]);
-          src.id = "f" + Date.now().toString(36); src.name = t.closest("li").querySelector(".card-title").textContent + " (가져옴)"; src.share = "org"; src.updated = todayIso();
-          state.forms.push(src); markDirty(); addLog("같은 구 양식 ‘" + src.name + "’을 가져왔어요"); render();
-          toast("양식을 가져왔어요. 우리 기관에 맞게 확인해 주세요."); break;
       }
     });
 

@@ -84,7 +84,7 @@
   /* 식수 집계 */
   .filters { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
   .seg { display: inline-flex; gap: var(--space-1); padding: var(--space-1); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-pill); }
-  .seg button { min-height: 40px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill); background: transparent;
+  .seg button { min-height: 44px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill); background: transparent;
     font: 700 15px/1 var(--font-sans); color: var(--ink-soft); cursor: pointer; }
   .seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
   .seg button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
@@ -186,21 +186,16 @@
     <nav class="nav" aria-label="주요 메뉴">
       <a href="index.html" aria-current="page">홈</a>
       <a href="users.html">이용자</a>
-      <a href="attendance.html">출석·식수 <span class="badge" aria-label="결석 4명">결석 4</span></a>
+      <a href="attendance.html">출석·식수 <span class="badge" id="absentBadge" hidden></span></a>
       <a href="meals.html">식단·일지</a>
       <a href="hygiene.html">검수·위생</a>
-      <a href="delivery.html">배달 <span class="badge" aria-label="대기 6건">대기 6</span></a>
+      <a href="delivery.html">배달</a>
       <a href="budget.html">예산·보고</a>
     </nav>
     <div class="top-tools">
-      <label class="search">
-        <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-        <span class="sr-only">이용자 검색</span>
-        <input type="search" placeholder="이름·순번 검색">
-      </label>
-      <button class="icon-btn" type="button" aria-label="알림 3건">
-        <svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span class="dot"></span>
-      </button>
+      <a class="icon-btn" href="#todo-title" id="bellLink" aria-label="오늘 챙길 일 보기">
+        <svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span class="dot" id="bellDot" hidden></span>
+      </a>
       <div class="me">
         <span class="avatar" aria-hidden="true">박</span>
         <span class="who t-label">박○○ 사회복지사</span>
@@ -211,47 +206,35 @@
 
 <div class="hero-band">
   <div class="container hero-grid">
-    <!-- 큰 노란 배너: 오늘 출석 진행 + 빠른 입력 -->
+    <!-- 큰 노란 배너: 오늘 출석 진행 -->
     <section class="card-yellow card-hero" aria-labelledby="hero-title">
-      <p class="hero-date">10월 13일 화요일 · 경로식당 일반식</p>
-      <h1 id="hero-title" class="display-l">오늘 출석 체크가<br>52명까지 왔어요</h1>
-      <div>
-        <div class="progress" role="progressbar" aria-label="출석 체크 진행률" aria-valuemin="0" aria-valuemax="76" aria-valuenow="56">
-          <span style="width:74%"></span>
-        </div>
-        <p class="t-label" style="margin-top:8px">76명 중 56명 체크 · 74%</p>
+      <p class="hero-date" id="heroDate"></p>
+      <h1 id="hero-title" class="display-l">오늘한끼</h1>
+      <div id="heroProgress" hidden>
+        <div class="progress" role="progressbar" aria-label="출석 체크 진행률" aria-valuemin="0" id="heroBar"><span></span></div>
+        <p class="t-label" style="margin-top:var(--space-2)" id="heroBarText"></p>
       </div>
-      <div class="tally">
-        <span class="chip chip-ok">출석 52명</span>
-        <span class="chip chip-danger">결석 4명</span>
-        <span class="chip chip-none">미체크 20명</span>
-      </div>
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="attendance.html">출석 체크</a>
-        <a class="btn btn-dark" href="attendance.html">월간 수령부 보기</a>
-      </div>
+      <div class="tally" id="heroTally"></div>
+      <div class="hero-actions" id="heroActions"></div>
     </section>
 
     <div class="hero-side">
-      <!-- 강조 숫자 카드: 식수 일계 -->
+      <!-- 강조 숫자 카드: 오늘 식수 -->
       <section class="count-card" aria-labelledby="count-title">
         <div>
           <h2 id="count-title" class="t-label">오늘 식수 일계</h2>
-          <p class="display-xl">70<small>식</small></p>
+          <p class="display-xl" id="countNum">0<small>식</small></p>
         </div>
-        <p class="t-label" style="text-align:right">경로식당 52식 (체크 중)<br>도시락 18식</p>
+        <p class="t-label" style="text-align:right" id="countSub"></p>
       </section>
-      <!-- 정보 카드: 오늘 식단 -->
+      <!-- 정보 카드: 오늘 식단 (식단 작성에 넣은 식단) -->
       <section class="card" aria-labelledby="menu-title">
         <div class="sec-head" style="margin:0">
           <h2 id="menu-title" class="t-card">오늘 식단</h2>
-          <span class="chip chip-none">일반식</span>
+          <span class="chip chip-none" id="menuKind" hidden></span>
         </div>
-        <ul class="menu-list">
-          <li>잡곡밥</li><li>미역국</li><li>고등어조림</li><li>도라지무침</li><li>배추김치</li>
-        </ul>
-        <p><span class="chip chip-warn">확인 필요</span> 고등어 알레르기 3명은 대체 반찬으로 드려요.</p>
-        <p class="muted" style="margin-top:8px">보존식 보관 12:10 · 검식 김○○ 영양사</p>
+        <ul class="menu-list" id="menuList"></ul>
+        <p class="muted" id="menuNote">식단을 불러오고 있어요.</p>
       </section>
     </div>
   </div>
@@ -267,10 +250,10 @@
       <li><a href="welfare-check.html"><span class="circle tint-b"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg></span>안부확인</a></li>
       <li><a href="daily-log.html"><span class="circle tint-c"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg></span>급식일지</a></li>
       <li><a href="receiving.html"><span class="circle tint-d"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg></span>식재료 검수</a></li>
-      <li><a href="delivery.html"><span class="circle tint-b"><svg class="icon" aria-hidden="true"><use href="#i-truck"/></svg></span>배달 기록</a></li>
+      <li><a href="meals.html"><span class="circle tint-b"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg></span>식단 작성</a></li>
       <li><a href="users.html#docs"><span class="circle tint-a"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg></span>이용자 명부</a></li>
       <li><a href="hygiene.html"><span class="circle tint-e"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>위생 점검</a></li>
-      <li><a href="attendance.html"><span class="circle tint-c"><svg class="icon" aria-hidden="true"><use href="#i-print"/></svg></span>수령부 출력</a></li>
+      <li><a href="attendance.html#book"><span class="circle tint-c"><svg class="icon" aria-hidden="true"><use href="#i-print"/></svg></span>수령부 출력</a></li>
     </ul>
   </section>
 
@@ -280,32 +263,32 @@
     <div class="todo-grid">
       <article class="card-purple todo">
         <p class="t-label">안부확인</p>
-        <h3 class="display-m">전화 기다리는<br>어르신 5명</h3>
-        <p>그중 1명은 기한이 지났어요.</p>
+        <h3 class="display-m" id="tWelfare"></h3>
+        <p id="tWelfareText"></p>
         <a href="welfare-check.html">바로가기 →</a>
       </article>
       <article class="card-yellow todo">
         <p class="t-label">누락 알림</p>
-        <h3 class="display-m">이번 주 빠진<br>기록이 2건</h3>
-        <p>식사 사진 1건, 급식일지 수행인력 1건이에요.</p>
-        <a href="daily-log.html">바로가기 →</a>
+        <h3 class="display-m" id="tMiss"></h3>
+        <p id="tMissText"></p>
+        <a href="attendance.html" id="tMissLink">바로가기 →</a>
       </article>
       <article class="card-red todo">
         <p class="t-label">일정·마감</p>
-        <h3 class="display-m">10월 추진실적<br>제출 D-17</h3>
-        <p>10월 30일까지 구청에 보내요.</p>
-        <a href="budget.html">바로가기 →</a>
+        <h3 class="display-m" id="tDue"></h3>
+        <p id="tDueText"></p>
+        <a href="budget.html" id="tDueLink">바로가기 →</a>
       </article>
       <article class="card-green todo">
         <p class="t-label">검수·식재료</p>
-        <h3 class="display-m">오늘 검수<br>3건 중 2건 끝</h3>
-        <p>냉동 고등어 배송온도를 다시 봐 주세요.</p>
+        <h3 class="display-m" id="tRecv"></h3>
+        <p id="tRecvText"></p>
         <a href="receiving.html">바로가기 →</a>
       </article>
     </div>
   </section>
 
-  <!-- 안부확인 대기 어르신 -->
+  <!-- 안부확인 기다리는 어르신 -->
   <section id="welfare" aria-labelledby="welfare-title">
     <div class="sec-head">
       <div>
@@ -322,44 +305,42 @@
     <div class="sec-head">
       <div>
         <h2 id="stat-title" class="title">식수 집계</h2>
-        <p class="muted">2026년 10월 1일 ~ 13일 · 경로식당</p>
+        <p class="muted" id="statRange"></p>
       </div>
       <div class="filters">
-        <div class="seg" role="group" aria-label="기간">
-          <button type="button" aria-pressed="false">주</button>
-          <button type="button" aria-pressed="true">월</button>
-          <button type="button" aria-pressed="false">분기</button>
+        <div class="seg" role="group" aria-label="기간" id="periodSeg">
+          <button type="button" data-period="week" aria-pressed="false">주</button>
+          <button type="button" data-period="month" aria-pressed="true">월</button>
+          <button type="button" data-period="quarter" aria-pressed="false">분기</button>
         </div>
         <label class="sr-only" for="program">사업</label>
-        <select id="program" class="input">
-          <option>경로식당</option><option>도시락</option><option>밑반찬</option>
-        </select>
-        <button class="btn btn-line" type="button">
-          <svg class="icon" aria-hidden="true"><use href="#i-print"/></svg>월 실적 엑셀 내려받기
-        </button>
+        <select id="program" class="input"></select>
+        <a class="btn btn-line" href="meal-count.html">
+          <svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>식수 집계에서 자세히
+        </a>
       </div>
     </div>
 
     <div class="grid-auto stats">
       <article class="card stat">
-        <h3 class="t-label muted">이번 달 누적 식수</h3>
-        <p class="display-l">759<span class="unit">식</span></p>
-        <p class="delta"><span class="chip chip-ok">계획 대비 91%</span><span class="t-caption">운영 11일 (오늘 진행 중)</span></p>
+        <h3 class="t-label muted">누적 식수</h3>
+        <p class="display-l" id="sMeals">0<span class="unit">식</span></p>
+        <p class="delta" id="sMealsSub"></p>
       </article>
       <article class="card stat">
         <h3 class="t-label muted">하루 평균 식수</h3>
-        <p class="display-l">71<span class="unit">식</span></p>
-        <p class="delta"><span class="chip chip-warn">계획 76식보다 5식 적음</span></p>
+        <p class="display-l" id="sAvg">0<span class="unit">식</span></p>
+        <p class="delta" id="sAvgSub"></p>
       </article>
       <article class="card stat">
         <h3 class="t-label muted">출석률</h3>
-        <p class="display-l">93.0<span class="unit">%</span></p>
-        <div class="meter" role="img" aria-label="출석률 93.0%"><span style="width:93%"></span></div>
+        <p class="display-l" id="sRate">—</p>
+        <div class="meter" role="img" id="sRateMeter" aria-label="출석률"><span style="width:0%"></span></div>
       </article>
       <article class="card stat">
         <h3 class="t-label muted">집행 추정액 (시·구 보조)</h3>
-        <p class="display-l">342<span class="unit">만원</span></p>
-        <p class="delta"><span class="t-caption">시 307만원 · 구 34만원</span></p>
+        <p class="display-l" id="sCost">0<span class="unit">만원</span></p>
+        <p class="delta" id="sCostSub"></p>
       </article>
     </div>
 
@@ -367,24 +348,25 @@
       <article class="card">
         <div class="sec-head" style="margin:0">
           <h3 class="t-card">일별 식수</h3>
-          <span class="t-caption">일요일 휴무 · 막대에 올리면 자세히 보여요</span>
+          <span class="t-caption">쉬는 날은 비워 둬요 · 막대에 올리면 자세히 보여요</span>
         </div>
         <div class="chart-wrap">
           <svg id="meal-chart" role="img" aria-labelledby="chart-desc"></svg>
-          <p id="chart-desc" class="sr-only">10월 1일부터 13일까지 경로식당 일별 식수 막대그래프. 아래 표로도 볼 수 있어요.</p>
+          <p id="chart-desc" class="sr-only"></p>
+          <p class="muted" id="chartEmpty" hidden>아직 출석 기록이 없어요. 출석 체크를 하면 여기에 날마다 식수가 쌓여요.</p>
           <div class="tooltip" id="tip" hidden></div>
         </div>
         <div class="legend t-caption">
-          <span><i style="background:var(--ink-soft)"></i>일반식</span>
+          <span><i style="background:var(--ink-soft)"></i>일반식·대체식</span>
           <span><i style="background:var(--yellow)"></i>특식</span>
           <span><i style="background:var(--brand-deep)"></i>오늘 (진행 중)</span>
-          <span><i class="l-plan"></i>계획 76식</span>
+          <span><i class="l-plan"></i><span id="planLegend">계획</span></span>
         </div>
         <details>
           <summary>표로 보기</summary>
           <div class="table-wrap">
             <table id="chart-table">
-              <thead><tr><th>날짜</th><th>유형</th><th class="num">식수</th><th class="num">출석률</th></tr></thead>
+              <thead><tr><th>날짜</th><th>식사</th><th class="num">식수</th><th class="num">출석률</th></tr></thead>
               <tbody></tbody>
             </table>
           </div>
@@ -393,144 +375,35 @@
 
       <article class="card">
         <h3 class="t-card">안부확인 현황</h3>
-        <p class="muted">이번 달 결석 중 사유 미확인 건</p>
-        <ul class="welfare-list">
-          <li><span><span class="chip chip-danger">기한 지남</span> 2단계 방문</span><b>1<small class="t-label">건</small></b></li>
-          <li><span><span class="chip chip-warn">진행 중</span> 1단계 전화</span><b>4<small class="t-label">건</small></b></li>
-          <li><span><span class="chip chip-none">대기</span> 3단계 주민센터</span><b>0<small class="t-label">건</small></b></li>
-          <li><span><span class="chip chip-ok">완료</span> 이번 달</span><b>23<small class="t-label">건</small></b></li>
-        </ul>
+        <p class="muted">결석·미수령 중 사유를 모르는 건</p>
+        <ul class="welfare-list" id="welfareList"></ul>
         <h3 class="t-card" style="margin-top:var(--space-5)">사업별 오늘 현황</h3>
         <div class="table-wrap">
           <table>
             <thead><tr><th>사업</th><th class="num">식수</th><th>상태</th></tr></thead>
-            <tbody>
-              <tr><td>경로식당</td><td class="num">52식</td><td><span class="chip chip-warn">체크 중</span></td></tr>
-              <tr><td>도시락</td><td class="num">18식</td><td><span class="chip chip-ok">전달 완료</span></td></tr>
-              <tr id="sidedishRow"><td>밑반찬</td><td class="num">-</td><td><span class="chip chip-none">운영 요일에 나가요</span></td></tr>
-            </tbody>
+            <tbody id="todayRows"></tbody>
           </table>
         </div>
       </article>
     </div>
   </section>
 
-  <footer class="t-caption">홈 화면의 숫자와 이용자 정보는 아직 예시예요. 각 화면의 실제 기록과 연결하는 중이에요.</footer>
+  <footer class="t-caption" id="homeFoot">홈의 숫자는 출석 체크·안부확인·식단·검수 기록에서 계산해요. 기록은 이 브라우저에 저장돼요.</footer>
 </main>
 
-<script>
-  // ---- 가짜 데이터 (실제 이용자 정보 아님) ----
-  const people = [
-    { init: '이', name: '이○○ 님', step: '2단계 방문', status: 'danger', label: '기한 지남', reason: '10/11부터 연속 결석 · 전화 불통', tint: 'tint-e' },
-    { init: '김', name: '김○○ 님', step: '1단계 전화', status: 'warn', label: '오늘까지', reason: '오늘 결석 · 사유 모름', tint: 'tint-a' },
-    { init: '최', name: '최○○ 님', step: '1단계 전화', status: 'warn', label: '오늘까지', reason: '오늘 결석 · 3일 연속', tint: 'tint-b' },
-    { init: '정', name: '정○○ 님', step: '1단계 전화', status: 'warn', label: '오늘까지', reason: '도시락 부재 · 문 앞 보관', tint: 'tint-c' },
-  ];
-  document.getElementById('people').innerHTML = people.map(p => `
-    <article class="card person">
-      <span class="name-circle ${p.tint}" aria-hidden="true">${p.init}</span>
-      <span class="chip chip-${p.status} step">${p.label}</span>
-      <p class="name">${p.name}</p>
-      <p class="t-label muted">${p.step}</p>
-      <p>${p.reason}</p>
-      <button class="btn btn-line" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>기록 +</button>
-    </article>`).join('');
-
-  // 예시 기관 경로식당 10월 일별 식수 (이용 76명 · 일요일 휴무 · 10/2 노인의날 특식 ·
-  // 토요일과 공휴일(10/3 개천절, 10/5 대체공휴일, 10/9 한글날)은 대체식 · 13일은 진행 중)
-  const days = [
-    { d: 1, w: '목', v: 72, r: 94.7 }, { d: 2, w: '금', v: 74, r: 97.4, type: '특식' },
-    { d: 3, w: '토', v: 69, r: 90.8, type: '대체식' }, { d: 4, w: '일', off: true },
-    { d: 5, w: '월', v: 70, r: 92.1, type: '대체식' }, { d: 6, w: '화', v: 71, r: 93.4 },
-    { d: 7, w: '수', v: 73, r: 96.1 }, { d: 8, w: '목', v: 72, r: 94.7 },
-    { d: 9, w: '금', v: 68, r: 89.5, type: '대체식' }, { d: 10, w: '토', v: 67, r: 88.2, type: '대체식' },
-    { d: 11, w: '일', off: true }, { d: 12, w: '월', v: 71, r: 93.4 },
-    { d: 13, w: '화', v: 52, r: 68.4, today: true },
-  ];
-  // 표로 보기
-  document.querySelector('#chart-table tbody').innerHTML = days.map(x => x.off
-    ? `<tr><td>10/${x.d} (${x.w})</td><td><span class="chip chip-none">휴무</span></td><td class="num">-</td><td class="num">-</td></tr>`
-    : `<tr><td>10/${x.d} (${x.w})</td><td>${x.today ? '일반식 (진행 중)' : (x.type || '일반식')}</td><td class="num">${x.v}식</td><td class="num">${x.r}%</td></tr>`).join('');
-
-  // ---- 막대그래프 ----
-  const svg = document.getElementById('meal-chart');
-  const tip = document.getElementById('tip');
-  const NS = 'http://www.w3.org/2000/svg';
-  const PLAN = 76, MAX = 90;
-  const el = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); parent.appendChild(n); return n; };
-
-  function draw() {
-    svg.innerHTML = '';
-    const W = svg.clientWidth, H = svg.clientHeight;
-    const m = { t: 12, r: 8, b: 28, l: 36 };
-    const iw = W - m.l - m.r, ih = H - m.t - m.b;
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    const y = v => m.t + ih - (v / MAX) * ih;
-    const band = iw / days.length;
-    const bw = Math.min(28, band - 6);
-
-    const g = el('g', { class: 'grid axis' }, svg);
-    [0, 30, 60, 90].forEach(v => {
-      el('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g);
-      const t = el('text', { x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }, g); t.textContent = v;
-    });
-
-    const bars = el('g', {}, svg);
-    const axis = el('g', { class: 'axis' }, svg);
-    const off = el('g', { class: 'off' }, svg);
-    days.forEach((x, i) => {
-      const cx = m.l + band * i + band / 2;
-      const lab = el('text', { x: cx, y: H - 8, 'text-anchor': 'middle' }, axis); lab.textContent = x.d;
-      if (x.off) { const t = el('text', { x: cx, y: y(0) - 8, 'text-anchor': 'middle' }, off); t.textContent = '휴무'; return; }
-      const top = y(x.v), h = y(0) - top, r = Math.min(4, bw / 2);
-      // 위쪽만 둥근 막대 (바닥선에 붙음)
-      const p = `M${cx - bw / 2},${y(0)} V${top + r} Q${cx - bw / 2},${top} ${cx - bw / 2 + r},${top} H${cx + bw / 2 - r} Q${cx + bw / 2},${top} ${cx + bw / 2},${top + r} V${y(0)} Z`;
-      const cls = 'bar' + (x.today ? ' today' : x.type === '특식' ? ' special' : '');
-      const bar = el('path', { d: p, class: cls }, bars);
-      x._bar = bar;
-      const hit = el('rect', { x: cx - band / 2, y: m.t, width: band, height: ih, class: 'hit', tabindex: 0,
-        'aria-label': `10월 ${x.d}일 ${x.w}요일 ${x.v}식, 출석률 ${x.r}%` }, svg);
-      const show = () => {
-        days.forEach(o => o._bar && o._bar.classList.toggle('dim', o !== x));
-        tip.innerHTML = `<b>10/${x.d} (${x.w})${x.today ? ' · 진행 중' : x.type ? ' · ' + x.type : ''}</b><br>${x.v}식 · 출석률 ${x.r}%`;
-        tip.style.left = cx + 'px'; tip.style.top = top + 'px'; tip.hidden = false;
-      };
-      const hide = () => { days.forEach(o => o._bar && o._bar.classList.remove('dim')); tip.hidden = true; };
-      hit.addEventListener('mouseenter', show); hit.addEventListener('focus', show);
-      hit.addEventListener('mouseleave', hide); hit.addEventListener('blur', hide);
-    });
-
-    // 계획선은 막대 위에
-    const plan = el('g', { class: 'plan' }, svg);
-    el('line', { x1: m.l, x2: W - m.r, y1: y(PLAN), y2: y(PLAN) }, plan);
-    const pt = el('text', { x: W - m.r, y: y(PLAN) - 6, 'text-anchor': 'end' }, plan); pt.textContent = '계획 ' + PLAN + '식';
-    plan.parentNode.insertBefore(plan, svg.querySelector('.hit'));
-  }
-  draw();
-  addEventListener('resize', draw);
-
-  // 기간 버튼 (시안: 눌림 상태만 바꿈)
-  document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
-    document.querySelectorAll('.seg button').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
-  }));
-</script>
 <script src="config.js"></script>
 <script src="core/todaymeal.js"></script>
 <script src="orgs/default.js"></script>
-<script>
-// 밑반찬 운영 요일은 기관 설정 → 사업에서 읽어요 (예: 수요일에 나가요)
-(function () {
-  var row = document.getElementById('sidedishRow');
-  if (!row || !window.TodayMeal) return;
-  var p = (TodayMeal.org().programs || []).filter(function (x) { return x.key === 'sidedish'; })[0];
-  if (!p) { row.hidden = true; return; }
-  var names = ['월', '화', '수', '목', '금', '토', '일'];
-  var days = (p.days || []).map(function (d) { return names[d]; });
-  row.cells[0].textContent = p.name;
-  row.querySelector('.chip').textContent = TodayMeal.mealType('sidedish', TodayMeal.today()) !== 'off' ? '오늘 나가요'
-    : days.length ? days.join('·') + '요일에 나가요' : '운영 요일을 정해 주세요';
-})();
-</script>
+<script src="settings/attendance.js"></script>
+<script src="settings/meals.js"></script>
+<script src="settings/daily-log.js"></script>
+<script src="settings/receiving.js"></script>
+<script src="users-sample.js"></script>
+<script src="meal-data.js"></script>
+<script src="meal/store.js"></script>
+<script src="meal/common.js"></script>
+<script src="meal/sample.js"></script>
+<script src="home.js"></script>
 <script src="core/menu.js"></script>
 </body>
 </html>

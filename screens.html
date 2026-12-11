@@ -99,8 +99,8 @@
   <div class="container">
     <p class="t-label muted" id="today"></p>
     <h1 class="display-l">어떤 일을 할까요?</h1>
-    <p><span class="chip chip-warn">임시 화면</span> 모든 업무 화면을 모아 둔 임시 목록이에요. 홈은 <a href="index.html">홈 대시보드</a>예요.</p>
-    <p class="muted">무료급식사업 업무 화면을 골라 들어가요. 모든 화면은 함께 쓰는 저장소에 기록돼요.</p>
+    <p class="muted">무료급식사업 업무 화면을 모두 모았어요. 오늘 할 일은 <a href="index.html">홈</a>에서 먼저 봐요.</p>
+    <p class="muted" id="storeNote">기록은 이 브라우저에만 저장돼요. 다른 PC에서는 보이지 않아요.</p>
   </div>
 </div>
 
@@ -111,7 +111,7 @@
 </main>
 
 <footer>
-  <div class="container"><p class="t-label muted">주소는 직원끼리만 나눠 주세요. 로그인이 없어서 주소를 아는 사람은 기록을 볼 수 있어요.</p></div>
+  <div class="container"><p class="t-label muted" id="footNote">브라우저 기록(쿠키·사이트 데이터)을 지우면 이 브라우저에 저장한 기록도 함께 지워져요.</p></div>
 </footer>
 
 <script src="config.js"></script>
@@ -121,7 +121,7 @@
 (function () {
   'use strict';
 
-  // 화면이 새로 생기면 알맞은 묶음에 한 줄만 더해요. (file: 저장소 기준 html 파일)
+  // 화면이 새로 생기면 알맞은 묶음에 한 줄만 더해요. (file: 저장소 기준 html 파일, tag: '실험'처럼 붙일 표시)
   var GROUPS = [
     { title: '이용자·출석', items: [
       { file: 'users.html', icon: 'users', tint: 'tint-a', name: '이용자 관리', desc: '이용자 등록·선정절차, 명부, 정원 대비 이용 현황', who: ['사회복지사'] },
@@ -137,7 +137,7 @@
     ] },
     { title: '운영일지·인쇄', items: [
       { file: 'daily-log.html', icon: 'book', tint: 'tint-c', name: '운영일지', desc: '사업별 일지, 일계·월계·누계, 위생교육·운영회의·만족도', who: ['영양사', '사회복지사'] },
-      { file: 'journal/index.html', icon: 'file', tint: 'tint-c', name: '식사제공/운영일지 (기관 양식)', desc: '기관 운영일지 양식 PDF 위에 기록을 채워 PDF로 만들어요 (시제품)', who: ['시제품'] },
+      { file: 'journal/index.html', icon: 'file', tint: 'tint-c', name: '식사제공/운영일지 (기관 양식)', desc: '기관 운영일지 양식 PDF 위에 기록을 채워 PDF로 만들어요. 지금은 지어낸 예시 기록으로 채워요', who: ['영양사', '사회복지사'], tag: '실험' },
       { file: 'print.html', icon: 'print', tint: 'tint-f', name: '인쇄', desc: '식단표·조리계획서·보존식 라벨·검수 기록·운영일지를 A4로 인쇄', who: ['영양사'] }
     ] },
     { title: '배달', items: [
@@ -148,7 +148,7 @@
       { file: 'budget.html', icon: 'won', tint: 'tint-e', name: '예산·보고', desc: '지출 장부, 교부·인원, 월별·분기 정산서', who: ['회계 담당'] },
       { file: 'settings.html', icon: 'gear', tint: 'tint-f', name: '기관 설정', desc: '기관 정보, 조직·결재선, 사업·재원, 보고 양식, 화면별 설정', who: ['관리자'] },
       { file: 'start.html', icon: 'arrow', tint: 'tint-f', name: '우리 기관으로 시작하기', desc: '기관 이름·사업·정원·요일을 넣고 예시 자료 없이 우리 기관 시험을 시작해요', who: ['관리자'] },
-      { file: 'index.html', icon: 'home', tint: 'tint-e', name: '홈 대시보드', desc: '오늘 출석·식수와 챙길 일을 모아 보는 첫 화면이에요 (숫자는 아직 예시)', who: ['모두'] }
+      { file: 'index.html', icon: 'home', tint: 'tint-e', name: '홈 대시보드', desc: '오늘 출석·식수와 챙길 일을 모아 보는 첫 화면이에요', who: ['모두'] }
     ] }
   ];
 
@@ -162,7 +162,8 @@
       '<span class="circle ' + s.tint + '"><svg class="icon" aria-hidden="true"><use href="#i-' + s.icon + '"/></svg></span>' +
       '<h3 class="t-card">' + esc(s.name) + '</h3>' +
       '<p class="muted">' + esc(s.desc) + '</p>' +
-      '<p class="who">' + s.who.map(function (w) { return '<span class="chip chip-none">' + esc(w) + '</span>'; }).join('') + '</p>' +
+      '<p class="who">' + (s.tag ? '<span class="chip chip-warn">' + esc(s.tag) + '</span>' : '') +
+        s.who.map(function (w) { return '<span class="chip chip-none">' + esc(w) + '</span>'; }).join('') + '</p>' +
       '<span class="go">열기 <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></span>' +
       '</a></li>';
   }
@@ -171,11 +172,19 @@
       '<ul class="screens">' + g.items.map(card).join('') + '</ul></section>';
   }).join('');
 
-  var d = new Date(), week = '일월화수목금토';
+  var d = (window.TodayMeal && TodayMeal.today()) || new Date(), week = '일월화수목금토';
   document.getElementById('today').textContent = d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate() + ' (' + week[d.getDay()] + ')';
   try {
     var o = window.TodayMeal && TodayMeal.org();
     if (o && o.name) { document.getElementById('org-name').textContent = o.name; document.title = '전체 화면 · ' + o.name; }
+    // 기록이 저장되는 곳은 모드마다 달라요 (체험 · 우리 기관 시험 · 기관 DB 연결)
+    var mode = window.TodayMeal && TodayMeal.mode();
+    if (mode === 'demo') {
+      document.getElementById('storeNote').textContent = '체험 중이에요. 예시 기관 자료가 들어 있고, 바꾼 기록은 이 브라우저에만 저장돼요.';
+    } else if (mode === 'live') {
+      document.getElementById('storeNote').textContent = '이용자 관리·위생관리·보존식·배달 기록은 기관 DB에 저장돼요. 다른 화면의 기록은 아직 이 브라우저에만 저장돼요.';
+      document.getElementById('footNote').textContent = '주소는 직원끼리만 나눠 주세요. 로그인이 없어서 주소를 아는 사람은 기록을 볼 수 있어요.';
+    }
   } catch (e) { /* 기관 설정을 못 읽어도 화면은 그대로 보여요 */ }
 })();
 </script>

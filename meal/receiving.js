@@ -581,7 +581,7 @@
     if (r.needsOcr) {
       var o = st.ocr, busy = o.state === "busy";
       html += "<div class='ocr-box'>" +
-        "<p class='help'>사진 글자 읽기는 시험 기능이에요. 처음 한 번 글자 사전을 내려받아서 시간이 걸려요. 읽은 결과는 꼭 확인해 주세요.</p>" +
+        "<p class='help'>사진 글자 읽기는 시험 기능이에요. 인터넷이 있어야 해요. 처음 한 번 글자 사전을 내려받아서 시간이 걸려요. 읽은 결과는 꼭 확인해 주세요.</p>" +
         "<button type='button' class='btn btn-dark' data-act='ocr'" + (busy ? " disabled" : "") + ">" + icon("search", 20) + "사진 글자 읽기 (시험 기능)</button>" +
         "<p class='parse-line' role='status'>" + (o.state === "busy" ? chip("chip-none", "읽는 중") + "<span>" + h(o.msg) + " " + o.pct + "%</span>" :
           o.state === "error" ? chip("chip-danger", "읽기 실패") + "<span>" + h(o.msg) + "</span>" :

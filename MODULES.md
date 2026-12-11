@@ -14,7 +14,7 @@ core/                     공통 뼈대 (모든 화면이 함께 씀 — 공통 
   db.js                   Supabase 연결: 로그인, 표 읽기·쓰기 (TodayMeal.db)
 supabase/                 Supabase 표 정의 (migrations/*.sql)와 설정 방법 (README.md)
 orgs/                     기관 기본 설정 — 기관마다 파일 하나
-  default.js              기본 설정 (기관 이름, 사업(운영 요일·대체식 요일), 재원, 운영 달력)
+  default.js              기본 설정 (기관 이름, 사업(운영 요일·대체식 요일), 재원, 운영 달력, 보고 주기(schedules))
   example-b.js            예시 기관 B (다른 부분만 적은 예)
 settings/                 화면별 설정 칸 — 화면 담당자마다 파일 하나
   attendance.js           출석·식수 (화면별 설정 견본으로 봐도 돼요)
@@ -40,13 +40,20 @@ meal/                     식단·일지 구역 공통 (위 네 화면이 함께
   vendor-formats.js       VendorFormats — 식자재 업체별 검수서 양식 (아워홈 검수서: 읽기·첨부 안내·그 양식 그대로 인쇄)
   meal.css / print.css    화면 공통 배치 / A4 인쇄 양식
   sample.js               처음 열 때 넣는 가짜 예시 데이터
-vendor/pdfjs/             PDF 읽기 도구 (외부 CDN 이 막혀도 PDF 거래내역서를 읽게)
+vendor/                   외부 도구를 저장소 안에 넣어 둔 곳 — 인터넷이 없어도 화면이 열려요
+  fonts/                  글꼴 (IBM Plex Sans KR · Black Han Sans, woff2). common.css 가 fonts.css 를 불러요. 라이선스는 OFL-*.txt
+  pdfjs/                  PDF 읽기 (거래내역서, 기관 양식 일지)
+  pdf-lib/                PDF 만들기 (기관 양식 일지)
+  supabase/               기관 DB 연결 (이용자 관리·위생관리·배달)
+  xlsx.full.min.js        엑셀 읽기·만들기 (이용자 관리)
+  (인터넷이 있어야 하는 것: 입고·검수 「사진 글자 읽기」(tesseract), 배달 주소 찾기(카카오))
 supabase/meal.sql         식단·일지 공용 저장소 테이블 설계 (아직 화면과 연결 안 함)
 docs/meal-backend.md      위 테이블·API·저장 어댑터 설명
 users-sample.js           이용자 명단 예시와 읽기 (UsersSample) — 이용자 관리와 출석·식수가 같은 명단을 써요. 기관 이름·자치구·정원은 기관 설정에서 읽어요
 health-records.js         보건증 기록 하나 (HealthRecords) — 위생관리가 쓰고 운영일지가 읽어요. 재검진 30일 전부터 알려요
 users-db.js · users.js    이용자 관리 저장소(UsersDB)와 화면
 meal-data.js              출석·안부확인·식수 집계 공통 데이터 (MD) — 이용자 관리 명단을 읽고 기록을 이 브라우저에 저장
+index.html · home.js      홈 — 출석(MD)·식단·운영일지·검수(MealStore)·보고 주기(TodayMeal.org().schedules)를 읽어 오늘 할 일과 식수 집계를 계산해요. 홈은 저장하지 않아요
 AGENTS.md · CLAUDE.md     AI 도구(Codex·Claude Code)가 먼저 읽는 약속 — 초보 교육생과 일하는 법, 되돌리기, 지킬 규칙 (CLAUDE.md는 AGENTS.md를 불러요)
 start.html · start.js     「우리 기관으로 시작하기」 — 기관 이름·사업·정원·요일·동주민센터를 넣고 예시 자료 없이 우리 기관 시험으로 시작
 check.html                준비 확인 — 브라우저·저장소·글꼴·화면 폭·AI 도구 연결 (check-ai.js 는 AI가 컴퓨터마다 만들고 git에는 안 올려요)
@@ -100,6 +107,8 @@ var org = TodayMeal.org();                    // 기관명, 사업(programs), �
 org.programs.forEach(function (p) { ... });   // { key: "dining", name: "경로식당" } (name 은 보고서에 쓸 이름)
 TodayMeal.setting("attendance.closeTime");    // 내 화면 설정 값 (저장한 값이 없으면 기본값)
 TodayMeal.calendar();                         // 운영 달력 { holiday: { "2026-10-09": "한글날" }, special: { "2026-10-02": "노인의날 특식" } }
+org.schedules;                                // 보고 주기 [{ name, cycle: "월"|"분기"|"반기"|"연", due: 마감일, remind: 며칠 전 알림 }] (기관 설정 → 보고 주기)
+org.fyStart;                                  // 회계연도 시작 달 (1·3·7, 기본 1) — 분기·반기를 이 달에 맞춰 나눠요
 TodayMeal.mealType("dining", "2026-10-09");   // 그날 식사: "meal" 일반식 · "special" 특식 · "sub" 대체식 · "off" 급식 없음
 ```
 
@@ -239,5 +248,7 @@ TodayMeal.registerOrg({
 ## 아직 안 되는 것 (미리보기 단계)
 
 - **기관 설정 화면의 Supabase 저장**: 표(`org_settings`)와 읽기(`TodayMeal.db.loadSettings`)는 준비됐고, 기관 설정 화면(`settings.js`)의 저장 버튼을 Supabase에 연결하는 일이 남았습니다. (공통 작업)
-- **채운 엑셀 내려받기**: 보고 양식은 채운 모습을 화면에서 미리 보는 데까지 됩니다. 원본 서식을 지키며 값을 채워 저장하는 기능은 다음 단계입니다.
+- **채운 엑셀 내려받기**: 보고 양식은 채운 모습을 화면에서 미리 보는 데까지 됩니다. 원본 서식을 지키며 값을 채워 저장하는 기능은 다음 단계입니다. 그래서 기관 설정의 「보고 양식」·「권한·기록」에는 **준비 중** 표시가 붙어요 (`settings.js` 의 `SECTIONS` → `soon`).
+- **같은 구 양식 나눠 쓰기**: 기관 DB가 있어야 해서 준비 중이에요.
+- **식사제공/운영일지(기관 양식)** (`journal/`): **실험** 단계예요. 지어낸 예시 기록(`journal/js/fake-data.js`)으로 채우고, 출석·식단 기록과는 아직 이어지지 않았어요. 전체 화면에만 걸려 있어요.
 - 한글(.hwp)·예전 엑셀(.xls) 양식은 아직 올릴 수 없습니다.

@@ -3,7 +3,7 @@
  * 실무자가 기관 설정 화면에서 저장한 값이 있으면 그 값이 이 파일보다 먼저 쓰입니다.
  *
  * 지금 값은 교육·체험용 예시 기관 「한끼노인복지관」이에요. (실제 기관이 아니에요)
- * 우리 기관으로 바꿀 때는 name·region·head 와 사업의 on·capacity·days·subDays·price, 운영 달력(calendar)을 고쳐요.
+ * 우리 기관으로 바꿀 때는 name·region·head 와 사업의 on·capacity·days·subDays·price, 운영 달력(calendar), 보고 주기(schedules)를 고쳐요.
  */
 (function () {
   "use strict";
@@ -62,6 +62,15 @@
       { date: "2026-12-24", kind: "special", name: "성탄절 특식" },
       { date: "2026-12-25", kind: "holiday", name: "성탄절" },
       { date: "2027-01-01", kind: "holiday", name: "신정" }
+    ],
+
+    // 보고 주기: 보고서마다 주기(월·분기·반기·연)와 마감일. 기간이 끝난 다음 달(연이면 다음 해 1월) due 일까지 내요.
+    // remind 일 전부터 알려요. 홈의 「일정·마감」이 가장 가까운 마감을 보여 줘요 (기관 설정 → 보고 주기)
+    schedules: [
+      { name: "구청 보고(지출 내역)", cycle: "분기", due: 10, remind: 3 },
+      { name: "보조금 정산서", cycle: "분기", due: 15, remind: 5 },
+      { name: "월별 급식 현황", cycle: "월", due: 5, remind: 2 },
+      { name: "보조금 신청서", cycle: "연", due: 31, remind: 14 }
     ],
 
     // 화면별 기본값이 필요하면 modules.<화면> 에 둡니다. (MODULES.md 참고)

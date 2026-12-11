@@ -181,6 +181,7 @@
     // 지금 기관 설정. 기관 설정 화면에서 저장한 기관명·지역·기관장·사업·재원·운영 달력이 있으면 기관 설정 파일 위에 덮어써요.
     // 사업(programs)·재원(funds)은 켜 둔 것만 돌려줘요: [{ key, name, capacity, days, subDays, price }]
     // 운영 달력(calendar): [{ date: "2026-10-03", kind: "holiday" | "special", name: "개천절" }]
+    // 보고 주기(schedules): [{ name, cycle: "월"|"분기"|"반기"|"연", due: 마감일, remind: 며칠 전부터 알림 }] · fyStart 회계연도 시작 월
     org: function () {
       var o = resolve(api.currentId()), s = saved();
       if (!o) return o;
@@ -200,6 +201,8 @@
       over.programs = pick(s && s.programs ? s.programs : o.programs);
       over.funds = pick(s && s.funds ? s.funds : o.funds);
       over.calendar = (s && Array.isArray(s.calendar) ? s.calendar : o.calendar || []).filter(function (c) { return c && parseYmd(c.date); });
+      over.schedules = s && Array.isArray(s.schedules) ? s.schedules : o.schedules || [];
+      over.fyStart = Number(s && s.org && s.org.fyStart) || o.fyStart || 1;
       return merge(o, over);
     },
     // 운영 달력을 날짜로 찾기 쉽게: { holiday: { 날짜: 이름 }, special: { 날짜: 이름 } }
