@@ -198,11 +198,9 @@
 코드가 바뀌어 완료본이나 사진이 맞지 않으면 스타터 폴더에서 이렇게 해요.
 
 ```
-python3 scripts/practice-done.py     # practice/done/1~4 를 지금 코드로 다시 만들어요 (부탁 문장이 발표 화면과 같은지도 봐요)
+python3 scripts/practice-done.py     # practice/done/1~4 를 지금 코드로 다시 만들어요
 node scripts/practice-shots.js       # practice/img/ 사진을 다시 찍어요 (Playwright 필요)
 ```
 
-과제 내용을 바꾸려면 `scripts/practice-done.py` 의 `TASKS` 를 고쳐요. 이 카드의 부탁 문장과 발표 화면(`present.html`)의 과제 장도 같이 고쳐요.
-
-교육 때 띄우는 **발표 화면**은 스타터 폴더의 `present.html` 이에요. 교육 날짜·장소·강사 이름은 그 파일 아래쪽 `TALK` 에 적어요.
+과제 내용을 바꾸려면 `scripts/practice-done.py` 의 `TASKS` 를 고쳐요. 이 카드의 부탁 문장도 같이 고쳐요.
 </details>
