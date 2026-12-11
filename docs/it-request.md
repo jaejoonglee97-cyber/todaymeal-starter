@@ -67,9 +67,11 @@
 
 | 주소 | 쓰임 | 막히면 |
 |---|---|---|
-| `github.com` `codeload.github.com` | 스타터 내려받기 | 강사가 USB 등으로 따로 드려요 |
-| `fonts.googleapis.com` `fonts.gstatic.com` | 글꼴 | 기본 글꼴로 보여요. 실습은 돼요 |
-| `cdnjs.cloudflare.com` | 엑셀 내보내기·운영일지 PDF | 그 기능만 안 돼요 |
+| `drive.google.com` `drive.usercontent.google.com` | 스타터 내려받기 (구글 드라이브 링크) | 강사가 USB로 따로 드려요 |
+| `github.com` `codeload.github.com` | 스타터 내려받기 (GitHub 주소를 받았을 때) | 강사가 USB로 따로 드려요 |
+| `cdn.jsdelivr.net` | 입고·검수의 「사진 글자 읽기」 | 그 기능만 안 돼요. 실습은 돼요 |
+
+> 화면·글꼴·엑셀·PDF 기능은 스타터 폴더 안(`vendor/`)에 들어 있어서 인터넷 주소를 열지 않아도 돼요.
 
 ---
 
