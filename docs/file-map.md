@@ -63,6 +63,7 @@
 | 하고 싶은 일 | 코드 없이 | 코드로 | 확인할 화면 |
 |---|---|---|---|
 | 정산서 사업 구분·집행 한도·증빙 종류 | 기관 설정 → 예산·보고 | `settings/budget.js` | `budget.html` |
+| 배달 화면 안내 문구 (기관 DB를 연결하지 않았을 때) | — | `delivery.html`·`driver.html` 의 `dbGuide` | `delivery.html`, `driver.html` |
 | 위쪽 메뉴 순서·이름 (예: 배달 메뉴 숨기기) | — | `core/menu.js` 의 `MENU` (바꾸기 전에 AI가 먼저 물어봐요) | 모든 화면 위쪽 메뉴 |
 | 홈 화면 | — | `index.html` | `index.html` |
 | 색·글꼴·버튼 모양 | — | **바꾸지 않아요.** 모든 화면이 `common.css` 하나를 같이 써서, 여기를 바꾸면 전부 바뀌어요 ([DESIGN.md](../DESIGN.md)) | — |

@@ -43,9 +43,26 @@
   .map-legend i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
 
   .pin-wrap { max-width: 360px; margin: 0 auto; padding-top: var(--space-7); }
+  /* 기관 DB를 연결하지 않았을 때 보이는 안내 */
+  .db-guide { word-break: keep-all; }
+  .db-guide p { margin: var(--space-3) 0 0; }
+  .db-guide .title { margin: 0; }
+  .db-guide .btn { width: 100%; min-height: 52px; margin-top: var(--space-5); }
+  .db-guide .muted { color: var(--ink-muted); }
 </style>
 </head>
 <body>
+
+<!-- 기관 DB(Supabase)를 연결하지 않았을 때 (js/driver.js 맨 위) -->
+<main class="container pin-wrap db-guide" id="dbGuide" hidden>
+  <div class="card">
+    <h1 class="title">배달원 화면은 기관 DB를 연결하면 쓸 수 있어요</h1>
+    <p>배달원이 휴대폰으로 오늘 갈 곳과 지도를 보고, 배달을 마치면 「배달완료」에 체크하는 화면이에요.</p>
+    <p>사무실의 배달 관리 화면과 같은 기록을 봐야 해서, 기관 DB를 연결한 기관에서만 열려요. 그때는 담당자가 알려 준 주소와 PIN으로 들어와요.</p>
+    <a class="btn btn-dark" href="delivery.html">배달 관리 안내 보기</a>
+    <p class="caption-text muted">기관 DB 없이 해 보는 배달 체험은 다음 버전(1.1)에서 더해요.</p>
+  </div>
+</main>
 
 <!-- PIN 입력 전 -->
 <main class="container pin-wrap" id="pinScreen">

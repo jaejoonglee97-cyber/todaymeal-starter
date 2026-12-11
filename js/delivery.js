@@ -1,6 +1,15 @@
 (function () {
   "use strict";
 
+  // 기관 DB(Supabase)를 연결하지 않았으면(체험·우리 기관 시험) 배달 화면 대신 안내를 보여 줘요.
+  // 배달 기록은 배달원 휴대폰과 사무실 화면이 같이 봐야 해서 기관 DB에만 저장해요.
+  if (!window.TodayMeal || TodayMeal.mode() !== "live") {
+    document.getElementById("deliveryApp").hidden = true;
+    document.getElementById("dbGuideMode").textContent = window.TodayMeal && TodayMeal.mode() === "trial" ? "우리 기관 시험" : "체험";
+    document.getElementById("dbGuide").hidden = false;
+    return;
+  }
+
   // Supabase 연결 정보는 다른 화면과 같이 config.js(window.ONUL_CONFIG)에서 읽습니다.
   const cfg = (window.ONUL_CONFIG && window.ONUL_CONFIG.supabase) || {};
   const sb = window.supabase.createClient(cfg.url, cfg.anonKey);

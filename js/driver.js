@@ -1,6 +1,13 @@
 (function () {
   "use strict";
 
+  // 기관 DB(Supabase)를 연결하지 않았으면(체험·우리 기관 시험) PIN 화면 대신 안내를 보여 줘요.
+  if (!window.TodayMeal || TodayMeal.mode() !== "live") {
+    document.getElementById("pinScreen").hidden = true;
+    document.getElementById("dbGuide").hidden = false;
+    return;
+  }
+
   // Supabase 연결 정보는 다른 화면과 같이 config.js(window.ONUL_CONFIG)에서 읽습니다.
   const cfg = (window.ONUL_CONFIG && window.ONUL_CONFIG.supabase) || {};
   const sb = window.supabase.createClient(cfg.url, cfg.anonKey);
