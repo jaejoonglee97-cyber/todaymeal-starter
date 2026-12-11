@@ -46,6 +46,12 @@ docs/meal-backend.md      위 테이블·API·저장 어댑터 설명
 users-sample.js           이용자 명단 예시와 읽기 (UsersSample) — 이용자 관리와 출석·식수가 같은 명단을 써요
 users-db.js · users.js    이용자 관리 저장소(UsersDB)와 화면
 meal-data.js              출석·안부확인·식수 집계 공통 데이터 (MD) — 이용자 관리 명단을 읽고 기록을 이 브라우저에 저장
+AGENTS.md · CLAUDE.md     AI 도구(Codex·Claude Code)가 먼저 읽는 약속 — 초보 교육생과 일하는 법, 되돌리기, 지킬 규칙 (CLAUDE.md는 AGENTS.md를 불러요)
+check.html                준비 확인 — 브라우저·저장소·글꼴·화면 폭·AI 도구 연결 (check-ai.js 는 AI가 컴퓨터마다 만들고 git에는 안 올려요)
+practice/                 실습 과제 카드(README.md), 과제별 완료본(done/1~4, 앞 과제까지 누적), 성공 화면 사진(img/)
+scripts/practice-done.py  완료본 다시 만들기 · scripts/practice-shots.js 성공 화면 사진 다시 찍기 (강사용)
+docs/file-map.md          하고 싶은 일 → 고칠 곳 (파일 지도)
+docs/prepare-*.md         교육 준비 안내 (개인·기관 업무용 노트북) · docs/it-request.md 전산 담당자 요청서
 ```
 
 ### 이용자 명단을 읽을 때 (`users-sample.js`)

@@ -1,0 +1,4 @@
+# 준비 확인(check.html)용으로 컴퓨터마다 AI 도구가 만드는 파일
+check-ai.js
+# git이 없을 때 AI 도구가 바꾸기 전 파일을 복사해 두는 곳
+backup/

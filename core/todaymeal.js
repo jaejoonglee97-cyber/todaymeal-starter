@@ -45,13 +45,15 @@
       "todaymeal.meal.*", "onulhankki.menus",           // 식단·입고·운영일지·인쇄
       "onulhankki.hygiene.*",                           // 위생관리·보존식
       "todaymeal.budget.*",                             // 예산·보고
-      "smp08_delivery_*"                                // 배달 근무표
+      "smp08_delivery_*",                               // 배달 근무표
+      "todaymeal.check"                                 // 준비 확인 (check.html 이 잠깐 썼다가 지워요)
     ],
     session: [
       "todaymeal.attendance.*",                         // 예전 출석 체험 기록 (지금은 localStorage 에 저장해요)
-      "smp08_driver_pin"                                // 배달원 화면
+      "smp08_driver_pin",                               // 배달원 화면
+      "todaymeal.check"                                 // 준비 확인
     ],
-    idb: ["todaymeal-meal", "onulhankki-hygiene", "onul-journal"]   // 사진·파일 (식단·위생·기관 양식 일지)
+    idb: ["todaymeal-meal", "onulhankki-hygiene", "onul-journal", "todaymeal-check"]   // 사진·파일 (식단·위생·기관 양식 일지) · 준비 확인
   };
 
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
