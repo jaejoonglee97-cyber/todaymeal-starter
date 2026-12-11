@@ -6,6 +6,8 @@
 /* ───────── 상수 ───────── */
 const SVC = { dining: '경로식당', lunchbox: '도시락', sidedish: '밑반찬' };
 const SVC_KEYS = Object.keys(SVC);
+// 파일 하나짜리(dist/users-standalone.html)에는 기관 설정 화면이 없어요. 그때만 기관 이름·정원을 여기서 바꿔요
+const STANDALONE = !!window.TODAYMEAL_STANDALONE;
 const SVC_DOC = {
   dining:   { roster: '경로식당 급식 이용자 명부' },
   lunchbox: { roster: '도시락배달 이용자 명부' },
@@ -89,7 +91,7 @@ async function load() {
   return true;
 }
 function normalize() {
-  S.settings = Object.assign(defaultSettings(), S.settings);
+  S.settings = UsersSample.syncOrg(Object.assign(defaultSettings(), S.settings));   // 기관 이름·자치구·정원은 기관 설정에서
   S.att ||= {}; S.checks ||= []; S.changes ||= [];
   S.changes.forEach(c => { c.id ||= uid(); });
   S.users.forEach(u => { u.hist ||= [{ from: '', svc: u.svc }]; u.svc = svcAt(u, TODAY); u.stepDates ||= {}; });
@@ -215,7 +217,7 @@ function viewDash() {
   <section>
     <div class="sec-head"><div><h2 class="title">정원 대비 이용자</h2>
       <p class="muted">정원(식수인원)의 110%까지 선정할 수 있어요. 구청장 사전 승인을 받으면 넘을 수 있어요.</p></div>
-      <a class="btn btn-line" href="#settings">정원 바꾸기</a></div>
+      <a class="btn btn-line" href="${STANDALONE ? '#settings' : 'settings.html#programs'}">정원 바꾸기</a></div>
     <div class="grid-3">${svcs.map(capCard).join('')}</div>
   </section>
 
@@ -764,10 +766,15 @@ function viewSettings() {
   <form id="set-form" class="stack" style="gap:var(--space-5)">
     <section class="card">
       <h2 class="title">기관 정보</h2>
-      <div class="form-grid" style="margin-top:var(--space-4)">
+      ${STANDALONE ? `<div class="form-grid" style="margin-top:var(--space-4)">
         <label class="field">기관명<input class="input" name="orgName" value="${esc(st.orgName)}"></label>
-        <label class="field">자치구<input class="input" name="district" value="${esc(st.district)}"></label>
-      </div>
+        <label class="field">자치구·시군구<input class="input" name="district" value="${esc(st.district)}"></label>
+      </div>` : `<p class="muted">기관 이름·자치구는 기관 설정에서 바꿔요. 모든 화면과 문서에 같이 쓰여요.</p>
+      <dl class="form-grid" style="margin-top:var(--space-4)">
+        <div class="field"><dt class="t-label">기관명</dt><dd class="t-card">${esc(st.orgName)}</dd></div>
+        <div class="field"><dt class="t-label">자치구·시군구</dt><dd class="t-card">${esc(st.district)}</dd></div>
+      </dl>
+      <p><a class="btn btn-line" href="settings.html#org">기관 설정에서 바꾸기</a></p>`}
       <div class="grid-2" style="margin-top:var(--space-4)">
         ${[['community', '종합사회복지관', '무료급식 지원사업만 해요. 일반 어르신은 이용할 수 없고, 1~4순위 선정기준으로만 등록해요.'],
            ['senior', '노인종합복지관', '일반 어르신도 이용할 수 있어요(구분: 일반). 무료급식·도시락·밑반찬을 운영하고, 식권 발급 엑셀로 출석을 넣을 수 있어요.']].map(([v, t, d]) =>
@@ -778,15 +785,17 @@ function viewSettings() {
     </section>
     <section class="card">
       <h2 class="title">정원(식수인원)</h2>
-      <p class="muted">정원의 110%까지 선정할 수 있어요. 구청장 사전 승인을 받으면 승인 인원까지 늘려요.</p>
+      <p class="muted">정원의 110%까지 선정할 수 있어요. 구청장 사전 승인을 받으면 승인 인원까지 늘려요.
+        ${STANDALONE ? '' : '정원은 기관 설정 → 사업에서 바꿔요. 출석·식수 계획 인원도 같은 정원을 써요.'}</p>
       <div class="table-wrap" style="margin-top:var(--space-3)"><table><thead><tr><th>서비스</th><th>정원</th><th>110% 최대</th><th>구청장 사전승인</th><th>승인 인원</th><th>승인 문서번호·날짜</th></tr></thead><tbody>
       ${SVC_KEYS.map(k => `<tr><td><b>${SVC[k]}</b></td>
-        <td><input class="input" type="number" min="0" name="cap-${k}" value="${st.cap[k]}" style="width:96px" aria-label="${SVC[k]} 정원"></td>
+        <td>${STANDALONE ? `<input class="input" type="number" min="0" name="cap-${k}" value="${st.cap[k]}" style="width:96px" aria-label="${SVC[k]} 정원">` : `${st.cap[k]}명`}</td>
         <td>${Math.floor(st.cap[k] * 1.1)}명</td>
         <td><label class="check"><input type="checkbox" name="ap-${k}" ${st.appr[k].on ? 'checked' : ''}>승인 받음</label></td>
         <td><input class="input" type="number" min="0" name="apl-${k}" value="${esc(st.appr[k].limit)}" style="width:96px" aria-label="${SVC[k]} 승인 인원"></td>
         <td><input class="input" name="apd-${k}" value="${esc(st.appr[k].doc)}" placeholder="예) 어르신복지과-1234 (2026.3.2)" aria-label="${SVC[k]} 승인 문서"></td></tr>`).join('')}
       </tbody></table></div>
+      ${STANDALONE ? '' : '<p style="margin-top:var(--space-3)"><a class="btn btn-line" href="settings.html#programs">기관 설정에서 정원 바꾸기</a></p>'}
     </section>
     <section class="card stack">
       <h2 class="title">관할 동주민센터</h2>
@@ -816,9 +825,10 @@ function viewSettings() {
     const centers = f.centers.value.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [dong, ...p] = l.split(','); return { dong: dong.trim(), phone: p.join(',').trim() }; });
     if (!centers.length) { $('#set-err').textContent = '동주민센터를 하나 이상 넣어 주세요.'; return; }
     const st2 = S.settings;
-    st2.orgName = fd.get('orgName').trim(); st2.district = fd.get('district').trim(); st2.orgType = fd.get('orgType');
+    st2.orgType = fd.get('orgType');
+    if (STANDALONE) { st2.orgName = fd.get('orgName').trim(); st2.district = fd.get('district').trim(); }
     SVC_KEYS.forEach(k => {
-      st2.cap[k] = Math.max(0, +fd.get('cap-' + k) || 0);
+      if (STANDALONE) st2.cap[k] = Math.max(0, +fd.get('cap-' + k) || 0);
       st2.appr[k] = { on: !!fd.get('ap-' + k), limit: fd.get('apl-' + k), doc: fd.get('apd-' + k).trim() };
     });
     st2.centers = centers;

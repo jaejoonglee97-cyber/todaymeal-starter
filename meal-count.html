@@ -623,7 +623,7 @@ function renderGauge(s, prev) {
 
 function renderMonth3(periodEnd) {
   const end = minDate(periodEnd, TODAY), cats = [], names = [isDelivery() ? '배달하는 날' : '식당 여는 날', '대체식일'];
-  const hasSub = progList().some(k => PROGRAMS[k].subDays.length || PROGRAMS[k].holidayToSub);
+  const hasSub = progList().some(k => PROGRAMS[k].subDays.length);
   for (let i = 2; i >= 0; i--) {
     const from = new Date(end.getFullYear(), end.getMonth() - i, 1), to = new Date(end.getFullYear(), end.getMonth() - i + 1, 0);
     const a = analyzeM(from, to);

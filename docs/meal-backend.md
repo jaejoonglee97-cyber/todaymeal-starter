@@ -81,7 +81,7 @@ erDiagram
 | `inspections` / `putInspection` | `POST /inspections` 다음 `POST /inspection_items` (품목은 검수 id로 지우고 다시 넣기) |
 | `itemMeta` / `setItemMeta` | `GET /item_history?org_id=eq.{org}&name_key=eq.{키}` / `POST /item_overrides` |
 | `photos` / `addPhoto` / `removePhoto` | `GET·POST·DELETE /meal_photos` + 저장소 `POST /storage/v1/object/meal-photos/{org}/{kind}/{날짜}/{id}.jpg` |
-| 보건증 알림 | `GET /kitchen_staff_health?org_id=eq.{org}&health_status=in.(warn,danger)` |
+| 보건증 알림 | `GET /kitchen_staff_health?org_id=eq.{org}&health_status=in.(warn,danger)` (스타터 1.0 화면은 이 뷰 대신 위생관리 보건증 기록(`health_certificates`)을 `health-records.js`로 읽어요. 만료 30일 전부터 알려요) |
 
 ## 저장 어댑터 만들기
 

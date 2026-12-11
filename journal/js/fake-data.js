@@ -6,18 +6,10 @@
 (function (J) {
   const U = J.util;
 
-  // 예시 휴일 (실제 달력과 다를 수 있어요)
-  const HOLIDAYS = new Set([
-    '2026-01-01', '2026-02-16', '2026-02-17', '2026-02-18', '2026-03-02', '2026-05-05', '2026-05-25',
-    '2026-06-03', '2026-08-17', '2026-09-24', '2026-09-25', '2026-09-26', '2026-10-05', '2026-10-09', '2026-12-25'
-  ]);
-
-  // 사업별 운영 요일 (기관 설정에서 가져올 값)
-  const SCHEDULE = {
-    dining: (d) => { const w = U.weekday(d); return w >= 1 && w <= 5 && !HOLIDAYS.has(d); },
-    sidedish: (d) => { const w = U.weekday(d); return w === 3 && !HOLIDAYS.has(d); },   // 예시 기관: 수요일
-    lunchbox: () => true
-  };
+  // 공휴일·특식일과 사업별 운영 요일·대체식 요일은 기관 설정(운영 달력 · 사업)에서 읽어요.
+  // 그날의 식사 종류: 'meal' 일반식 · 'special' 특식 · 'sub' 대체식 · 'off' 급식 없음
+  const mealType = (p, d) => { try { return TodayMeal.mealType(p, d); } catch (e) { return 'off'; } };
+  const HOLIDAYS = new Set(Object.keys((() => { try { return TodayMeal.calendar().holiday; } catch (e) { return {}; } })()));
 
   // 대체식 인원을 넣는 날: 'prev_day' = 나눠 준 날(전 운영일) / 'meal_day' = 먹는 날
   const SUBSTITUTE_COUNT_ON = 'prev_day';
@@ -49,8 +41,11 @@
 
   const daily = new Map(); // "사업|연도" → 날짜별 식수 배열 (누계 계산용)
 
+  // 경로식당은 식당을 여는 날만 일지를 써요 (대체식은 전 운영일에 나눠 드려요).
+  // 도시락·밑반찬은 급식이 나가는 날(대체식 포함)마다 써요.
   function operates(p, d) {
-    return SCHEDULE[p](d);
+    const t = mealType(p, d);
+    return p === 'dining' ? t === 'meal' || t === 'special' : t !== 'off';
   }
 
   function baseCount(p, d) {
@@ -61,12 +56,12 @@
     return 17 + Math.floor(r() * 2);
   }
 
-  // 경로식당은 문을 닫는 다음 날들(일요일 제외)의 대체식을 미리 나눠 줍니다
+  // 경로식당은 문을 닫는 다음 날들 가운데 대체식이 나가는 날의 대체식을 미리 나눠 줍니다
   function substituteDays(d) {
     const days = [];
     let c = U.addDays(d, 1);
-    while (!operates('dining', c) && days.length < 7) {
-      if (U.weekday(c) !== 0) days.push(c);
+    for (let i = 0; i < 7 && !operates('dining', c); i++) {
+      if (mealType('dining', c) === 'sub') days.push(c);
       c = U.addDays(c, 1);
     }
     return days;

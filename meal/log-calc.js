@@ -117,14 +117,15 @@
     return out;
   }
 
-  // 금일 메뉴. 동절기 특식은 동절기(기관 설정)에만, 대체식은 무료 경로식당형 일지에 '대체식' 사업이 켜져 있을 때 붙여요.
+  // 금일 메뉴. 동절기 특식은 동절기(기관 설정)에만 붙여요.
+  // 대체식은 무료 경로식당형 일지에 붙여요: 그날 대체식 식단을 적었거나, 다음 날이 대체식이 나가는 날이면 (비어 있어도) 칸을 보여요.
   function menuFor(program, date, meal) {
     var m = meal || U.defaultMeal();
     var rec = S.getMenu(program, date, m) || { items: [], kcal: null, winter: [] };
     var out = { meal: m, mealName: S.MEAL_NAMES[m] || m, items: (rec.items || []).filter(Boolean), kcal: rec.kcal, winter: U.inWinter(date) ? (rec.winter || []).filter(Boolean) : [], sub: null };
-    if (U.template(program) === "free" && program !== "substitute" && U.program("substitute")) {
-      var sr = S.getMenu("substitute", date, m);
-      out.sub = sr ? (sr.items || []).filter(Boolean) : [];
+    if (U.template(program) === "free") {
+      var sr = S.getMenu(program, date, "sub"), subItems = sr ? (sr.items || []).filter(Boolean) : [];
+      if (subItems.length || TodayMeal.mealType(program, D.addDays(date, 1)) === "sub") out.sub = subItems;
     }
     return out;
   }
@@ -186,7 +187,7 @@
     return U.staff().map(function (s) {
       var e = edu[s.name] || {};
       return {
-        name: s.name, role: s.role, healthDate: s.healthDate, health: U.healthStatus(s.healthDate, date),
+        name: s.name, role: s.role, healthDate: s.healthDate, health: U.healthStatus(s.expires, date),
         eduA: s.eduA, eduB: s.eduB, A: e.A || blank(), B: e.B || blank()
       };
     });

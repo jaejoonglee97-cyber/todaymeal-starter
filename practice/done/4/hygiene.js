@@ -3,7 +3,7 @@
 'use strict';
 
 /* ───────── 공통 도우미 (hygiene-common.js) ───────── */
-const { WEEK, pad, ymd, parseYmd, parseDT, dtLocal, addDays, addHours, md, mdw, hm, dayDiff, esc, mask, maskPerson, TODAY, now, mondayOf, RESULT, needsAction, resultChip, DAY_CHECKS, HOLD_HOURS, sampleDue, sampleState } = window.HygieneCommon;
+const { WEEK, pad, ymd, parseYmd, parseDT, dtLocal, addDays, addHours, md, mdw, hm, dayDiff, esc, mask, maskPerson, TODAY, now, mondayOf, RESULT, needsAction, resultChip, DAY_CHECKS, HOLD_HOURS, sampleDue, sampleState, orgPrograms, mealLabel, mealKinds } = window.HygieneCommon;
 const uid = () => window.HygieneDB.uuid();
 const $ = id => document.getElementById(id);
 
@@ -125,7 +125,7 @@ function seed() {
     ITEMS.forEach(it => { results[it.id] = 'ok'; });
     results.e4 = 'na';
     if (i === 0) { results.s8 = 'warn'; actions.s8 = '후드 기름때 제거, 수요일 업체 청소 예약'; }
-    checklist[ymd(d)] = { inspector: '김하늘 영양사', results, actions, savedAt: dtLocal(addHours(d, 15)) };
+    checklist[ymd(d)] = { inspector: '김○○ 영양사', results, actions, savedAt: dtLocal(addHours(d, 15)) };
   }
 
   const samples = [];
@@ -139,24 +139,14 @@ function seed() {
     };
     if (back === 4) { checks.fridge = { t: 6.8, s: 'bad', a: '문 닫힘 불량, 패킹 교체 후 2시간 뒤 4.1℃ 확인' }; }
     if (back === 2) { checks.health = { s: 'warn', a: '조리원 1명 손가락 상처, 방수밴드와 장갑 착용 후 배식만 담당' }; }
-    const s = { id: uid(), date, meal: '경로식당 중식', menus: SAMPLE_MENUS[d.getDay()].join(', '), keeper: '김하늘 영양사', inTime: '12:10', checks, disposedAt: '', disposer: '' };
+    const s = { id: uid(), date, meal: mealKinds()[0], menus: SAMPLE_MENUS[d.getDay()].join(', '), keeper: '김○○ 영양사', inTime: '12:10', checks, disposedAt: '', disposer: '' };
     const due = addHours(parseDT(date, s.inTime), HOLD_HOURS);
-    if (addHours(due, 24) < now()) { s.disposedAt = dtLocal(addHours(due, 2)); s.disposer = '박서준 조리원'; }
+    if (addHours(due, 24) < now()) { s.disposedAt = dtLocal(addHours(due, 2)); s.disposer = '송○○ 조리원'; }
     samples.push(s);
   }
 
-  const y = TODAY.getFullYear(), m = TODAY.getMonth(), dd = TODAY.getDate();
-  const issued = (back, extra = 0) => ymd(new Date(y - 1, m, dd + back + extra));
-  const staff = [
-    { name: '김하늘', role: '영양사', days: 140 },
-    { name: '박서준', role: '조리원', days: -5 },
-    { name: '이도윤', role: '조리원', days: 18 },
-    { name: '최지우', role: '조리사', days: 260 },
-    { name: '정민서', role: '배식 봉사자', days: 75 },
-  ].map(p => {
-    const iss = parseYmd(issued(p.days, 1));
-    return { id: uid(), name: p.name, role: p.role, issued: ymd(iss), expires: ymd(oneYear(iss)), fileId: '', fileName: '', fileType: '' };
-  });
+  // 보건증: 운영일지가 읽는 예시와 같아요 (health-records.js). 하나는 기한이 지났고, 하나는 곧 끝나요
+  const staff = window.HealthRecords.example(TodayMeal.baseToday()).map(p => ({ id: uid(), ...p, fileId: '', fileName: '', fileType: '' }));
   return { checklist, samples, staff };
 }
 // 예시 식단표 (요일별). 실제 식단은 식단·일지 화면에서 등록해요.
@@ -167,17 +157,28 @@ const SAMPLE_MENUS = {
   4: ['보리밥', '북엇국', '두부조림', '무생채', '열무김치'],
   5: ['잡곡밥', '감자국', '돼지불고기', '숙주나물', '배추김치'],
 };
+// 기관 설정 → 사업의 운영 요일에 맞춰요. 대체식은 대체식을 나눠 드리는 날(다음 날이 대체식인 날)에 적어요.
 function sampleMenuTable() {
   const out = {};
   for (let i = -21; i <= 21; i++) {
-    const d = addDays(TODAY, i), w = d.getDay(), day = {};
-    if (SAMPLE_MENUS[w]) { day['경로식당 중식'] = SAMPLE_MENUS[w]; day['도시락'] = SAMPLE_MENUS[w]; }
-    if (w === 2 || w === 5) day['밑반찬'] = ['멸치볶음', '콩자반', '무말랭이무침'];
-    if (w === 6) day['대체식'] = ['영양죽', '두유', '바나나'];
+    const d = addDays(TODAY, i), day = {};
+    orgPrograms().forEach(p => {
+      const t = TodayMeal.mealType(p.key, d);
+      if (t !== 'meal' && t !== 'special') return;
+      day[mealLabel(p)] = p.key === 'sidedish' ? ['멸치볶음', '콩자반', '무말랭이무침'] : SAMPLE_MENUS[d.getDay()] || SAMPLE_MENUS[1];
+      if (TodayMeal.mealType(p.key, addDays(d, 1)) === 'sub') day[`${p.name} 대체식`] = ['영양죽', '두유', '바나나'];
+    });
     if (Object.keys(day).length) out[ymd(d)] = day;
   }
   return out;
 }
+// 보존식 급식 구분 (hygiene-common.js 의 mealKinds). 예전 기록의 구분이 지금 목록에 없으면 그 기록을 고칠 때만 목록에 더해요
+function fillMealOptions(extra) {
+  const list = mealKinds();
+  if (extra && !list.includes(extra)) list.push(extra);
+  $('sMeal').innerHTML = list.map(k => `<option>${esc(k)}</option>`).join('');
+}
+fillMealOptions();
 function oneYear(d) { return addDays(new Date(d.getFullYear() + 1, d.getMonth(), d.getDate()), -1); }
 
 // 저장하는 동안 버튼을 잠가 두 번 저장되지 않게
@@ -604,6 +605,7 @@ $('sMenuLoad').addEventListener('click', () => { loadMenu({ overwrite: true }); 
 
 function resetSampleForm() {
   editingSample = null;
+  fillMealOptions();
   sf.reset();
   $('sampleFormTitle').textContent = '보존식 기록 쓰기';
   $('sDate').value = ymd(TODAY);
@@ -621,6 +623,7 @@ function resetSampleForm() {
 function fillSampleForm(s) {
   editingSample = s.id;
   $('sampleFormTitle').textContent = `${mdw(parseYmd(s.date))} 보존식 기록 고치기`;
+  fillMealOptions(s.meal);
   $('sDate').value = s.date; $('sMeal').value = s.meal; $('sKeeper').value = s.keeper;
   $('sInTime').value = s.inTime; $('sMenus').value = s.menus;
   menuFromPlan = '';           // 저장된 식단은 그대로 두고, 식단표와 다르면 버튼으로 알려요
@@ -767,13 +770,16 @@ async function saveDispose() {
 /* ═════════ 3. 보건증 기록 ═════════ */
 let editingStaff = null;
 const hf = $('healthForm');
+// 유효기간이 30일 남으면 '만료 임박'. 운영일지의 재검진 알림도 같은 기준이에요 (health-records.js)
 function healthState(p) {
-  const left = dayDiff(parseYmd(p.expires), TODAY);
-  if (left < 0) return { k: 'expired', chip: 'chip-danger', text: '만료', sub: `${-left}일 지남`, left };
-  if (left <= 30) return { k: 'soon', chip: 'chip-warn', text: '만료 임박', sub: `D-${left}`, left };
+  const { level, left } = window.HealthRecords.status(p.expires, TODAY);
+  if (level === 'danger') return { k: 'expired', chip: 'chip-danger', text: '만료', sub: `${-left}일 지남`, left };
+  if (level === 'warn') return { k: 'soon', chip: 'chip-warn', text: '만료 임박', sub: `D-${left}`, left };
   return { k: 'ok', chip: 'chip-ok', text: '유효', sub: `D-${left}`, left };
 }
 function renderHealth() {
+  // 기관 DB에 저장할 때는 운영일지가 읽을 사본을 남겨요 (이 브라우저에 저장할 때는 운영일지가 바로 읽어요)
+  if (db && db.mode !== 'local') window.HealthRecords.mirror(staff);
   const list = staff.slice().sort((a, b) => a.expires.localeCompare(b.expires));
   if (!list.length) { $('healthTable').innerHTML = '<p class="empty">등록한 보건증이 없어요. 보건증 추가로 시작해 주세요.</p>'; return; }
   $('healthTable').innerHTML = `<table>

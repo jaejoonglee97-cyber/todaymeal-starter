@@ -88,13 +88,16 @@
         n++;
         var rec;
         if (k === "sidedish") rec = { items: SIDE[n % SIDE.length].slice(), kcal: null, winter: MealUI.inWinter(d) ? WINTER[n % 2].slice() : [] };
-        else if (k === "substitute") rec = { items: SUB[n % SUB.length].slice(), kcal: between(d + k, 420, 520), winter: [] };
         else {
           var idx = Math.floor(D.diffDays(d, from) / 1) % LUNCH.length;
           rec = { items: LUNCH[idx].slice(), kcal: between(d, 620, 720), winter: [] };
         }
         rec.updatedAt = stamp;
         menus[k][d] = { lunch: rec };
+        // 대체식: 다음 날이 대체식이 나가는 날(토요일·공휴일)이면 이날 나눠 드리는 대체식 식단도 적어요
+        if (p.subDays && p.subDays.length && TodayMeal.mealType(k, D.addDays(d, 1)) === "sub") {
+          menus[k][d].sub = { items: SUB[n % SUB.length].slice(), kcal: between(d + k + "sub", 420, 520), winter: [], updatedAt: stamp };
+        }
 
         if (d > logTo) continue;
         // 식수는 예시 기관(경로식당 76명 · 도시락 18명 · 밑반찬 24명)에 맞춰요

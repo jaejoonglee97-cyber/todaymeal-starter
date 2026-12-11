@@ -1,4 +1,5 @@
-/* 운영일지 화면의 기관 설정 — 사업별 일지 양식, 연간 목표, 실비 단가, 조리 인력·보건증, 밑반찬 운영 기준이에요.
+/* 운영일지 화면의 기관 설정 — 사업별 일지 양식, 연간 목표, 실비 단가, 조리 인력·교육, 밑반찬 운영 기준이에요.
+ * 보건증은 여기서 넣지 않아요. 위생관리 → 보건증 기록 한 곳에서 넣고, 운영일지가 이름이 같은 기록을 읽어요.
  * 화면에서는 TodayMeal.setting("dailylog.targets") 처럼 읽어요. (MODULES.md 참고)
  * 이름은 예시예요. 실제 이용자·직원 정보는 기관 설정 화면에서 기관이 직접 넣어요.
  */
@@ -12,7 +13,7 @@
   TodayMeal.registerSettings({
     key: "dailylog",
     name: "운영일지",
-    desc: "사업별 운영일지 양식과 연간 목표, 실비 단가, 조리 인력·보건증, 밑반찬 운영 기준을 정해요.",
+    desc: "사업별 운영일지 양식과 연간 목표, 실비 단가, 조리 인력·교육, 밑반찬 운영 기준을 정해요.",
     owner: "식단·일지 담당",
     order: 45,
     cards: [
@@ -85,24 +86,22 @@
         ]
       },
       {
-        title: "조리 인력·보건증",
-        help: "운영일지 인력관리 칸에 자동으로 들어가요. 보건증 검진일에서 알림 기준 개월이 지나면 재검진 알림이 떠요.",
+        title: "조리 인력·교육",
+        help: "운영일지 인력관리 칸에 자동으로 들어가요. 보건증은 위생관리 → 보건증 기록에서 넣으면 이름·직책이 같은 사람에게 붙어요. 유효기간이 30일 남으면 재검진 알림이 떠요.",
         fields: [
           { key: "kitchenStaff", type: "list", label: "조리 인력", addLabel: "사람 추가 +",
             fields: [
               { key: "name", type: "text", label: "이름" },
               { key: "role", type: "select", label: "직책", options: ["영양사", "조리사", "조리원", "조리보조원", "사회복지사", "자원봉사자"] },
-              { key: "healthDate", type: "date", label: "보건증 검진일" },
               { key: "eduA", type: "select", label: "교육 1 대상", options: USE },
               { key: "eduB", type: "select", label: "교육 2 대상", options: USE }
             ],
             "default": [
-              { name: "김○○", role: "영양사", healthDate: "2026-01-07", eduA: "yes", eduB: "yes" },
-              { name: "고○○", role: "조리사", healthDate: "2025-11-10", eduA: "yes", eduB: "yes" },
-              { name: "송○○", role: "조리원", healthDate: "2026-01-07", eduA: "no", eduB: "yes" },
-              { name: "정○○", role: "조리보조원", healthDate: "2025-08-12", eduA: "no", eduB: "yes" }
+              { name: "김○○", role: "영양사", eduA: "yes", eduB: "yes" },
+              { name: "고○○", role: "조리사", eduA: "yes", eduB: "yes" },
+              { name: "송○○", role: "조리원", eduA: "no", eduB: "yes" },
+              { name: "정○○", role: "조리보조원", eduA: "no", eduB: "yes" }
             ] },
-          { key: "healthAlertMonths", type: "number", label: "보건증 재검진 알림", unit: "개월 지나면 알림", min: 1, max: 12, "default": 11 },
           { key: "eduAName", type: "text", label: "교육 1 이름", "default": "보수교육" },
           { key: "eduBName", type: "text", label: "교육 2 이름", "default": "위생교육(협회)" }
         ]

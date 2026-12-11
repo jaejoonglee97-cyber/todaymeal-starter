@@ -71,7 +71,7 @@
     return d.weekStart(base);
   }
   function pickMeal(ctx) {
-    var list = MealUI.meals(), want = ctx && ctx.meal;
+    var list = MealUI.meals(ctx && ctx.program), want = ctx && ctx.meal;
     for (var i = 0; i < list.length; i++) if (list[i][0] === want) return list[i];
     for (i = 0; i < list.length; i++) if (list[i][0] === "lunch") return list[i];
     return list[0];
@@ -106,7 +106,7 @@
       var keys = pickPrograms(ctx && ctx.programs);
       if (!keys.length) return [emptyPage("주간 식단표", "운영하는 사업이 없어요. 기관 설정에서 사업을 켜 주세요.")];
       var week = pickWeek(ctx), dates = unionDates(week, keys), first = keys[0], rest = keys.slice(1);
-      var slots = MealUI.slots(), meals = MealUI.meals(), body = "";
+      var slots = MealUI.slots(), meals = MealUI.meals(first), body = "";
 
       // 첫 사업: 끼니마다 메뉴 줄 + 열량 줄
       meals.forEach(function (m) {
@@ -201,7 +201,7 @@
     pages: function (ctx) {
       var key = pickProgram(ctx && ctx.program);
       if (!key) return [emptyPage("조리계획서", "운영하는 사업이 없어요. 기관 설정에서 사업을 켜 주세요.")];
-      var p = MealUI.program(key), week = pickWeek(ctx), dates = D().weekDates(week, daysOf(key)), meals = MealUI.meals();
+      var p = MealUI.program(key), week = pickWeek(ctx), dates = D().weekDates(week, daysOf(key)), meals = MealUI.meals(key);
       var pages = [];
 
       dates.forEach(function (d) {

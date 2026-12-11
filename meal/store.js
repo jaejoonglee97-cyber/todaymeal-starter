@@ -11,7 +11,7 @@
  *
  * 기록 모양 (날짜는 'YYYY-MM-DD', 시각은 'YYYY-MM-DDTHH:MM', 사업은 영문 약속어 dining·paiddining·sidedish …)
  *   식단       menus[사업][날짜][끼니]   = { items: ["잡곡밥", …], kcal: 650, winter: ["동절기 특식", …], updatedAt }
- *              끼니: "breakfast" 조식 · "lunch" 중식 · "dinner" 석식
+ *              끼니: "breakfast" 조식 · "lunch" 중식 · "dinner" 석식 · "sub" 대체식 (대체식 요일이 있는 사업만)
  *   조리계획서 recipes[id]               = { id, name, key, ingredients: [{ name, amount, unit }], steps, note, updatedAt }
  *              amount 는 1인량 (unit: g, ml, 개 …). key 는 메뉴 이름을 맞춰 보는 값 (MealStore.key(name))
  *   조리 계획  plans[사업][날짜]         = { servings: 230, checks: { "고○○": "2026-10-15T09:10" } }
@@ -36,7 +36,7 @@
   var DOMAINS = Object.keys(EMPTY);
   // 위생관리(보존식 기록표)가 읽는 식단 사본: { 'YYYY-MM-DD': { '경로식당 중식': [메뉴…] } }
   var SHARED_MENU_KEY = "onulhankki.menus";
-  var MEAL_NAMES = { breakfast: "조식", lunch: "중식", dinner: "석식" };
+  var MEAL_NAMES = { breakfast: "조식", lunch: "중식", dinner: "석식", sub: "대체식" };
 
   var cache = null;
   var loading = null;

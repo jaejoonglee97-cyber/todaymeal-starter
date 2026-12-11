@@ -4,6 +4,7 @@
  *   UsersSample.defaults(오늘)  // 이용자 관리 설정의 처음 값 (기관 이름·지역·정원·주민센터 등)
  *   UsersSample.seed(오늘)      // 예시 기관 「한끼노인복지관」 명단 130명 (가린 이름·가짜 연락처만)
  *   UsersSample.local(오늘)     // 이 브라우저에 저장된 명단. 없으면 예시 명단을 만들어 저장하고 돌려줘요
+ *   UsersSample.syncOrg(설정)   // 기관 이름·자치구·정원을 기관 설정 값으로 맞춰요 (이 셋은 기관 설정 한 곳에서만 바꿔요)
  * 오늘은 'YYYY-MM-DD' 글자로 받아요 (TodayMeal.todayYmd()).
  *
  * 예시 명단을 바꾸면 이용자 관리와 출석 화면이 함께 바뀌어요.
@@ -21,7 +22,7 @@ var daysBetween = function (a, b) { return Math.round((parse(b) - parse(a)) / 86
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 var RANK_TYPE = { 1: '기타', 2: '수급자', 3: '차상위', 4: '기타' };
 
-// 기관 이름·지역·정원은 기관 설정 파일(orgs/default.js)과 기관 설정 화면의 값으로 시작해요
+// 기관 이름·지역·정원은 기관 설정(orgs/default.js 와 기관 설정 화면)에서 읽어요. 이용자 관리에서는 바꾸지 않아요
 function orgDefaults() {
   var org = null;
   try { org = window.TodayMeal && TodayMeal.org(); } catch (e) { /* 기관 설정 없음 */ }
@@ -126,15 +127,25 @@ function seed(today) {
 }
 
 // 이 브라우저에 저장된 명단을 바로 읽어요. 없으면 예시 명단을 만들어 저장해요 (이용자 관리를 처음 연 것과 같아요)
+// 이용자 관리 설정의 기관 이름·자치구·정원을 기관 설정 값으로 덮어써요
+function syncOrg(settings) {
+  if (!settings || window.TODAYMEAL_STANDALONE) return settings;   // 파일 하나짜리에는 기관 설정 화면이 없어요
+  var o = orgDefaults();
+  settings.orgName = o.name;
+  settings.district = o.region;
+  settings.cap = Object.assign({}, settings.cap, o.cap);
+  return settings;
+}
+
 function local(today) {
   try {
     var v = JSON.parse(localStorage.getItem(KEY));
-    if (v && Array.isArray(v.users)) return v;
+    if (v && Array.isArray(v.users)) { syncOrg(v.settings); return v; }
   } catch (e) { /* 저장된 명단이 깨졌으면 예시로 시작해요 */ }
   var S = seed(today);
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 저장이 막혀 있어도 화면은 그대로 써요 */ }
   return S;
 }
 
-window.UsersSample = { KEY: KEY, defaults: defaults, seed: seed, local: local };
+window.UsersSample = { KEY: KEY, defaults: defaults, seed: seed, local: local, syncOrg: syncOrg };
 })();

@@ -54,7 +54,7 @@ language sql stable as $$ select (now() at time zone 'Asia/Seoul')::date; $$;
 -- 기관 설정 → 사업. 끈 사업(is_active = false)은 설정 화면 말고는 어디에도 나오지 않아요.
 create table if not exists public.business_programs (
   org_id       text not null,
-  key          text not null,               -- dining 경로식당(무료급식) · paiddining 실비급식 · lunchbox 도시락 · therapeutic 치료식 · sidedish 밑반찬 · substitute 대체식 · 기관이 더한 약속어
+  key          text not null,               -- dining 경로식당(무료급식) · paiddining 실비급식 · lunchbox 도시락 · therapeutic 치료식 · sidedish 밑반찬 · 기관이 더한 약속어 (대체식은 사업이 아니라 그날의 식사 종류)
   name         text not null,               -- 지침 용어
   report_name  text,                        -- 보고서·일지에 쓸 이름
   is_active    boolean not null default true,

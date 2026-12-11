@@ -22,6 +22,8 @@ def build():
         assert '</script' not in code, m.group(1)
         return f'<script>\n{code}</script>'
     html = re.sub(r'<script src="(?!https?:)([^"]+)"></script>', inline, html)
+    # 파일 하나짜리에는 기관 설정 화면이 없어요: 기관 이름·정원을 이용자 관리 설정에서 바꾸게 해요
+    html = html.replace('<script>\n', '<script>window.TODAYMEAL_STANDALONE = true;</script>\n<script>\n', 1)
     out = ROOT / 'dist' / 'users-standalone.html'
     out.parent.mkdir(exist_ok=True)
     out.write_text(html, encoding='utf-8')

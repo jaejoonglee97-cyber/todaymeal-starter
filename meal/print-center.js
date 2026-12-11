@@ -51,7 +51,7 @@
     P.from = D.isDate(U.query("from")) ? U.query("from") : P.date;
     P.to = D.isDate(U.query("to")) ? U.query("to") : P.from;
     if (P.to < P.from) { var x = P.from; P.from = P.to; P.to = x; }
-    var meals = U.meals().map(function (m) { return m[0]; });
+    var meals = U.meals(P.program).map(function (m) { return m[0]; });
     P.meal = meals.indexOf(U.query("meal")) >= 0 ? U.query("meal") : U.defaultMeal();
   }
   function writeUrl() {
@@ -64,7 +64,7 @@
       date: pr.date ? P.date : "",
       from: pr.range ? P.from : "",
       to: pr.range ? P.to : "",
-      meal: pr.meal && U.meals().length > 1 ? P.meal : ""
+      meal: pr.meal && U.meals(P.program).length > 1 ? P.meal : ""
     });
   }
   function ctx() {
@@ -73,7 +73,8 @@
 
   /* ───────── 고르기 칸 ───────── */
   function renderControls() {
-    var pr = params(), progs = U.programs(), meals = U.meals();
+    var pr = params(), progs = U.programs(), meals = U.meals(P.program);
+    if (!meals.some(function (m) { return m[0] === P.meal; })) P.meal = U.defaultMeal();   // 대체식은 대체식 요일이 있는 사업에만 있어요
     var all = F.list();
     var html = "<div><h2 class='card-title'>묶음으로 고르기</h2><div class='preset-row'>" + PRESETS.map(function (p) {
       var keys = presetKeys(p);

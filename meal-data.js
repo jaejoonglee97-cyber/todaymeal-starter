@@ -25,62 +25,49 @@ const mdw = d => `${md(d)}(${WEEK[d.getDay()]})`;
 const TODAY = TodayMeal.today();
 function nowStamp() { const n = new Date(); return `${ymd(TODAY)}T${pad(n.getHours())}:${pad(n.getMinutes())}`; }
 
-/* ───────── 운영 달력 ───────── */
-const HOLIDAYS = {
-  '2026-01-01': '신정', '2026-02-16': '설날 연휴', '2026-02-17': '설날', '2026-02-18': '설날 연휴',
-  '2026-03-01': '삼일절', '2026-03-02': '대체공휴일', '2026-05-05': '어린이날', '2026-05-24': '부처님오신날',
-  '2026-05-25': '대체공휴일', '2026-06-03': '지방선거일', '2026-06-06': '현충일', '2026-08-15': '광복절',
-  '2026-08-17': '대체공휴일', '2026-09-24': '추석 연휴', '2026-09-25': '추석', '2026-09-26': '추석 연휴',
-  '2026-10-03': '개천절', '2026-10-05': '대체공휴일', '2026-10-09': '한글날', '2026-12-25': '성탄절',
-  '2027-01-01': '신정',
-};
-// 특식 연 7회. 날짜는 기관이 정해요 (가짜 설정값)
-const SPECIAL_DAYS = {
-  '2026-02-13': '설날 특식', '2026-05-08': '어버이날 특식', '2026-05-22': '석가탄신일 특식',
-  '2026-07-15': '복날 특식', '2026-09-23': '추석 특식', '2026-10-02': '노인의날 특식', '2026-12-24': '성탄절 특식',
-};
+/* ───────── 운영 달력 ─────────
+   공휴일·휴관일과 특식일은 기관 설정 → 운영 달력(orgs/default.js 의 calendar)에서 읽어요. 해마다 기관이 더해요. */
+const CAL = TodayMeal.calendar();
+const HOLIDAYS = CAL.holiday;        // { 'YYYY-MM-DD': '개천절' }
+const SPECIAL_DAYS = CAL.special;    // { 'YYYY-MM-DD': '노인의날 특식' }
 
 /* ───────── 사업 ─────────
-   이름·운영 요일·정원·1식 단가는 기관 설정 → 사업(orgs/default.js)에서 읽어요. 기관 설정에서 끈 사업은 빠져요.
+   이름·운영 요일·대체식 요일·정원·1식 단가는 기관 설정 → 사업(orgs/default.js)에서 읽어요. 기관 설정에서 끈 사업은 빠져요.
    plan: 계획 인원/일(= 정원), yearDays: 올해 급식일(운영 달력으로 세요), price: 1식 단가(원, 시 90 : 구 10)
-   경로식당: 운영 요일에 식당을 열고, 토요일과 명절·공휴일에는 대체식이 나가요 (지침상 주 6일).
-   도시락:   운영 요일에 배달하고, 주말과 공휴일에는 대체식이 나가요 (지침상 주 7일).
-   밑반찬:   운영 요일에만 나가요. 감조정 불가라 공휴일에도 나가요. */
+   그날의 식사 종류(일반식·특식·대체식)는 TodayMeal.mealType() 이 정해요:
+     운영 요일 → 일반식(운영 달력의 특식일이면 특식), 대체식 요일 → 대체식,
+     공휴일·휴관일 → 대체식 요일이 있는 사업은 대체식, 없는 사업(밑반찬)은 운영 요일대로 나가요.
+   이 화면들이 아는 사업은 아래 셋이에요. delivery: 배달하는 사업인지 */
 const RULES = {
-  dining:   { name: '경로식당', delivery: false, workDays: [1, 2, 3, 4, 5], subDays: [6],    holidayToSub: true,  plan: 80, price: 4500 },
-  lunchbox: { name: '도시락',   delivery: true,  workDays: [1, 2, 3, 4, 5], subDays: [0, 6], holidayToSub: true,  plan: 20, price: 4500 },
-  sidedish: { name: '밑반찬',   delivery: true,  workDays: [3],             subDays: [],     holidayToSub: false, plan: 25, price: 5000 },
+  dining:   { name: '경로식당', delivery: false, plan: 80, price: 4500 },
+  lunchbox: { name: '도시락',   delivery: true,  plan: 20, price: 4500 },
+  sidedish: { name: '밑반찬',   delivery: true,  plan: 25, price: 5000 },
 };
 function readPrograms() {
-  let list = null;
-  try { list = TodayMeal.org().programs; } catch (e) { /* 기관 설정이 없으면 기본 규칙 */ }
+  let list = [];
+  try { list = TodayMeal.org().programs || []; } catch (e) { /* 기관 설정이 없으면 빈 목록 */ }
   const out = {};
   for (const k of Object.keys(RULES)) {
-    const o = list ? list.find(x => x.key === k) : {};
+    const o = list.find(x => x.key === k);
     if (!o) continue;
     const p = { ...RULES[k] };
     if (o.name) p.name = o.name;
     // 기관 설정의 요일은 월=0 … 일=6, 여기(Date.getDay)는 일=0 … 토=6
-    if (Array.isArray(o.days) && o.days.length) p.workDays = o.days.map(d => (Number(d) + 1) % 7).sort((x, y) => x - y);
+    const conv = a => (Array.isArray(a) ? a : []).map(d => (Number(d) + 1) % 7).sort((x, y) => x - y);
+    p.workDays = conv(o.days);
+    p.subDays = conv(o.subDays).filter(d => !p.workDays.includes(d));
     if (+o.capacity > 0) p.plan = +o.capacity;
     if (+o.price > 0) p.price = +o.price;
-    p.subDays = p.subDays.filter(d => !p.workDays.includes(d));
     out[k] = p;
   }
-  return Object.keys(out).length ? out : JSON.parse(JSON.stringify(RULES));
+  return out;
 }
 const PROGRAMS = readPrograms();
 const SI_RATE = 0.9;                                  // 일반식·대체식·밑반찬: 시 90 : 구 10
 const SPECIAL_PRICE = { si: 4250, gu: 250 };          // 특식 4,500원: 시 4,250 · 구 250
 
 // 'meal' 일반식 | 'special' 특식 | 'sub' 대체식 | 'off' 급식 없음
-function dayType(prog, d) {
-  const p = PROGRAMS[prog], dow = d.getDay(), key = ymd(d);
-  const work = p.workDays.includes(dow), sub = p.subDays.includes(dow);
-  if (p.holidayToSub && HOLIDAYS[key]) return (work || sub) ? 'sub' : 'off';
-  if (work) return SPECIAL_DAYS[key] ? 'special' : 'meal';
-  return sub ? 'sub' : 'off';
-}
+function dayType(prog, d) { return PROGRAMS[prog] ? TodayMeal.mealType(prog, d) : 'off'; }
 const isWorkType = t => t === 'meal' || t === 'special';
 // 올해 급식일: 운영 달력에서 급식이 있는 날을 세요 (경로식당 313일 · 도시락 365일 · 밑반찬 52일)
 for (const k of Object.keys(PROGRAMS)) {

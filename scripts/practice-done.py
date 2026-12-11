@@ -62,6 +62,9 @@ def build():
 
 def check_present():
     """과제 카드(practice/README.md)의 부탁 문장이 발표 화면(present.html)에도 똑같이 있는지 봐요."""
+    if not (ROOT / 'present.html').exists():
+        print('present.html 이 없어서 부탁 문장 비교는 건너뛰어요')
+        return
     readme = (ROOT / 'practice' / 'README.md').read_text(encoding='utf-8')
     present = (ROOT / 'present.html').read_text(encoding='utf-8')
     prompts = re.findall(r'\*\*AI에게 이렇게 부탁해요\*\*\s*```\n(.*?)```', readme, re.S)

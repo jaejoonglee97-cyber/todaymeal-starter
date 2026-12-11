@@ -22,6 +22,12 @@
  *   TodayMeal.now()         // 오늘 날짜 + 지금 시각 (기록 시각)
  *   new Date() 로 오늘을 직접 구하지 않아요. 체험 중에는 날짜가 교육 기준일로 고정돼야 해요.
  *
+ * 운영 달력과 그날의 식사 종류 (기관 설정 → 운영 달력 · 사업):
+ *   TodayMeal.calendar()                  // { holiday: { "2026-10-03": "개천절" }, special: { "2026-10-02": "노인의날 특식" } }
+ *   TodayMeal.mealType("dining", "2026-10-03")  // "meal" 일반식 · "special" 특식 · "sub" 대체식 · "off" 급식 없음
+ *   대체식은 따로 있는 사업이 아니라 그날의 식사 종류예요. 사업마다 대체식 요일(subDays)을 정하고,
+ *   대체식 요일이 있는 사업은 공휴일·휴관일에도 대체식을 드려요. 대체식 요일이 없는 사업은 공휴일에도 운영 요일대로 나가요.
+ *
  * 브라우저 저장소: 새 화면이 localStorage·sessionStorage·IndexedDB 에 저장하면
  *   아래 STORAGE 목록에 이름을 더해요. 「체험 처음으로 되돌리기」가 이 목록을 보고 지워요.
  */
@@ -134,10 +140,28 @@
     return out;
   }
 
+  // calendar()·mealType() 이 한 해를 돌며 여러 번 불려도 빠르게: 기관 설정이 바뀔 때만 다시 읽어요
+  var snap = null;
+  function snapshot() {
+    var raw = "";
+    try { raw = localStorage.getItem(SETTINGS_KEY) || ""; } catch (e) { /* 무시 */ }
+    var id = api.currentId() + "|" + (override ? "db" : raw);
+    if (snap && snap.id === id) return snap;
+    var o = api.org() || {}, cal = { holiday: {}, special: {} }, programs = {};
+    (o.calendar || []).forEach(function (c) { (c.kind === "special" ? cal.special : cal.holiday)[c.date] = c.name || (c.kind === "special" ? "특식" : "휴일"); });
+    (o.programs || []).forEach(function (p) {
+      var days = (p.days || []).map(Number);
+      programs[p.key] = { days: days, subDays: (p.subDays || []).map(Number).filter(function (x) { return days.indexOf(x) < 0; }) };
+    });
+    snap = { id: id, cal: cal, programs: programs };
+    return snap;
+  }
+
   var api = {
     registerOrg: function (cfg) {
       if (!cfg || !cfg.id) throw new Error("기관 설정에는 id 가 꼭 있어야 해요.");
       registry[cfg.id] = cfg;
+      snap = null;
     },
     // 고르는 순서: 주소의 ?org= → 이 브라우저에서 마지막으로 고른 기관 → <html data-org> → "default"
     currentId: function () {
@@ -152,8 +176,9 @@
       if (!registry[id]) return;
       try { localStorage.setItem(ORG_KEY, id); } catch (e) { /* 무시 */ }
     },
-    // 지금 기관 설정. 기관 설정 화면에서 저장한 기관명·지역·기관장·사업·재원이 있으면 기관 설정 파일 위에 덮어써요.
-    // 사업(programs)·재원(funds)은 켜 둔 것만 돌려줘요: [{ key, name, capacity, days, price }]
+    // 지금 기관 설정. 기관 설정 화면에서 저장한 기관명·지역·기관장·사업·재원·운영 달력이 있으면 기관 설정 파일 위에 덮어써요.
+    // 사업(programs)·재원(funds)은 켜 둔 것만 돌려줘요: [{ key, name, capacity, days, subDays, price }]
+    // 운영 달력(calendar): [{ date: "2026-10-03", kind: "holiday" | "special", name: "개천절" }]
     org: function () {
       var o = resolve(api.currentId()), s = saved();
       if (!o) return o;
@@ -166,13 +191,27 @@
       var pick = function (list) {
         return (list || []).filter(function (x) { return x.on !== false; }).map(function (x) {
           var out = { key: x.key, name: x.alias || x.name };
-          ["capacity", "days", "price"].forEach(function (k) { if (x[k] !== undefined) out[k] = x[k]; });
+          ["capacity", "days", "subDays", "price"].forEach(function (k) { if (x[k] !== undefined) out[k] = x[k]; });
           return out;
         });
       };
       over.programs = pick(s && s.programs ? s.programs : o.programs);
       over.funds = pick(s && s.funds ? s.funds : o.funds);
+      over.calendar = (s && Array.isArray(s.calendar) ? s.calendar : o.calendar || []).filter(function (c) { return c && parseYmd(c.date); });
       return merge(o, over);
+    },
+    // 운영 달력을 날짜로 찾기 쉽게: { holiday: { 날짜: 이름 }, special: { 날짜: 이름 } }
+    calendar: function () { return snapshot().cal; },
+    // 그날의 식사 종류. key 는 사업(dining …), date 는 "YYYY-MM-DD" 또는 Date
+    mealType: function (key, date) {
+      var snap = snapshot(), p = snap.programs[key];
+      var d = typeof date === "string" ? parseYmd(date) : date;
+      if (!p || !d) return "off";
+      var dow = (d.getDay() + 6) % 7, day = ymd(d);   // 기관 설정의 요일은 월=0 … 일=6
+      var work = p.days.indexOf(dow) >= 0, sub = p.subDays.indexOf(dow) >= 0;
+      if (p.subDays.length && snap.cal.holiday[day]) return work || sub ? "sub" : "off";
+      if (work) return snap.cal.special[day] ? "special" : "meal";
+      return sub ? "sub" : "off";
     },
     // 기관 설정 파일(orgs/*.js) 그대로 — 끈 사업(on: false)까지 모두 (기관 설정 화면의 기본값에 써요)
     orgFile: function () { return resolve(api.currentId()); },
@@ -196,7 +235,7 @@
     settingsKey: SETTINGS_KEY,
     savedSettings: saved,
     // Supabase 등에서 읽어 온 기관 설정을 씀 (TodayMeal.db.loadSettings 결과)
-    useSettings: function (obj) { override = obj; },
+    useSettings: function (obj) { override = obj; snap = null; },
     // "attendance.closeTime" → 저장한 값, 없으면 등록한 기본값
     setting: function (path) {
       var p = path.split("."), def = sections.filter(function (x) { return x.key === p[0]; })[0];

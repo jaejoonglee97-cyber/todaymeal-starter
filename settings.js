@@ -21,8 +21,6 @@
   function ref(r, c) { return colName(c) + (r + 1); }
   function pct(a, b) { return b > 0 ? Math.round((a / b) * 1000) / 10 : 0; }
 
-  var GU = ["강남구", "강동구", "강북구", "강서구", "관악구", "광진구", "구로구", "금천구", "노원구", "도봉구", "동대문구", "동작구", "마포구",
-    "서대문구", "서초구", "성동구", "성북구", "송파구", "양천구", "영등포구", "용산구", "은평구", "종로구", "중구", "중랑구"];
   var DAYS = ["월", "화", "수", "목", "금", "토", "일"];
 
   /* ===== 예시 자료 (가짜) — 실제로는 출석·식수, 예산·보고 화면에서 가져와요 ===== */
@@ -32,8 +30,7 @@
       dining: { city: [50000000, 48000000], district: [25000000, 24000000], self: [6000000, 6000000] },
       lunchbox: { city: [30000000, 30000000], district: [15000000, 15000000], self: [3000000, 3000000] },
       sidedish: { city: [20000000, 18000000], district: [10000000, 9000000], self: [2000000, 2000000] },
-      therapeutic: { city: [12000000, 12000000], district: [6000000, 6000000], self: [1000000, 1000000] },
-      substitute: { city: [15000000, 14000000], district: [7000000, 7000000], self: [1000000, 1000000] }
+      therapeutic: { city: [12000000, 12000000], district: [6000000, 6000000], self: [1000000, 1000000] }
     },
     expenses: [
       { date: "2026-04-09", program: "dining", fund: "city", payee: "○○농산", detail: "2분기 쌀·잡곡·채소류", amount: 9800000, note: "" },
@@ -45,18 +42,24 @@
       { date: "2026-08-19", program: "sidedish", fund: "self", payee: "◎◎상회", detail: "고춧가루, 참기름", amount: 86000, note: "" },
       { date: "2026-09-03", program: "dining", fund: "city", payee: "○○농산", detail: "채소류, 사과 10kg×6", amount: 1450000, note: "" },
       { date: "2026-08-12", program: "therapeutic", fund: "city", payee: "◇◇헬스푸드", detail: "당뇨식 저염 반찬 재료", amount: 640000, note: "" },
-      { date: "2026-09-08", program: "substitute", fund: "district", payee: "□□식품", detail: "대체식 간편식(죽·두유)", amount: 930000, note: "" },
+      { date: "2026-09-08", program: "lunchbox", fund: "district", payee: "□□식품", detail: "주말 대체식 간편식(죽·두유)", amount: 930000, note: "" },
       { date: "2026-09-10", program: "lunchbox", fund: "district", payee: "한국전력공사", detail: "조리실 전기요금(8월분)", amount: 212000, note: "자동이체" }
     ],
-    // 예시 기관 3분기: 경로식당 76명·평일 63일, 도시락 18명·92일(주말·공휴일 대체식 포함), 밑반찬 24명·수요일 14번
+    // 예시 기관 3분기: 경로식당 76명·평일 63일, 도시락 18명·92일(주말·공휴일 대체식 포함), 밑반찬 24명·수요일 14번(아래에서 운영 요일로 다시 세요)
     meals: {
       dining: { days: 63, people: 76, total: 4453 },
       lunchbox: { days: 92, people: 18, total: 1606 },
       sidedish: { days: 14, people: 24, total: 331 },
-      therapeutic: { days: 39, people: 10, total: 380 },
-      substitute: { days: 63, people: 30, total: 1890 }
+      therapeutic: { days: 39, people: 10, total: 380 }
     }
   };
+
+  // 밑반찬 급식 일수는 기관 설정 → 사업의 밑반찬 운영 요일로 3분기 날짜를 세요 (연인원도 그만큼 바뀌어요)
+  (function () {
+    var n = 0, m = SAMPLE.meals.sidedish;
+    for (var d = new Date(2026, 6, 1); d <= new Date(2026, 8, 30); d.setDate(d.getDate() + 1)) if (TodayMeal.mealType("sidedish", d) !== "off") n++;
+    if (n) { m.total = Math.round(m.total / m.days * n); m.days = n; }
+  })();
 
   /* 예시 양식: 구청 보고 엑셀 (가짜) */
   var SAMPLE_SHEET = {
@@ -94,8 +97,10 @@
       ],
       // 사업: 기관 설정 파일의 사업 목록 그대로 (끈 사업도 켜고 끌 수 있게 모두 보여요). 보고서 이름은 처음에 사업 이름과 같아요
       programs: (FILE.programs || []).map(function (p) {
-        return { key: p.key, name: p.name, on: p.on !== false, alias: p.name, capacity: Number(p.capacity) || 0, days: (p.days || []).slice(), price: Number(p.price) || 0 };
+        return { key: p.key, name: p.name, on: p.on !== false, alias: p.name, capacity: Number(p.capacity) || 0, days: (p.days || []).slice(), subDays: (p.subDays || []).slice(), price: Number(p.price) || 0 };
       }),
+      // 운영 달력: 공휴일·휴관일(holiday)과 특식일(special). 기관 설정 파일의 날짜로 시작해요
+      calendar: clone(FILE.calendar || []),
       funds: [
         { key: "city", name: "시보조금", on: true, alias: "시비" },
         { key: "district", name: "구보조금", on: true, alias: "구비" },
@@ -147,6 +152,13 @@
   var MODULES = TodayMeal.settingsSections(); // 각 화면 담당자가 settings/<화면>.js 로 등록한 설정
   var state = TodayMeal.savedSettings() || defaults();
   state.modules = state.modules || {};
+  // 예전에 저장한 설정에는 운영 달력·대체식 요일이 없어요. 기관 설정 파일 값으로 채워요
+  if (!Array.isArray(state.calendar)) state.calendar = clone(FILE.calendar || []);
+  state.programs.forEach(function (p) {
+    if (Array.isArray(p.subDays)) return;
+    var f = (FILE.programs || []).filter(function (x) { return x.key === p.key; })[0];
+    p.subDays = f && f.subDays ? f.subDays.slice() : [];
+  });
   MODULES.forEach(function (m) { state.modules[m.key] = TodayMeal.merge(TodayMeal.settingsDefaults(m), state.modules[m.key] || {}); });
   var dirty = false;
   function markDirty() {
@@ -425,7 +437,8 @@
   var SECTIONS = [
     { key: "org", name: "기관 정보", desc: "기관 이름, 자치구, 연락처를 정해요. 모든 보고서에 함께 쓰여요." },
     { key: "team", name: "조직·결재선", desc: "팀을 만들고, 팀마다 결재선을 따로 정해요. 보고 양식마다 어느 팀의 결재선을 쓸지 골라요." },
-    { key: "programs", name: "사업", desc: "운영하는 사업을 고르고, 보고서에 쓸 이름과 정원·운영 요일을 정해요." },
+    { key: "programs", name: "사업", desc: "운영하는 사업을 고르고, 보고서에 쓸 이름과 정원·운영 요일·대체식 요일을 정해요." },
+    { key: "calendar", name: "운영 달력", desc: "공휴일·휴관일과 특식일을 정해요. 출석·식수·운영일지가 이 날짜로 그날의 식사 종류를 정해요." },
     { key: "funds", name: "재원·지출 종류", desc: "쓰는 재원과 지출 종류 목록을 정해요." },
     { key: "schedule", name: "보고 주기", desc: "보고서마다 주기와 마감일, 알림을 정해요." },
     { key: "forms", name: "보고 양식", desc: "기관이 쓰는 엑셀 양식을 올리고, 칸마다 들어갈 값을 연결해요." },
@@ -433,7 +446,11 @@
   ];
   MODULES.forEach(function (m) { SECTIONS.push({ key: "mod:" + m.key, name: m.name, desc: m.desc || "", module: m }); });
   var BUILTIN_COUNT = SECTIONS.length - MODULES.length;
-  var current = "org";
+  var RENDER_KEYS = SECTIONS.map(function (s) { return s.key; });
+  // 주소 끝의 #programs 처럼 항목을 바로 열 수 있어요 (이용자 관리의 ‘정원 바꾸기’)
+  var current = (function () { var k = (location.hash || "").slice(1); return RENDER_KEYS.indexOf(k) >= 0 ? k : "org"; })();
+  var calYear = String(TodayMeal.today().getFullYear()); // 운영 달력에서 보는 해
+  function dow(v) { var d = TodayMeal.parseYmd(v); return d ? "(" + DAYS[(d.getDay() + 6) % 7] + ")" : ""; }
   var teamPick = null; // 결재선 관리에서 고른 팀
   var teamTab = "teams"; // 조직·결재선 안의 탭: teams | lines
   var editor = null; // { formId, step, selected, draft }
@@ -541,8 +558,7 @@
       return sectionHead("org") +
         "<div class='card form-card'><div class='form-grid'>" +
         "<label class='field'>기관명" + input("org.name", o.name) + "</label>" +
-        "<label class='field'>자치구·시군구" + input("org.gu", o.gu, "type='text' list='gu-list' placeholder='예) ○○구'") +
-          "<datalist id='gu-list'>" + GU.map(function (g) { return "<option value='" + g + "'>"; }).join("") + "</datalist></label>" +
+        "<label class='field'>자치구·시군구" + input("org.gu", o.gu, "type='text' placeholder='예) ○○구, ○○시, ○○군'") + "</label>" +
         "<label class='field'>기관장 이름" + input("org.head", o.head) + "</label>" +
         "<label class='field'>전화" + input("org.tel", o.tel, "type='tel'") + "</label>" +
         "<label class='field span-2'>주소" + input("org.addr", o.addr) + "</label>" +
@@ -583,18 +599,53 @@
     },
     programs: function () {
       return sectionHead("programs", "<button type='button' class='btn btn-line' data-act='add-program'>사업 추가 +</button>") +
-        "<div class='card table-card'><div class='table-wrap'><table class='data-table'><thead><tr><th>운영</th><th>사업(지침 용어)</th><th>보고서에 쓸 이름</th><th>정원</th><th>운영 요일</th><th>1식 단가</th></tr></thead><tbody>" +
+        "<div class='card table-card'><div class='table-wrap'><table class='data-table'><thead><tr><th>운영</th><th>사업(지침 용어)</th><th>보고서에 쓸 이름</th><th>정원 · 1식 단가</th><th>운영 요일 · 대체식 요일</th></tr></thead><tbody>" +
         state.programs.map(function (p, i) {
           return "<tr" + (p.on ? "" : " class='is-off'") + "><td><label class='check'><input type='checkbox' data-bind='programs." + i + ".on'" + (p.on ? " checked" : "") + "><span class='visually-hidden'>" + h(p.name) + " 운영</span></label></td>" +
             "<td class='card-title'>" + h(p.name) + "</td>" +
-            "<td><label><span class='visually-hidden'>" + h(p.name) + " 보고서 이름</span>" + input("programs." + i + ".alias", p.alias) + "</label></td>" +
-            "<td><label class='unit'><span class='visually-hidden'>" + h(p.name) + " 정원</span>" + input("programs." + i + ".capacity", p.capacity, "type='number' min='0' data-type='number'") + "<span>명</span></label></td>" +
-            "<td><div class='day-toggles' role='group' aria-label='" + h(p.name) + " 운영 요일'>" + DAYS.map(function (d, di) {
-              return "<button type='button' class='day-btn' data-act='toggle-day' data-i='" + i + "' data-d='" + di + "' aria-pressed='" + (p.days.indexOf(di) >= 0) + "'>" + d + "</button>";
-            }).join("") + "</div></td>" +
-            "<td><label class='unit'><span class='visually-hidden'>" + h(p.name) + " 1식 단가</span>" + input("programs." + i + ".price", p.price, "type='number' min='0' step='100' data-type='number'") + "<span>원</span></label></td></tr>";
+            "<td><label class='alias'><span class='visually-hidden'>" + h(p.name) + " 보고서 이름</span>" + input("programs." + i + ".alias", p.alias) + "</label></td>" +
+            "<td><div class='day-rows'>" +
+              "<span class='label' aria-hidden='true'>정원</span><label class='unit'><span class='visually-hidden'>" + h(p.name) + " 정원</span>" + input("programs." + i + ".capacity", p.capacity, "type='number' min='0' data-type='number'") + "<span>명</span></label>" +
+              "<span class='label' aria-hidden='true'>단가</span><label class='unit'><span class='visually-hidden'>" + h(p.name) + " 1식 단가</span>" + input("programs." + i + ".price", p.price, "type='number' min='0' step='100' data-type='number'") + "<span>원</span></label>" +
+            "</div></td>" +
+            "<td><div class='day-rows'>" +
+              "<span class='label' aria-hidden='true'>운영</span><div class='day-toggles' role='group' aria-label='" + h(p.name) + " 운영 요일'>" + DAYS.map(function (d, di) {
+                return "<button type='button' class='day-btn' data-act='toggle-day' data-i='" + i + "' data-d='" + di + "' aria-pressed='" + (p.days.indexOf(di) >= 0) + "'>" + d + "</button>";
+              }).join("") + "</div>" +
+              "<span class='label' aria-hidden='true'>대체식</span><div class='day-toggles' role='group' aria-label='" + h(p.name) + " 대체식 요일'>" + DAYS.map(function (d, di) {
+                return "<button type='button' class='day-btn' data-act='toggle-subday' data-i='" + i + "' data-d='" + di + "' aria-pressed='" + ((p.subDays || []).indexOf(di) >= 0) + "'>" + d + "</button>";
+              }).join("") + "</div></div></td></tr>";
         }).join("") + "</tbody></table></div></div>" +
-        "<p class='help'>사업 이름(지침 용어)은 모든 기관이 같고, ‘보고서에 쓸 이름’만 우리 기관 양식에 맞게 바꿔요.</p>";
+        "<p class='help'>사업 이름(지침 용어)은 모든 기관이 같고, ‘보고서에 쓸 이름’만 우리 기관 양식에 맞게 바꿔요.</p>" +
+        "<p class='help'>대체식 요일은 문을 닫는 요일에 대체식(간편식)을 드리는 날이에요. 대체식 요일이 있는 사업은 운영 달력의 공휴일·휴관일에도 대체식을 드리고, 대체식 요일이 없는 사업은 공휴일에도 운영 요일대로 나가요.</p>";
+    },
+    calendar: function () {
+      var years = {};
+      years[calYear] = true;
+      var now = TodayMeal.today().getFullYear();
+      years[now] = true; years[now + 1] = true;
+      state.calendar.forEach(function (c) { if (c.date) years[c.date.slice(0, 4)] = true; });
+      var rows = state.calendar.map(function (c, i) { return { c: c, i: i }; })
+        .filter(function (x) { return !x.c.date || x.c.date.slice(0, 4) === calYear; })
+        .sort(function (a, b) { return (a.c.date || "9999").localeCompare(b.c.date || "9999"); });
+      var count = function (k) { return rows.filter(function (x) { return x.c.date && x.c.kind === k; }).length; };
+      return sectionHead("calendar", "<button type='button' class='btn btn-line' data-act='add-cal'>날짜 추가 +</button>") +
+        "<div class='card table-card'><div class='card-head'><label class='field team-pick'>보는 해<select class='input' id='cal-year'>" +
+          Object.keys(years).sort().map(function (y) { return "<option value='" + y + "'" + (y === calYear ? " selected" : "") + ">" + y + "년</option>"; }).join("") + "</select></label>" +
+          "<p class='help'>" + calYear + "년 · 공휴일·휴관일 " + count("holiday") + "일 · 특식일 " + count("special") + "일</p></div>" +
+        (rows.length ? "<div class='table-wrap'><table class='data-table'><thead><tr><th>날짜</th><th>종류</th><th>이름</th><th><span class='visually-hidden'>빼기</span></th></tr></thead><tbody>" +
+          rows.map(function (x) {
+            var c = x.c, i = x.i, label = (c.date || "새 날짜") + " " + (c.name || "");
+            return "<tr><td><label class='unit cal-date'><span class='visually-hidden'>" + h(label) + " 날짜</span>" + input("calendar." + i + ".date", c.date, "type='date'") + "<span class='cal-dow'>" + dow(c.date) + "</span></label></td>" +
+              "<td><label><span class='visually-hidden'>" + h(label) + " 종류</span><select class='input' data-bind='calendar." + i + ".kind'>" +
+                [["holiday", "공휴일·휴관일"], ["special", "특식일"]].map(function (o) { return "<option value='" + o[0] + "'" + (o[0] === c.kind ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label></td>" +
+              "<td><label><span class='visually-hidden'>" + h(label) + " 이름</span>" + input("calendar." + i + ".name", c.name, "type='text' placeholder='예) 한글날'") + "</label></td>" +
+              "<td><button type='button' class='icon-btn' data-act='del-cal' data-i='" + i + "' aria-label='" + h(label) + " 빼기'>" + ICON.x + "</button></td></tr>";
+          }).join("") + "</tbody></table></div>"
+          : "<p class='help'>" + calYear + "년 날짜가 아직 없어요. ‘날짜 추가 +’로 공휴일과 특식일을 넣어 주세요.</p>") +
+        "</div>" +
+        "<p class='help'>공휴일·휴관일에는 대체식 요일이 있는 사업(사업 설정)은 대체식을 드리고, 대체식 요일이 없는 사업은 운영 요일대로 나가요. 특식일은 그날 운영하는 사업의 식사가 특식이 돼요.</p>" +
+        "<p class='help'>다음 해 공휴일과 우리 기관 특식일은 해마다 넣어 주세요. 기관이 쉬는 날(휴관일)도 공휴일·휴관일로 넣어요.</p>";
     },
     funds: function () {
       return sectionHead("funds") +
@@ -1045,8 +1096,24 @@
         case "toggle-day":
           var p = state.programs[Number(t.getAttribute("data-i"))], dd = Number(t.getAttribute("data-d")), at = p.days.indexOf(dd);
           if (at >= 0) p.days.splice(at, 1); else p.days.push(dd);
-          p.days.sort(); markDirty(); t.setAttribute("aria-pressed", at < 0); break;
-        case "add-program": state.programs.push({ key: "custom" + Date.now().toString(36), name: "새 사업", on: true, alias: "새 사업", capacity: 0, days: [], price: 0 }); markDirty(); render(); break;
+          p.days.sort(); markDirty();
+          // 한 요일은 운영 요일이거나 대체식 요일 중 하나예요
+          if (at < 0 && p.subDays && p.subDays.indexOf(dd) >= 0) { p.subDays.splice(p.subDays.indexOf(dd), 1); render(); break; }
+          t.setAttribute("aria-pressed", at < 0); break;
+        case "toggle-subday":
+          var sp = state.programs[Number(t.getAttribute("data-i"))], sd = Number(t.getAttribute("data-d"));
+          sp.subDays = sp.subDays || [];
+          var sat = sp.subDays.indexOf(sd);
+          if (sat >= 0) sp.subDays.splice(sat, 1); else sp.subDays.push(sd);
+          sp.subDays.sort(); markDirty();
+          if (sat < 0 && sp.days.indexOf(sd) >= 0) { sp.days.splice(sp.days.indexOf(sd), 1); render(); break; }
+          t.setAttribute("aria-pressed", sat < 0); break;
+        case "add-cal":
+          state.calendar.push({ date: "", kind: "holiday", name: "" }); markDirty(); render();
+          var nd = $$("[data-bind^='calendar.'][type='date']").filter(function (x) { return !x.value; })[0]; if (nd) nd.focus();
+          break;
+        case "del-cal": state.calendar.splice(Number(t.getAttribute("data-i")), 1); markDirty(); render(); break;
+        case "add-program": state.programs.push({ key: "custom" + Date.now().toString(36), name: "새 사업", on: true, alias: "새 사업", capacity: 0, days: [], subDays: [], price: 0 }); markDirty(); render(); break;
         case "add-fund": state.funds.push({ key: "fund" + Date.now().toString(36), name: "새 재원", on: true, alias: "새 재원" }); markDirty(); render(); break;
         case "add-category": state.categories.push({ name: "새 지출 종류", on: true }); markDirty(); render(); break;
         case "new-form":
@@ -1093,6 +1160,8 @@
         setPath(state, t.getAttribute("data-bind"), v);
         markDirty();
         if (t.getAttribute("data-bind") === "org.name") $("#hero-org").textContent = t.value;
+        // 운영 달력 날짜를 바꾸면 옆의 요일만 바꿔요 (줄 순서는 다음에 열 때 날짜순으로 맞춰요)
+        if (/^calendar\.\d+\.date$/.test(t.getAttribute("data-bind"))) { var cd = t.parentNode.querySelector(".cal-dow"); if (cd) cd.textContent = dow(t.value); }
         if (t.type === "checkbox") { var tr = t.closest("tr"); if (tr) tr.classList.toggle("is-off", !t.checked); }
         if (t.hasAttribute("data-rerender") || /\.steps\.\d+\.person$/.test(t.getAttribute("data-bind"))) render();
         else if (/\.steps\.\d+\.title$/.test(t.getAttribute("data-bind"))) {
@@ -1140,6 +1209,7 @@
       }
       if (e.target.id === "file-input" && e.target.files[0]) loadFile(e.target.files[0]);
       if (e.target.id === "team-pick") { teamPick = e.target.value; render(); $("#team-pick").focus(); }
+      if (e.target.id === "cal-year") { calYear = e.target.value; render(); $("#cal-year").focus(); }
       if (e.target.hasAttribute("data-rerender-team")) render();
     });
     document.addEventListener("keydown", function (e) {

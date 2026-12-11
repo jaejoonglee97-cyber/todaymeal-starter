@@ -290,7 +290,7 @@
   function manpowerHtml() {
     var rows = ML.staffRows(L.date.slice(0, 4), L.date), en = ML.eduNames();
     var edu = function (on, e) { return on ? "<td>" + h(e.date ? D.dot(e.date) : "-") + "</td><td class='num'>" + h(e.hours ? e.hours + "시간" : "-") + "</td><td>" + h(e.place || "-") + "</td>" : "<td colspan='3'>" + chip("chip-none", "해당 없음") + "</td>"; };
-    return "<div class='card-head'><div><h2 class='card-title'>인력관리</h2><p class='help'>조리 인력은 기관 설정에서, 교육 이수는 ‘인력·교육’ 탭에서 적어요.</p></div>" +
+    return "<div class='card-head'><div><h2 class='card-title'>인력관리</h2><p class='help'>조리 인력은 기관 설정에서, 교육 이수는 ‘인력·교육’ 탭에서, 보건증은 위생관리 → 보건증 기록에서 적어요.</p></div>" +
       "<button type='button' class='btn btn-line btn-sm' data-act='tab' data-tab='staff'>교육 기록 고치기</button></div>" +
       (rows.length ? "<div class='table-wrap'><table class='data-table'><thead><tr><th scope='col' rowspan='2'>이름</th><th scope='colgroup' colspan='3'>" + h(en.A) + "</th><th scope='colgroup' colspan='3'>" + h(en.B) + "</th><th scope='col' rowspan='2'>보건증 검진일</th><th scope='col' rowspan='2'>재검진</th></tr>" +
         "<tr><th scope='col'>교육일</th><th scope='col'>이수 시간</th><th scope='col'>교육 기관</th><th scope='col'>교육일</th><th scope='col'>이수 시간</th><th scope='col'>교육 기관</th></tr></thead><tbody>" +
@@ -298,7 +298,7 @@
           return "<tr><th scope='row'>" + h(r.name) + " <span class='help'>" + h(r.role) + "</span></th>" + edu(r.eduA, r.A) + edu(r.eduB, r.B) +
             "<td>" + h(r.healthDate ? D.dot(r.healthDate) : "-") + "</td><td>" + chip(r.health.cls, r.health.text) + "</td></tr>";
         }).join("") + "</tbody></table></div>" :
-        "<p class='help'>조리 인력이 없어요. 기관 설정 → 운영일지 → 조리 인력·보건증에 넣어 주세요.</p>");
+        "<p class='help'>조리 인력이 없어요. 기관 설정 → 운영일지 → 조리 인력·교육에 넣어 주세요.</p>");
   }
 
   function notesHtml() {
@@ -419,8 +419,9 @@
       (alerts.length ? "<div class='card-yellow card alert-card' role='status'><p class='label'>" + U.icon("alert", 20) + " 보건증 재검진</p><p class='display-m'>재검진할 사람이 " + alerts.length + "명 있어요</p>" +
         "<p>" + alerts.map(function (r) { return h(r.name) + " " + h(r.role) + " (" + h(r.health.text) + ")"; }).join(", ") + "</p></div>" : "") +
       "<div class='card table-card'><div class='card-head'><div><h2 class='card-title'>조리 인력 교육 이수 · 보건증</h2>" +
-        "<p class='help'>보건증 검진일에서 " + h(U.setting("dailylog.healthAlertMonths") || 11) + "개월이 지나면 재검진 알림이 떠요. 이름·직책·검진일·교육 대상은 기관 설정에서 바꿔요.</p></div>" +
+        "<p class='help'>보건증은 위생관리 → 보건증 기록에서 읽어요. 유효기간이 30일 남으면 재검진 알림이 떠요. 이름·직책·교육 대상은 기관 설정에서 바꿔요.</p></div>" +
         "<div class='row'><label class='field year-field' for='edu-year'>교육 연도<select class='input' id='edu-year'>" + years.map(function (x) { return "<option value='" + x + "'" + (String(x) === year ? " selected" : "") + ">" + x + "년</option>"; }).join("") + "</select></label>" +
+        "<a class='btn btn-line btn-sm' href='" + h(link("hygiene.html") + "#health") + "'>보건증 기록</a>" +
         "<a class='btn btn-line btn-sm' href='" + h(link("settings.html")) + "'>" + U.icon("gear", 20) + "기관 설정</a></div></div>" +
         (rows.length ? "<div class='table-wrap'><table class='data-table edu-table'><thead><tr><th scope='col' rowspan='2'>이름</th><th scope='col' rowspan='2'>보건증 검진일</th><th scope='col' rowspan='2'>재검진</th><th scope='colgroup' colspan='3'>" + h(en.A) + "</th><th scope='colgroup' colspan='3'>" + h(en.B) + "</th></tr>" +
           "<tr><th scope='col'>교육일</th><th scope='col'>이수 시간</th><th scope='col'>교육 기관</th><th scope='col'>교육일</th><th scope='col'>이수 시간</th><th scope='col'>교육 기관</th></tr></thead><tbody>" +
@@ -429,7 +430,7 @@
             return "<tr><th scope='row'>" + h(r.name) + "<br><span class='help'>" + h(r.role) + "</span></th><td>" + h(r.healthDate ? D.dot(r.healthDate) : "-") + "</td><td>" + chip(r.health.cls, r.health.text) + "</td>" +
               eduCells(r, "A", r.eduA, en.A) + eduCells(r, "B", r.eduB, en.B) + "</tr>";
           }).join("") + "</tbody></table></div>" :
-          "<p class='empty'>조리 인력이 없어요. 기관 설정 → 운영일지 → 조리 인력·보건증에 넣어 주세요.</p>") +
+          "<p class='empty'>조리 인력이 없어요. 기관 설정 → 운영일지 → 조리 인력·교육에 넣어 주세요.</p>") +
       "</div>";
     $("#edu-year").addEventListener("change", function (e) {
       var v = e.target.value;

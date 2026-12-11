@@ -4,7 +4,7 @@
 
 const {
   WEEK, pad, ymd, parseYmd, addDays, mdw, hm, esc, maskPerson, TODAY,
-  RESULT, resultChip, DAY_CHECKS, sampleDue, sampleState, STATE,
+  RESULT, resultChip, DAY_CHECKS, sampleDue, sampleState, STATE, mealKinds,
 } = window.HygieneCommon;
 const $ = id => document.getElementById(id);
 
@@ -263,6 +263,15 @@ $('csvBtn').addEventListener('click', () => {
 });
 
 /* ───────── 그리기 ───────── */
+// 급식 구분: 기관 설정 → 사업에서 켜 둔 사업 + 예전 기록에만 있는 구분
+function fillMealFilter() {
+  const kinds = mealKinds();
+  samples.forEach(s => { if (s.meal && !kinds.includes(s.meal)) kinds.push(s.meal); });
+  if (state.meal && !kinds.includes(state.meal)) kinds.push(state.meal);
+  $('fMeal').innerHTML = '<option value="">전체</option>' + kinds.map(k => `<option>${esc(k)}</option>`).join('');
+}
+fillMealFilter();
+
 function render() {
   $('searchError').hidden = true;
   if (state.view === 'list' && state.mode === 'range' && state.from > state.to) {
@@ -292,6 +301,7 @@ syncControls();
   try {
     const data = await db.load();
     samples = data.samples || [];
+    fillMealFilter();
     if (!samples.length && db.mode === 'local') $('saveModeNote').textContent = '이 브라우저에 저장된 보존식 기록이 없어요. 위생관리 화면에서 먼저 기록해 주세요.';
   } catch {
     $('saveModeNote').textContent = '기록을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';

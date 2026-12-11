@@ -130,7 +130,7 @@
       var s = staff[i];
       if (!s) { rows.push([24.75, td("", { cs: 2 }) + td("") + td("") + td("", { cs: 2 }) + td("") + td("") + td("", { cs: 2 }) + td("", { cs: 2 })]); continue; }
       var hd = s.healthDate ? D.dot(s.healthDate) : "", dd = s.health.dday;
-      // 보건증 재검진 알림(기관 설정 개월 수)이 뜬 사람은 남은 날을 빨간 글자로 함께 적어요
+      // 보건증 재검진 알림(유효기간 30일 전부터, 위생관리 보건증 기록)이 뜬 사람은 남은 날을 빨간 글자로 함께 적어요
       var mark = s.health.level === "warn" || s.health.level === "danger" ? " <span class='red'>" + (dd > 0 ? "D-" + dd : dd === 0 ? "D-day" : "D+" + (-dd)) + "</span>" : "";
       rows.push([24.75, th(s.name + " " + s.role, { cs: 2, cls: "t-12 tight" }) + edu(s.eduA, s.A) + edu(s.eduB, s.B) +
         td(h(hd) + mark, { cs: 2, html: true, cls: "t-12 tight" })]);

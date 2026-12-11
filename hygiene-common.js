@@ -68,5 +68,15 @@ function guard(db, note) {
   return false;
 }
 
-window.HygieneCommon = { guard, WEEK, pad, ymd, parseYmd, parseDT, dtLocal, addDays, addHours, md, mdw, hm, dayDiff, esc, mask, maskPerson, TODAY, now, mondayOf, RESULT, needsAction, resultChip, DAY_CHECKS, HOLD_HOURS, sampleDue, sampleState, STATE };
+/* 보존식 급식 구분: 기관 설정 → 사업에서 켜 둔 사업이에요. 이름은 식단·조리 화면의 식단 이름과 같아요.
+   대체식 요일이 있는 사업은 '○○ 대체식'도 골라요. */
+function orgPrograms() { try { return TodayMeal.org().programs || []; } catch { return []; } }
+const mealLabel = p => (p.key === 'dining' || p.key === 'paiddining' ? `${p.name} 중식` : p.name);
+function mealKinds() {
+  const out = [];
+  orgPrograms().forEach(p => { out.push(mealLabel(p)); if ((p.subDays || []).length) out.push(`${p.name} 대체식`); });
+  return out.length ? out : ['중식'];
+}
+
+window.HygieneCommon = { guard, WEEK, pad, ymd, parseYmd, parseDT, dtLocal, addDays, addHours, md, mdw, hm, dayDiff, esc, mask, maskPerson, TODAY, now, mondayOf, RESULT, needsAction, resultChip, DAY_CHECKS, HOLD_HOURS, sampleDue, sampleState, STATE, orgPrograms, mealLabel, mealKinds };
 })();

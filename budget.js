@@ -102,9 +102,15 @@
     rcv("2026-06-25", "dining", "city", "interest", 4120, "상반기 예금이자");
 
     var people = {};
-    // 예시 기관(한끼노인복지관): 경로식당 76명 · 도시락 18명 · 밑반찬 24명(수요일, 달마다 4~5번)
-    [["07", [76, 31, 27, 4, 1910, 12], 5], ["08", [75, 31, 26, 4, 1830, 11], 4], ["09", [76, 30, 26, 5, 1850, 12], 5]].forEach(function (m) {
-      var p = m[1], wed = m[2];
+    // 예시 기관(한끼노인복지관): 경로식당 76명 · 도시락 18명 · 밑반찬 24명
+    // 밑반찬이 나간 날은 기관 설정 → 사업의 밑반찬 운영 요일로 세요 (예시 기관은 수요일, 달마다 4~5번)
+    var sideDays = function (mm) {
+      var n = 0;
+      for (var d = new Date(2026, Number(mm) - 1, 1); d.getMonth() === Number(mm) - 1; d.setDate(d.getDate() + 1)) if (TodayMeal.mealType("sidedish", d) !== "off") n++;
+      return n;
+    };
+    [["07", [76, 31, 27, 4, 1910, 12]], ["08", [75, 31, 26, 4, 1830, 11]], ["09", [76, 30, 26, 5, 1850, 12]]].forEach(function (m) {
+      var p = m[1], wed = sideDays(m[0]);
       people["2026-" + m[0]] = {
         dining: { served: p[0], totalDays: p[1], servedDays: p[2], substitute: p[3], monthTotal: p[4], selfPaid: p[5] },
         lunchbox: { served: 18, totalDays: p[1], servedDays: p[1], substitute: 9, monthTotal: 18 * p[1], selfPaid: 0 },

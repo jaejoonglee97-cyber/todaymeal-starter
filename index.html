@@ -407,7 +407,7 @@
             <tbody>
               <tr><td>경로식당</td><td class="num">52식</td><td><span class="chip chip-warn">체크 중</span></td></tr>
               <tr><td>도시락</td><td class="num">18식</td><td><span class="chip chip-ok">전달 완료</span></td></tr>
-              <tr><td>밑반찬</td><td class="num">-</td><td><span class="chip chip-none">수요일에 나가요</span></td></tr>
+              <tr id="sidedishRow"><td>밑반찬</td><td class="num">-</td><td><span class="chip chip-none">운영 요일에 나가요</span></td></tr>
             </tbody>
           </table>
         </div>
@@ -516,6 +516,21 @@
 </script>
 <script src="config.js"></script>
 <script src="core/todaymeal.js"></script>
+<script src="orgs/default.js"></script>
+<script>
+// 밑반찬 운영 요일은 기관 설정 → 사업에서 읽어요 (예: 수요일에 나가요)
+(function () {
+  var row = document.getElementById('sidedishRow');
+  if (!row || !window.TodayMeal) return;
+  var p = (TodayMeal.org().programs || []).filter(function (x) { return x.key === 'sidedish'; })[0];
+  if (!p) { row.hidden = true; return; }
+  var names = ['월', '화', '수', '목', '금', '토', '일'];
+  var days = (p.days || []).map(function (d) { return names[d]; });
+  row.cells[0].textContent = p.name;
+  row.querySelector('.chip').textContent = TodayMeal.mealType('sidedish', TodayMeal.today()) !== 'off' ? '오늘 나가요'
+    : days.length ? days.join('·') + '요일에 나가요' : '운영 요일을 정해 주세요';
+})();
+</script>
 <script src="core/menu.js"></script>
 </body>
 </html>

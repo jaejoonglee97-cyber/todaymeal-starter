@@ -144,7 +144,7 @@
 
   function menuStart() {
     M.program = U.pickProgram();
-    var wq = U.query("week"), mq = U.query("meal"), meals = U.meals();
+    var wq = U.query("week"), mq = U.query("meal"), meals = U.meals(M.program);
     M.week = D.weekStart(D.isDate(wq) ? wq : U.today());
     M.meal = meals.some(function (m) { return m[0] === mq; }) ? mq : defaultMeal();
     M.phone = !!(PHONE && PHONE.matches);
@@ -192,7 +192,9 @@
     if (ch.program) M.program = ch.program;
     if (ch.week) M.week = ch.week;
     if (ch.meal) M.meal = ch.meal;
-    U.setQuery({ program: M.program, week: M.week, meal: U.meals().length > 1 ? M.meal : null });
+    // 대체식 끼니는 대체식 요일이 있는 사업에만 있어요
+    if (!U.meals(M.program).some(function (m) { return m[0] === M.meal; })) M.meal = defaultMeal();
+    U.setQuery({ program: M.program, week: M.week, meal: U.meals(M.program).length > 1 ? M.meal : null });
     M.focus = null;
     loadDraft();
     setSaveState(CLEAN);
@@ -200,7 +202,7 @@
   }
 
   function renderMenuMain() {
-    var meals = U.meals(), many = U.programs().length > 1;
+    var meals = U.meals(M.program), many = U.programs().length > 1;
     $("#main").innerHTML =
       "<section class='card controls-card' aria-label='사업·주 고르기'>" +
         "<div id='program-tabs'></div>" +
@@ -664,7 +666,7 @@
     if (res.week !== M.week && M.dirty && !U.armed("import-week", "저장하지 않은 식단이 있어요. 한 번 더 누르면 엑셀 식단표의 주로 옮겨 채워요.")) return;
     if (res.week !== M.week) {
       M.week = res.week;
-      U.setQuery({ program: M.program, week: M.week, meal: U.meals().length > 1 ? M.meal : null });
+      U.setQuery({ program: M.program, week: M.week, meal: U.meals(M.program).length > 1 ? M.meal : null });
       loadDraft();
     }
     var n = 0;
@@ -702,7 +704,7 @@
     return D.addDays(date, dir);
   }
   function mealsOfDay() {
-    return U.meals().map(function (m) {
+    return U.meals(P.program).map(function (m) {
       var rec = S.getMenu(P.program, P.date, m[0]);
       return { key: m[0], name: m[1], rec: rec, items: K.dayItems(rec) };
     });

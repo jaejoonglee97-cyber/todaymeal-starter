@@ -89,6 +89,7 @@
         name: p.name,
         capacity: Number(x.capacity) || 0,
         days: Array.isArray(x.days) && x.days.length ? x.days.map(Number) : [0, 1, 2, 3, 4],
+        subDays: Array.isArray(x.subDays) ? x.subDays.map(Number) : [],
         price: Number(x.price) || 0
       };
     });
@@ -108,10 +109,13 @@
     for (var i = 0; i < rows.length; i++) if (rows[i] && rows[i].program === key && rows[i].template) return rows[i].template;
     return TEMPLATE_BY_KEY[key] || "basic";
   }
-  // 운영하는 끼니: [["lunch", "중식"], …]
-  function meals() {
+  // 운영하는 끼니: [["lunch", "중식"], …]. 사업(key)을 주면 그 사업에 대체식 요일이 있을 때 대체식도 더해요.
+  // 대체식은 따로 있는 사업이 아니라 그날의 식사 종류예요. 대체식을 나눠 드리는 날 식단에 적어요.
+  function meals(key) {
     var out = MealStore.MEALS.filter(function (m) { return setting("meals." + m[0]) === true; });
-    return out.length ? out : [["lunch", "중식"]];
+    if (!out.length) out = [["lunch", "중식"]];
+    var p = key ? program(key) : null;
+    return p && p.subDays.length ? out.concat([["sub", MealStore.MEAL_NAMES.sub]]) : out;
   }
   // 기본 끼니: 중식을 운영하면 중식, 아니면 운영하는 첫 끼니
   function defaultMeal() {
@@ -142,21 +146,24 @@
     return (setting("dailylog.paidGroups") || []).filter(function (g) { return g && String(g.name || "").trim(); })
       .map(function (g) { return { name: String(g.name).trim(), price: Number(g.price) || 0, people: Number(g.people) || 0 }; });
   }
-  // 조리 인력 명단 (기관 설정 → 운영일지 → 조리 인력·보건증)
+  // 조리 인력 명단 (기관 설정 → 운영일지 → 조리 인력·교육).
+  // 보건증은 위생관리 → 보건증 기록 한 곳에서 넣어요. 이름·직무가 같은 기록의 발급일·유효기간을 붙여요 (health-records.js)
   function staff() {
+    var HR = global.HealthRecords;
     return (setting("dailylog.kitchenStaff") || []).filter(function (p) { return p && String(p.name || "").trim(); })
-      .map(function (p) { return { name: String(p.name).trim(), role: p.role || "", healthDate: p.healthDate || "", eduA: p.eduA !== "no", eduB: p.eduB !== "no" }; });
+      .map(function (p) {
+        var name = String(p.name).trim(), rec = HR ? HR.find(name, p.role || "") : null;
+        return { name: name, role: p.role || "", healthDate: rec ? rec.issued : "", expires: rec ? rec.expires : "", eduA: p.eduA !== "no", eduB: p.eduB !== "no" };
+      });
   }
-  // 보건증 상태: 검진일 + 알림 개월이 지나면 알림, 1년이 지나면 기한 지남
-  function healthStatus(healthDate, on) {
-    var t = on || today();
-    if (!isDate(healthDate)) return { level: "none", cls: "chip-none", text: "검진일 없음", due: "", dday: null };
-    var months = Number(setting("dailylog.healthAlertMonths")) || 11;
-    var due = addMonths(healthDate, 12), alertFrom = addMonths(healthDate, months), left = diffDays(due, t);
-    if (left < 0) return { level: "danger", cls: "chip-danger", text: "재검진 기한 지남 D+" + (-left), due: due, dday: left };
-    if (left === 0) return { level: "danger", cls: "chip-danger", text: "오늘 재검진 D-day", due: due, dday: 0 };
-    if (t >= alertFrom) return { level: "warn", cls: "chip-warn", text: "재검진 D-" + left, due: due, dday: left };
-    return { level: "ok", cls: "chip-ok", text: "정상 D-" + left, due: due, dday: left };
+  // 보건증 상태: 유효기간이 30일 남으면 재검진 알림, 지나면 기한 지남 (위생관리 보건증 기록과 같은 기준)
+  function healthStatus(expires, on) {
+    var HR = global.HealthRecords, st = HR ? HR.status(expires, parse(on || today())) : { level: "none", left: null }, left = st.left;
+    if (st.level === "none") return { level: "none", cls: "chip-none", text: "보건증 기록 없음", due: "", dday: null };
+    if (left < 0) return { level: "danger", cls: "chip-danger", text: "재검진 기한 지남 D+" + (-left), due: expires, dday: left };
+    if (left === 0) return { level: "danger", cls: "chip-danger", text: "오늘 재검진 D-day", due: expires, dday: 0 };
+    if (st.level === "warn") return { level: "warn", cls: "chip-warn", text: "재검진 D-" + left, due: expires, dday: left };
+    return { level: "ok", cls: "chip-ok", text: "정상 D-" + left, due: expires, dday: left };
   }
   // 결재란 칸 이름: 기관 설정 운영일지 → 결재란 팀의 첫 결재선, 없으면 담당·팀장·관장
   function signSteps() {

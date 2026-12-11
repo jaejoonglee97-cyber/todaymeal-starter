@@ -586,7 +586,7 @@ function openCase(id) {
     ? `<p class="done-box"><span class="chip chip-ok">확인 완료 · ${mdw(parseYmd(c.doneAt))}</span>${esc(c.note)}</p>`
     : `<section class="block" aria-labelledby="stageTitle">
         <h3 class="card-title" id="stageTitle">${STAGE[c.stage]} 결과 <span class="chip ${due.cls}">${c.stage === 'agency' ? due.text : '기한 ' + due.text}</span></h3>
-        ${c.stage === 'call' ? `<p class="script-box"><strong>안내 예시</strong><br>“안녕하세요, ○○복지관 ${prog.name}이에요. 오늘 ${prog.delivery ? '도시락을 못 받으셔서' : '식사하러 안 오셔서'} 안부 여쭤보려고 전화드렸어요.”</p>` : ''}
+        ${c.stage === 'call' ? `<p class="script-box"><strong>안내 예시</strong><br>“안녕하세요, ${esc(orgName())} ${esc(prog.name)} 담당이에요. 오늘 ${prog.delivery ? '배달을 못 받으셔서' : '식사하러 안 오셔서'} 안부 여쭤보려고 전화드렸어요.”</p>` : ''}
         ${c.stage === 'agency' ? `<label class="field" for="place">연락한 곳
             <select class="input" id="place"><option value="">고르기</option>${PLACES.map(x => `<option>${x}</option>`).join('')}</select>
           </label>` : ''}
