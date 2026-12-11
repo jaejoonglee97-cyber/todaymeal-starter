@@ -50,6 +50,7 @@ AGENTS.md · CLAUDE.md     AI 도구(Codex·Claude Code)가 먼저 읽는 약속
 check.html                준비 확인 — 브라우저·저장소·글꼴·화면 폭·AI 도구 연결 (check-ai.js 는 AI가 컴퓨터마다 만들고 git에는 안 올려요)
 practice/                 실습 과제 카드(README.md), 과제별 완료본(done/1~4, 앞 과제까지 누적), 성공 화면 사진(img/)
 scripts/practice-done.py  완료본 다시 만들기 · scripts/practice-shots.js 성공 화면 사진 다시 찍기 (강사용)
+present.html              교육 발표 화면 — 1280×720 장 넘기기(← →, 목차 O, 메모 N, 전체 화면 F), 좁은 화면은 위아래로 읽기. 사진은 present/img/ (scripts/present-shots.js 로 다시 찍어요)
 docs/file-map.md          하고 싶은 일 → 고칠 곳 (파일 지도)
 docs/prepare-*.md         교육 준비 안내 (개인·기관 업무용 노트북) · docs/it-request.md 전산 담당자 요청서
 ```

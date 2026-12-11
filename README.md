@@ -1,6 +1,6 @@
 # smp08
 
-**교육에 오셨나요?** 준비는 [개인 노트북](docs/prepare-personal.md) · [기관 업무용 노트북](docs/prepare-work-laptop.md) 안내를 따라 하고, `check.html`을 열어 준비가 됐는지 확인해요. 실습은 [실습 과제](practice/README.md)에 있어요. (AI 도구는 [AGENTS.md](AGENTS.md)를 먼저 읽고 일해요)
+**교육에 오셨나요?** 준비는 [개인 노트북](docs/prepare-personal.md) · [기관 업무용 노트북](docs/prepare-work-laptop.md) 안내를 따라 하고, `check.html`을 열어 준비가 됐는지 확인해요. 실습은 [실습 과제](practice/README.md)에 있어요. 강사는 `present.html`(발표 화면)을 띄워요. (AI 도구는 [AGENTS.md](AGENTS.md)를 먼저 읽고 일해요)
 
 **처음 오셨나요?** 우리 기관에 들여오는 방법은 [기관 도입 가이드](docs/setup-guide.md), 화면 쓰는 법은 [화면별 사용법](docs/user-guide.md)을 봐 주세요.
 

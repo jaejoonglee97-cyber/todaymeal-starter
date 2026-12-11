@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>발표 화면 · 오늘한끼</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  /* 발표 화면 배치 전용. 색·글꼴·모서리·그림자는 common.css 변수만 씁니다.
+     한 장은 1280×720 으로 만들고, 창 크기에 맞춰 통째로 늘리거나 줄여요. */
+  .t-label { font: 700 13px/18px var(--font-sans); }
+  .t-card  { font: 700 17px/24px var(--font-sans); }
+  .lead    { font: 400 17px/24px var(--font-sans); color: var(--ink-soft); }
+  .muted   { color: var(--ink-muted); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  h1, h2, h3, p, ol, ul, figure { margin: 0; }
+  svg.icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  html, body { height: 100%; }
+  body { background: var(--cream-100); overflow: hidden; }
+
+  /* 무대: 한 장 1280×720 을 창에 맞춰요 */
+  .viewer { position: fixed; top: 0; left: 0; right: 0; bottom: 64px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .stage { position: relative; flex: none; width: 1280px; height: 720px; transform: scale(var(--scale, 1)); transform-origin: center; }
+  .slide { position: absolute; inset: 0; display: flex; flex-direction: column; gap: var(--space-5);
+    padding: var(--space-7); overflow: hidden; background: var(--cream-50); }
+  .slide[hidden] { display: none; }
+  .slide .kicker { color: var(--ink-muted); }
+  .slide .page { position: absolute; right: var(--space-6); bottom: var(--space-5); color: var(--ink-muted); }
+  .slide .grow { flex: 1; min-height: 0; }
+  .slide:not(:has(.grow)) { justify-content: center; }   /* 사진 없는 장은 가운데로 */
+  .stack > .btn { align-self: flex-start; }
+
+  /* 표지·부 시작 */
+  .slide.cover { background: var(--yellow); justify-content: center; gap: var(--space-4); }
+  .slide.cover .kicker, .slide.cover .page { color: var(--ink); }
+  .slide.part { background: var(--cream-100); justify-content: center; }
+  .slide.part .part-no { font: 400 58px/64px var(--font-display); }
+
+  /* 묶음들 */
+  .cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-6); align-items: start; }
+  .cols.half { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stack { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+  .steps { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+  .step { display: flex; flex-direction: column; gap: var(--space-3); }
+  .step .no { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: var(--radius-pill); font: 700 24px/32px var(--font-sans); }
+  .tint-1 { background: var(--tint-orange); } .tint-2 { background: var(--tint-violet); } .tint-3 { background: var(--warn-bg); }
+  .tint-4 { background: var(--success-bg); } .tint-5 { background: var(--danger-bg); }
+  .list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding-left: var(--space-5); }
+  .list li { font: 700 24px/32px var(--font-sans); }
+  .list li .lead { display: block; margin-top: var(--space-1); }
+  .list.small li { font: 700 17px/24px var(--font-sans); }
+  .stat .num { font: 400 27px/32px var(--font-display); }
+  .band { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--line); }
+
+  /* 화면 사진 */
+  .shot { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+  .shot img { display: block; width: 100%; height: auto; border-radius: var(--radius-md); border: 1px solid var(--line); background: var(--surface); }
+  .shot.crop img { aspect-ratio: 16 / 9; object-fit: cover; object-position: top; }
+  .shot figcaption { color: var(--ink-muted); }
+
+  /* AI에게 할 말 */
+  .say { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--line); }
+  .say .say-text { font: 700 24px/32px var(--font-sans); white-space: pre-line; }
+  .say .btn { align-self: flex-start; }
+  .say.small .say-text { font: 700 17px/24px var(--font-sans); }
+
+  /* 발표 메모: 무대 밖에 보여요 (교육생 화면에는 안 보여요) */
+  .slide .notes { display: none; }
+  .memo { position: fixed; left: var(--space-4); right: var(--space-4); bottom: 72px; max-height: 40vh; overflow: auto; padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-card); }
+  .memo[hidden] { display: none; }
+
+  /* 아래 조작 띠 */
+  .controls { position: fixed; left: 0; right: 0; bottom: 0; height: 64px; display: flex; align-items: center; gap: var(--space-2);
+    padding: 0 var(--space-4); background: var(--cream-100); border-top: 1px solid var(--line); }
+  .controls .where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .controls .icon-btn { width: 44px; padding: 0; }
+  .controls .btn[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  .btn:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+
+  /* 목차 */
+  dialog.toc { width: min(880px, calc(100vw - 32px)); max-height: calc(100vh - 32px); border: 0; padding: var(--space-5);
+    border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-pop); color: var(--ink); }
+  dialog.toc::backdrop { background: color-mix(in srgb, var(--ink) 45%, transparent); }
+  .toc-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
+  .toc-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+  .toc-parts ol { margin: var(--space-2) 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-1); }
+  .toc-parts button { width: 100%; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--ink); font: 400 15px/22px var(--font-sans); text-align: left; cursor: pointer; }
+  .toc-parts button[aria-current="true"] { border-color: var(--ink); font-weight: 700; }
+  .toc-keys { margin-top: var(--space-4); }
+
+  /* 휴대폰처럼 좁은 화면: 장을 넘기지 않고 위에서 아래로 읽어요 */
+  body.read { overflow: auto; background: var(--cream-50); }
+  body.read .viewer { position: static; display: block; overflow: visible; }
+  body.read .stage { width: auto; height: auto; transform: none; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4); }
+  body.read .slide, body.read .slide[hidden] { position: relative; display: flex; inset: auto; padding: var(--space-5) var(--space-4);
+    border-radius: var(--radius-lg); border: 1px solid var(--line); overflow: visible; justify-content: flex-start; }
+  body.read .slide .page { position: static; align-self: flex-end; }
+  body.read .controls, body.read .memo { display: none; }
+  body.read .cols, body.read .cols.half, body.read .steps, body.read .toc-parts { grid-template-columns: 1fr; }
+  body.read .slide.part .part-no { font: 400 34px/40px var(--font-display); }
+  body.read .slide .display-xl { font: 400 34px/40px var(--font-display); }
+  body.read .say .say-text, body.read .list li { font: 700 17px/24px var(--font-sans); }
+  body.read .say .btn { align-self: stretch; min-height: 52px; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+</svg>
+
+<div class="viewer" id="viewer">
+<main class="stage" id="stage" aria-roledescription="발표">
+
+  <!-- ───────── 시작 전 ───────── -->
+  <section class="slide cover" data-part="시작 전" data-title="표지">
+    <p class="t-label">오늘한끼 스타터 · 노인복지관 무료급식 업무 화면</p>
+    <h1 class="display-xl" data-talk="title"></h1>
+    <p class="title">코딩을 몰라도, AI에게 말로 부탁해서 우리 기관 화면을 고쳐요</p>
+    <p class="lead" style="color:var(--ink)" data-talk-line><span data-talk="date"></span><span data-talk="place"></span><span data-talk="teacher"></span></p>
+    <aside class="notes">시작 10분 전부터 이 장을 띄워 둬요. 도착한 분은 노트북을 켜고 check.html 을 열어 달라고 말해요.</aside>
+  </section>
+
+  <section class="slide" data-part="시작 전" data-title="오늘 순서">
+    <h2 class="display-l">오늘은 이렇게 해요</h2>
+    <ol class="steps" style="--n:4">
+      <li class="card step"><span class="no tint-1">0</span><h3 class="title">시작 전</h3><p class="lead">이 컴퓨터에서 실습할 수 있는지 확인해요</p><p class="t-label muted" data-time="before"></p></li>
+      <li class="card step"><span class="no tint-2">1</span><h3 class="title">1부 체험</h3><p class="lead">예시 기관으로 하루 업무를 따라 해요</p><p class="t-label muted" data-time="part1"></p></li>
+      <li class="card step"><span class="no tint-3">2</span><h3 class="title">2부 AI와 함께 고치기</h3><p class="lead">AI에게 말로 부탁해서 과제 4개를 해요</p><p class="t-label muted" data-time="part2"></p></li>
+      <li class="card step"><span class="no tint-4">3</span><h3 class="title">3부 가져가기</h3><p class="lead">고친 것을 기관으로 가져가 이어 해요</p><p class="t-label muted" data-time="part3"></p></li>
+    </ol>
+    <p class="band lead">발표 화면은 이 순서대로 넘어가요. 내 컴퓨터에서도 <b>present.html</b> 을 열면 같은 화면을 볼 수 있어요.</p>
+  </section>
+
+  <section class="slide" data-part="시작 전" data-title="준비 확인">
+    <h2 class="display-l">먼저 준비 확인을 해요</h2>
+    <div class="cols grow">
+      <div class="stack">
+        <ol class="list">
+          <li>스타터 폴더의 <b>check.html</b> 을 두 번 눌러 열어요</li>
+          <li>AI 도구에서 스타터 폴더를 열고 이렇게 적어요
+            <div class="say small" style="margin-top:var(--space-2)"><p class="say-text">준비 확인 해 줘</p></div></li>
+          <li>check.html 에서 <b>F5</b> → 초록 카드가 나오면 끝이에요</li>
+        </ol>
+        <p class="band lead">빨간 「안 됨」 줄이 있으면 <b>손을 들어요.</b> 조교가 가요.</p>
+      </div>
+      <figure class="shot"><img src="present/img/check.jpg" alt="준비 확인 화면: 초록 카드에 「이 컴퓨터에서 실습할 수 있어요」"><figcaption class="t-label">이렇게 보이면 준비 끝이에요</figcaption></figure>
+    </div>
+    <aside class="notes">「스타터 파일 안 됨」은 대부분 zip 안에서 바로 연 경우예요. 압축 풀기부터 도와요. AI 연결이 안 되는 분은 1부를 하면서 조교가 따로 봐요.</aside>
+  </section>
+
+  <section class="slide" data-part="시작 전" data-title="오늘의 약속">
+    <h2 class="display-l">오늘의 약속 세 가지</h2>
+    <ol class="steps" style="--n:3">
+      <li class="card step"><span class="no tint-5">1</span><h3 class="title">실제 이용자 자료는 넣지 않아요</h3>
+        <p class="lead">예시 기관 자료로만 연습해요. AI 도구는 열어 둔 폴더의 파일을 회사 서버로 보내서 처리해요.</p></li>
+      <li class="card step"><span class="no tint-1">2</span><h3 class="title">언제든 되돌릴 수 있어요</h3>
+        <p class="lead">화면에 넣은 기록은 「체험 처음으로 되돌리기」, AI가 고친 코드는 「방금 고친 거 되돌려 줘」.</p></li>
+      <li class="card step"><span class="no tint-4">3</span><h3 class="title">결과 화면으로 확인해요</h3>
+        <p class="lead">AI는 사람마다 조금씩 다르게 고쳐요. 과정이 달라도 <b>성공 화면과 같으면 성공</b>이에요.</p></li>
+    </ol>
+  </section>
+
+  <!-- ───────── 1부 체험 ───────── -->
+  <section class="slide part" data-part="1부 체험" data-title="1부 시작">
+    <p class="part-no">1부</p>
+    <h2 class="display-l">예시 기관의 하루를 따라 해요</h2>
+    <p class="title">이용자 관리 → 출석 체크 → 안부확인 → 식수 집계</p>
+    <p class="lead">모두 같은 날짜(2026년 10월 13일 화요일), 같은 자료라서 옆 사람과 화면이 같아요. <span data-time="part1"></span></p>
+  </section>
+
+  <section class="slide" data-part="1부 체험" data-title="오늘한끼는">
+    <h2 class="display-l">오늘한끼는 무료급식 업무 화면 모음이에요</h2>
+    <ul class="steps" style="--n:5">
+      <li class="card step"><span class="no tint-1">이</span><h3 class="t-card">이용자</h3><p class="lead">등록·선정절차·명부·정원</p></li>
+      <li class="card step"><span class="no tint-2">출</span><h3 class="t-card">출석·식수</h3><p class="lead">출석 체크·수령부·안부확인·식수 집계</p></li>
+      <li class="card step"><span class="no tint-3">식</span><h3 class="t-card">식단·일지</h3><p class="lead">식단·조리계획서·운영일지·인쇄</p></li>
+      <li class="card step"><span class="no tint-4">위</span><h3 class="t-card">검수·위생</h3><p class="lead">입고 검수·위생 점검·보존식·보건증</p></li>
+      <li class="card step"><span class="no tint-5">예</span><h3 class="t-card">예산·보고</h3><p class="lead">지출 장부·정산서</p></li>
+    </ul>
+    <p class="band lead"><b>설치가 필요 없어요.</b> 파일을 두 번 눌러 브라우저로 열어요. 기록은 이 브라우저에만 저장돼요.</p>
+  </section>
+
+  <section class="slide" data-part="1부 체험" data-title="예시 기관">
+    <h2 class="display-l">예시 기관 「한끼노인복지관」</h2>
+    <ul class="steps" style="--n:3">
+      <li class="card step stat"><h3 class="t-card">경로식당</h3><p class="num">76명</p><p class="lead">정원 80명 · 월~금 식당에서</p></li>
+      <li class="card step stat"><h3 class="t-card">도시락</h3><p class="num">18명</p><p class="lead">정원 20명 · 월~금 배달</p></li>
+      <li class="card step stat"><h3 class="t-card">밑반찬</h3><p class="num">24명</p><p class="lead">정원 25명 · 수요일 배달</p></li>
+    </ul>
+    <ul class="list">
+      <li>체험 날짜는 <b>2026년 10월 13일(화)</b> 로 정해져 있어요</li>
+      <li>실제 기관이 아니에요<span class="lead">가상의 이용자 130명이고, 이름은 「이○○」처럼 가려져 있어요.</span></li>
+    </ul>
+  </section>
+
+  <section class="slide" data-part="1부 체험" data-title="① 이용자 관리">
+    <h2 class="display-l">① 이용자 관리</h2>
+    <div class="cols grow">
+      <div class="stack">
+        <ol class="list">
+          <li>위 메뉴 <b>「이용자」</b> 를 눌러요</li>
+          <li>「현황」에서 사업별 <b>정원 대비 이용자</b>를 봐요</li>
+          <li>「선정절차」에서 신청부터 선정까지 단계를 봐요</li>
+        </ol>
+        <a class="btn btn-line" href="users.html" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-open"/></svg>이용자 관리 열기</a>
+      </div>
+      <figure class="shot crop"><img src="present/img/users.jpg" alt="이용자 관리 화면"></figure>
+    </div>
+  </section>
+
+  <section class="slide" data-part="1부 체험" data-title="② 출석 체크">
+    <h2 class="display-l">② 출석 체크</h2>
+    <div class="cols grow">
+      <div class="stack">
+        <ol class="list">
+          <li><b>「출석·식수」</b> → 경로식당</li>
+          <li>한 분은 「출석」, 한 분은 「결석」을 눌러요</li>
+          <li>결석 사유가 「미확인」이면 <b>「안부확인 필요」</b> 가 붙어요</li>
+          <li>다 했으면 「식수 확정하기」</li>
+        </ol>
+        <a class="btn btn-line" href="attendance.html" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-open"/></svg>출석·식수 열기</a>
+      </div>
+      <figure class="shot crop"><img src="present/img/attendance.jpg" alt="출석 체크 화면"></figure>
+    </div>
+  </section>
+
+  <section class="slide" data-part="1부 체험" data-title="③ 안부확인·상담">
+    <h2 class="display-l">③ 안부확인·상담</h2>
+    <div class="cols grow">
+      <div class="stack">
+        <ol class="list">
+          <li><b>「안부확인·상담」</b> 탭을 눌러요</li>
+          <li>「오늘 확인할 분」에서 전화·방문할 분을 봐요</li>
+          <li>한 분의 <b>「기록 +」</b> 로 통화 내용을 남겨요</li>
+        </ol>
+        <a class="btn btn-line" href="welfare-check.html" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-open"/></svg>안부확인·상담 열기</a>
+      </div>
+      <figure class="shot crop"><img src="present/img/welfare-check.jpg" alt="안부확인·상담 화면"></figure>
+    </div>
+    <aside class="notes">방금 출석 체크에서 「미확인」 결석으로 넣은 분이 여기 목록에 올라오는지 같이 봐요.</aside>
+  </section>
+
+  <section class="slide" data-part="1부 체험" data-title="④ 식수 집계">
+    <h2 class="display-l">④ 식수 집계</h2>
+    <div class="cols grow">
+      <div class="stack">
+        <ol class="list">
+          <li><b>「식수 집계」</b> 탭을 눌러요</li>
+          <li>「계획 달성률」과 「날짜별 식수」를 봐요</li>
+          <li>「결석·미수령 사유」에서 오늘 넣은 사유를 찾아봐요</li>
+        </ol>
+        <a class="btn btn-line" href="meal-count.html" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-open"/></svg>식수 집계 열기</a>
+      </div>
+      <figure class="shot crop"><img src="present/img/meal-count.jpg" alt="식수 집계 화면"></figure>
+    </div>
+  </section>
+
+  <section class="slide" data-part="1부 체험" data-title="되돌리기 ①">
+    <h2 class="display-l">되돌리기 ① 기록을 처음으로</h2>
+    <figure class="shot"><img src="present/img/mode-band.png" alt="화면 맨 위 노란 띠: 체험 중 · 체험 처음으로 되돌리기 버튼"></figure>
+    <ul class="list">
+      <li>화면 맨 위 노란 띠의 <b>「체험 처음으로 되돌리기」</b><span class="lead">이 브라우저에 넣은 출석·메모·설정이 모두 처음으로 돌아가요. 코드는 그대로예요.</span></li>
+      <li>지금 눌러 봐요<span class="lead">출석 체크 화면이 처음 모습으로 돌아가면 돼요. 2부에서도 기관 설정 파일을 고친 뒤 눌러요.</span></li>
+    </ul>
+  </section>
+
+  <!-- ───────── 2부 AI와 함께 고치기 ───────── -->
+  <section class="slide part" data-part="2부 AI와 고치기" data-title="2부 시작">
+    <p class="part-no">2부</p>
+    <h2 class="display-l">AI에게 말로 부탁해서 우리 기관에 맞게 고쳐요</h2>
+    <ol class="steps" style="--n:4">
+      <li class="card step"><span class="no tint-1">1</span><h3 class="t-card">기관 이름 바꾸기</h3><p class="lead">10분</p></li>
+      <li class="card step"><span class="no tint-2">2</span><h3 class="t-card">정원과 배달 요일 바꾸기</h3><p class="lead">15분</p></li>
+      <li class="card step"><span class="no tint-3">3</span><h3 class="t-card">위생 점검 항목 넣기</h3><p class="lead">10분</p></li>
+      <li class="card step"><span class="no tint-4">4</span><h3 class="t-card">「보호자 없음」 표시 붙이기</h3><p class="lead">20분</p></li>
+    </ol>
+    <p class="lead">과제 카드는 스타터 폴더의 <b>practice/README.md</b> 에도 그대로 있어요.</p>
+  </section>
+
+  <section class="slide" data-part="2부 AI와 고치기" data-title="AI 도구가 하는 일">
+    <h2 class="display-l">AI와 일하는 순서</h2>
+    <ol class="steps" style="--n:3">
+      <li class="card step"><span class="no tint-1">1</span><h3 class="title">내가 말로 부탁해요</h3><p class="lead">과제 카드의 부탁 문장을 AI 창에 붙여 넣어요.</p></li>
+      <li class="card step"><span class="no tint-2">2</span><h3 class="title">AI가 파일을 고쳐요</h3><p class="lead">고치기 전에 무엇을 바꿀지 먼저 말해요. 읽어 보고 「응, 그렇게 해 줘」.</p></li>
+      <li class="card step"><span class="no tint-4">3</span><h3 class="title">내가 화면에서 확인해요</h3><p class="lead">AI가 알려 준 화면에서 <b>F5</b>. 성공 화면 사진과 같은지 봐요.</p></li>
+    </ol>
+    <p class="band lead">AI는 스타터 폴더의 <b>AGENTS.md</b> 를 먼저 읽어요. 쉬운 말로 설명하고, 부탁 하나마다 되돌릴 수 있게 저장하라고 적혀 있어요.</p>
+  </section>
+
+  <section class="slide" data-part="2부 AI와 고치기" data-title="부탁하는 요령">
+    <h2 class="display-l">이렇게 말하면 돼요</h2>
+    <div class="cols half">
+      <ul class="list">
+        <li>AI가 「괜찮을까요?」 하고 물으면<span class="lead">읽어 보고 「응, 그렇게 해 줘」</span></li>
+        <li>말이 어려우면<span class="lead">「더 쉽게 설명해 줘」</span></li>
+        <li>화면이 하얗게 나오면<span class="lead">「화면이 안 나와. 방금 고친 거 확인해 줘」</span></li>
+      </ul>
+      <div class="card stack">
+        <h3 class="title">되돌리기 ② 코드를 처음으로</h3>
+        <div class="say"><p class="say-text">방금 고친 거 되돌려 줘</p></div>
+        <p class="lead">AI가 고친 것이 마음에 안 들면 이렇게 말해요. 화면 기록은 그대로고 <b>코드만</b> 돌아가요.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-part="2부 AI와 고치기" data-title="과제 1 · 기관 이름">
+    <p class="t-label muted">과제 1 · 10분</p>
+    <h2 class="display-l">기관 이름 바꾸기</h2>
+    <div class="cols grow">
+      <div class="stack">
+        <div class="say"><p class="t-label muted">AI에게 이렇게 부탁해요</p>
+          <p class="say-text">우리 기관 이름을 「우리동네노인복지관」으로, 지역을 「한강구」로 바꿔 줘.</p>
+          <button type="button" class="btn btn-line copy"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>부탁 문장 복사하기</button></div>
+        <ol class="list small">
+          <li>「체험 처음으로 되돌리기」를 눌러요</li>
+          <li>「이용자」 화면 → 「이용자 관리」 위 작은 글씨를 봐요</li>
+        </ol>
+      </div>
+      <figure class="shot"><img src="practice/img/1-org-name.png" alt="과제 1 성공 화면: 우리동네노인복지관 · 한강구"><figcaption class="t-label">성공하면 이렇게 보여요 · 알게 된 것: 기관마다 다른 값은 orgs/default.js 한 파일에 있어요</figcaption></figure>
+    </div>
+    <aside class="notes">오른쪽 위 「노인종합복지관」은 기관 종류라서 그대로예요. 이름이 그대로인 분은 대부분 되돌리기를 안 누른 경우예요.</aside>
+  </section>
+
+  <section class="slide" data-part="2부 AI와 고치기" data-title="과제 2 · 정원과 요일">
+    <p class="t-label muted">과제 2 · 15분</p>
+    <h2 class="display-l">정원과 배달 요일 바꾸기</h2>
+    <div class="cols grow">
+      <div class="stack">
+        <div class="say"><p class="t-label muted">AI에게 이렇게 부탁해요</p>
+          <p class="say-text">도시락 정원을 25명으로 늘리고, 밑반찬 배달 요일을 수요일에서 목요일로 바꿔 줘.</p>
+          <button type="button" class="btn btn-line copy"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>부탁 문장 복사하기</button></div>
+        <ol class="list small">
+          <li>「체험 처음으로 되돌리기」 → 「이용자」 도시락 정원 25명</li>
+          <li>「출석·식수」 → 밑반찬 → 날짜 옆 › 한 번 → 10월 15일(목)</li>
+        </ol>
+      </div>
+      <div class="stack">
+        <figure class="shot"><img src="practice/img/2-capacity.png" alt="과제 2 성공 화면 1: 도시락 18명 / 정원 25명"></figure>
+        <figure class="shot"><img src="practice/img/2-sidedish-day.png" alt="과제 2 성공 화면 2: 밑반찬 10월 15일 배달하는 날이에요"><figcaption class="t-label">요일은 월=0, 화=1, 수=2, 목=3 으로 적어요</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-part="2부 AI와 고치기" data-title="과제 3 · 위생 점검 항목">
+    <p class="t-label muted">과제 3 · 10분</p>
+    <h2 class="display-l">위생 점검 항목 넣기</h2>
+    <div class="cols grow">
+      <div class="stack">
+        <div class="say"><p class="t-label muted">AI에게 이렇게 부탁해요</p>
+          <p class="say-text">위생 점검표의 「5. 시설관리」 맨 아래에 「비상구·통로에 물건을 쌓아 두지 않았는지」 항목을 넣어 줘.
+어느 컴퓨터에서 열어도 처음부터 보이게 기본 항목으로 넣어 줘.</p>
+          <button type="button" class="btn btn-line copy"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>부탁 문장 복사하기</button></div>
+        <ol class="list small">
+          <li>「검수·위생」 → 「위생관리점검표」 → 5. 시설관리</li>
+        </ol>
+      </div>
+      <figure class="shot"><img src="practice/img/3-hygiene-item.png" alt="과제 3 성공 화면: 5. 시설관리 맨 아래 비상구·통로 항목"><figcaption class="t-label">알게 된 것: 화면 설정은 이 컴퓨터만, 코드는 모든 컴퓨터에 들어가요</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="slide" data-part="2부 AI와 고치기" data-title="과제 4 · 보호자 없음 표시">
+    <p class="t-label muted">과제 4 · 20분</p>
+    <h2 class="display-l">출석부에 「보호자 없음」 표시 붙이기</h2>
+    <div class="cols grow">
+      <div class="stack">
+        <div class="say"><p class="t-label muted">AI에게 이렇게 부탁해요</p>
+          <p class="say-text">출석 체크 화면에서 보호자 연락처가 없는 분 이름 옆에 「보호자 없음」 표시를 붙여 줘.
+지금 있는 「신규」 표시와 같은 모양으로 해 줘.</p>
+          <button type="button" class="btn btn-line copy"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>부탁 문장 복사하기</button></div>
+        <ol class="list small">
+          <li>「출석·식수」 → 경로식당 명단에서 이름 옆을 봐요</li>
+        </ol>
+      </div>
+      <figure class="shot"><img src="practice/img/4-no-guardian.png" alt="과제 4 성공 화면: 이름 옆에 보호자 없음 표시"><figcaption class="t-label">알게 된 것: 있는 모양을 따라 하라고 말하면 디자인이 흐트러지지 않아요</figcaption></figure>
+    </div>
+    <aside class="notes">결석하면 연락할 곳이 없는 분을 출석 체크 때 바로 알자는 과제예요. 화면 코드를 고치는 첫 과제라 막히는 분이 많아요. 15분쯤 지나면 완료본을 안내해요.</aside>
+  </section>
+
+  <section class="slide" data-part="2부 AI와 고치기" data-title="막히면">
+    <h2 class="display-l">막히면 이렇게 해요</h2>
+    <ol class="steps" style="--n:3">
+      <li class="card step"><span class="no tint-3">1</span><h3 class="title">완료본으로 바꾸기</h3>
+        <div class="say small"><p class="say-text">과제 2 완료본으로 바꿔 줘</p></div>
+        <p class="lead">앞 과제까지 다 된 파일로 바꿔요. 그다음 「체험 처음으로 되돌리기」.</p></li>
+      <li class="card step"><span class="no tint-1">2</span><h3 class="title">한 번 되돌리기</h3>
+        <div class="say small"><p class="say-text">방금 고친 거 되돌려 줘</p></div>
+        <p class="lead">고치기 전으로 돌아가서 다시 부탁해요.</p></li>
+      <li class="card step"><span class="no tint-2">3</span><h3 class="title">손 들기</h3>
+        <p class="lead">조교가 가요. 옆 사람 화면과 비교해 봐도 좋아요.</p></li>
+    </ol>
+    <p class="band lead">완료본을 넣으면 기관 이름은 「우리동네노인복지관」이 돼요. 수업이 끝나도 과제는 다시 해 볼 수 있어요.</p>
+  </section>
+
+  <section class="slide" data-part="2부 AI와 고치기" data-title="더 해 보기">
+    <h2 class="display-l">시간이 남으면 더 해 봐요</h2>
+    <p class="lead">정답도 완료본도 없어요. 내 기관에 맞게 자유롭게 부탁해요.</p>
+    <div class="cols half">
+      <div class="say small"><p class="say-text">경로식당 1식 단가를 우리 기관 금액으로 바꿔 줘</p></div>
+      <div class="say small"><p class="say-text">결석 사유에 「가족 방문」을 넣어 줘</p></div>
+      <div class="say small"><p class="say-text">출석 체크 화면에서 90세 이상인 분께 「90세 이상」 표시를 붙여 줘</p></div>
+      <div class="say small"><p class="say-text">우리 기관에서 바꿀 만한 곳을 파일 지도(docs/file-map.md)에서 골라서 설명해 줘</p></div>
+    </div>
+    <p class="band lead">실제 이용자 이름·연락처·엑셀 명단은 넣지 않아요. 연습은 예시 자료로만 해요.</p>
+  </section>
+
+  <!-- ───────── 3부 가져가기 ───────── -->
+  <section class="slide part" data-part="3부 가져가기" data-title="3부 시작">
+    <p class="part-no">3부</p>
+    <h2 class="display-l">내 컴퓨터에 남은 것을 기관으로 가져가요</h2>
+    <p class="title">고친 것은 모두 내 스타터 폴더에 있어요</p>
+    <p class="lead"><span data-time="part3"></span></p>
+  </section>
+
+  <section class="slide" data-part="3부 가져가기" data-title="가져가는 법">
+    <h2 class="display-l">폴더째 가져가요</h2>
+    <ol class="steps" style="--n:3">
+      <li class="card step"><span class="no tint-1">1</span><h3 class="title">폴더 복사</h3><p class="lead">스타터 폴더를 통째로 USB나 기관 공유 폴더에 복사해요. 숨은 <b>.git</b> 폴더도 같이 가야 되돌리기 기록이 따라가요.</p></li>
+      <li class="card step"><span class="no tint-2">2</span><h3 class="title">zip으로 묶기</h3><p class="lead">폴더를 오른쪽 클릭 → 압축해서 메일·메신저로 옮겨요.</p></li>
+      <li class="card step"><span class="no tint-4">3</span><h3 class="title">GitHub에 올리기 (선택)</h3><p class="lead">AI에게 「GitHub에 올리는 법 알려 줘」라고 해요. 기관에서 다시 받기 쉬워요.</p></li>
+    </ol>
+    <p class="band lead">출석 같은 체험 기록은 폴더가 아니라 <b>이 브라우저</b>에 있어서 따라가지 않아요. 예시 자료라 괜찮아요.</p>
+    <aside class="notes">스타터 주소: <span data-talk="repoUrl"></span></aside>
+  </section>
+
+  <section class="slide" data-part="3부 가져가기" data-title="기관에서 이어 하기">
+    <h2 class="display-l">기관에서 이렇게 이어 해요</h2>
+    <ol class="steps" style="--n:3">
+      <li class="card step"><span class="no tint-1">1</span><h3 class="title">코드 없이</h3><p class="lead">「기관 설정」 화면에서 기관 정보·사업·재원을 바꿔요.</p></li>
+      <li class="card step"><span class="no tint-2">2</span><h3 class="title">AI와 함께</h3><p class="lead"><b>docs/file-map.md</b>(파일 지도)에서 바꿀 곳을 골라 하나씩 부탁해요.</p></li>
+      <li class="card step"><span class="no tint-5">3</span><h3 class="title">실제 자료는 천천히</h3><p class="lead">실제 이용자 자료로 쓰기 전에 도입 가이드의 「실제 이용자 자료를 넣기 전에 꼭」을 읽어요.</p></li>
+    </ol>
+    <p class="band lead">기관 DB 연결과 직원 로그인은 다음 판(1.1)에서 안내해요. 지금은 이 브라우저에만 저장해요.</p>
+  </section>
+
+  <section class="slide" data-part="3부 가져가기" data-title="마무리">
+    <h2 class="display-l">오늘 쓴 자료</h2>
+    <div class="cols half grow">
+      <ul class="list">
+        <li>실습 과제<span class="lead">practice/README.md</span></li>
+        <li>파일 지도<span class="lead">docs/file-map.md — 하고 싶은 일 → 고칠 곳</span></li>
+        <li>도입 가이드<span class="lead">docs/setup-guide.md — 기관에 들여오는 순서</span></li>
+        <li>이 발표 화면<span class="lead">present.html — 내 컴퓨터에서도 열려요</span></li>
+      </ul>
+      <div class="card stack">
+        <h3 class="display-m">수고하셨어요</h3>
+        <p class="lead">궁금한 것은 지금 물어봐 주세요. 집에 가서 막히면 AI에게 「이 폴더가 뭐 하는 건지 설명해 줘」라고 물어봐도 돼요.</p>
+        <p class="t-label muted" data-talk-line><span data-talk="teacher"></span></p>
+      </div>
+    </div>
+  </section>
+
+</main>
+</div>
+
+<div class="memo" id="memo" hidden aria-live="polite"></div>
+
+<nav class="controls" aria-label="발표 넘기기">
+  <button type="button" class="btn btn-line icon-only icon-btn" id="prev" aria-label="이전 장"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
+  <button type="button" class="btn btn-dark icon-only icon-btn" id="next" aria-label="다음 장"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+  <p class="t-label where" id="where" aria-live="polite"></p>
+  <button type="button" class="btn btn-line" id="tocBtn"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg>목차</button>
+  <button type="button" class="btn btn-line" id="memoBtn" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-note"/></svg>메모</button>
+  <button type="button" class="btn btn-line" id="fullBtn"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>전체 화면</button>
+</nav>
+
+<dialog class="toc" id="toc" aria-labelledby="tocTitle">
+  <div class="toc-head"><h2 class="title" id="tocTitle">목차</h2><button type="button" class="btn btn-line" id="tocClose">닫기</button></div>
+  <div class="toc-parts" id="tocParts"></div>
+  <p class="t-label muted toc-keys">키보드: ← → 넘기기 · Home 처음 · End 끝 · O 목차 · N 메모 · F 전체 화면</p>
+</dialog>
+
+<script>
+(function () {
+  'use strict';
+
+  // ───── 교육마다 바뀌는 값: 강사가 여기만 고쳐요 ─────
+  var TALK = {
+    title: 'AI와 함께 고치는 무료급식 업무 화면',
+    date: '',       // 예) '2027년 1월 20일 (수)'
+    place: '',      // 예) '○○구 노인복지관 교육장'
+    teacher: '',    // 예) '강사 홍○○'
+    repoUrl: '',    // 스타터를 내려받는 GitHub 주소
+    times: { before: 20, part1: 40, part2: 60, part3: 20 }   // 분
+  };
+
+  var stage = document.getElementById('stage');
+  var slides = Array.prototype.slice.call(stage.querySelectorAll('.slide'));
+  var cur = 0;
+  var readMode = window.matchMedia('(max-width: 760px)');
+
+  /* 교육마다 바뀌는 값 넣기 */
+  Array.prototype.forEach.call(document.querySelectorAll('[data-talk]'), function (el) {
+    var v = TALK[el.getAttribute('data-talk')] || '';
+    if (el.getAttribute('data-talk') !== 'title' && v && el.previousElementSibling && el.previousElementSibling.textContent) v = ' · ' + v;
+    el.textContent = v;
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-talk-line]'), function (el) { if (!el.textContent.trim()) el.hidden = true; });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-time]'), function (el) {
+    var m = TALK.times[el.getAttribute('data-time')];
+    el.textContent = m ? m + '분' : '';
+  });
+
+  /* 장마다 부 이름과 쪽 번호 */
+  slides.forEach(function (s, i) {
+    if (!s.classList.contains('cover') && !s.classList.contains('part')) {
+      var k = document.createElement('p');
+      k.className = 't-label kicker';
+      k.textContent = s.getAttribute('data-part');
+      s.insertBefore(k, s.firstChild);
+    }
+    var pg = document.createElement('p');
+    pg.className = 't-label page';
+    pg.textContent = (i + 1) + ' / ' + slides.length;
+    s.appendChild(pg);
+    s.setAttribute('aria-label', (i + 1) + '장 · ' + s.getAttribute('data-title'));
+  });
+
+  /* 넘기기 */
+  function show(i, fromHash) {
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach(function (s, j) { s.hidden = j !== cur; });
+    var s = slides[cur];
+    document.getElementById('where').textContent = s.getAttribute('data-part') + ' · ' + s.getAttribute('data-title') + ' · ' + (cur + 1) + ' / ' + slides.length;
+    document.getElementById('prev').disabled = cur === 0;
+    document.getElementById('next').disabled = cur === slides.length - 1;
+    var note = s.querySelector('.notes');
+    document.getElementById('memo').textContent = note ? note.textContent : '이 장은 메모가 없어요.';
+    if (!fromHash) history.replaceState(null, '', '#' + (cur + 1));
+  }
+  function fromHash() { var n = parseInt(location.hash.slice(1), 10); return n > 0 ? n - 1 : 0; }
+
+  /* 창에 맞추기 */
+  function fit() {
+    var read = readMode.matches;
+    document.body.classList.toggle('read', read);
+    if (read) { slides.forEach(function (s) { s.hidden = false; }); return; }
+    var v = document.getElementById('viewer');
+    var scale = Math.min(v.clientWidth / 1280, v.clientHeight / 720);
+    stage.style.setProperty('--scale', String(scale));
+    show(cur, true);
+  }
+
+  document.getElementById('prev').addEventListener('click', function () { show(cur - 1); });
+  document.getElementById('next').addEventListener('click', function () { show(cur + 1); });
+
+  /* 목차 */
+  var toc = document.getElementById('toc');
+  function openToc() {
+    var parts = [], byPart = {};
+    slides.forEach(function (s, i) {
+      var p = s.getAttribute('data-part');
+      if (!byPart[p]) { byPart[p] = []; parts.push(p); }
+      byPart[p].push('<li><button type="button" data-go="' + i + '"' + (i === cur ? ' aria-current="true"' : '') + '>' + (i + 1) + '. ' + s.getAttribute('data-title') + '</button></li>');
+    });
+    document.getElementById('tocParts').innerHTML = parts.map(function (p) {
+      return '<section><h3 class="t-card">' + p + '</h3><ol>' + byPart[p].join('') + '</ol></section>';
+    }).join('');
+    toc.showModal();
+    var here = toc.querySelector('[aria-current="true"]');
+    if (here) here.focus();
+  }
+  document.getElementById('tocBtn').addEventListener('click', openToc);
+  document.getElementById('tocClose').addEventListener('click', function () { toc.close(); });
+  toc.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-go]');
+    if (b) { show(+b.getAttribute('data-go')); toc.close(); }
+    else if (e.target === toc) toc.close();
+  });
+
+  /* 메모·전체 화면 */
+  var memoBtn = document.getElementById('memoBtn');
+  function toggleMemo() {
+    var on = memoBtn.getAttribute('aria-pressed') !== 'true';
+    memoBtn.setAttribute('aria-pressed', String(on));
+    document.getElementById('memo').hidden = !on;
+  }
+  memoBtn.addEventListener('click', toggleMemo);
+  function toggleFull() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+  }
+  document.getElementById('fullBtn').addEventListener('click', toggleFull);
+
+  /* 부탁 문장 복사 */
+  stage.addEventListener('click', function (e) {
+    var b = e.target.closest('.copy');
+    if (!b) return;
+    var text = b.parentNode.querySelector('.say-text').textContent;
+    var where = document.getElementById('where');
+    function done(msg) { where.textContent = msg; }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { done('부탁 문장을 복사했어요. AI 창에 붙여 넣어요.'); }, select);
+    } else select();
+    function select() {
+      var r = document.createRange();
+      r.selectNodeContents(b.parentNode.querySelector('.say-text'));
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      done('글자를 골라 뒀어요. Ctrl+C(맥은 ⌘C)로 복사해요.');
+    }
+  });
+
+  /* 키보드 */
+  document.addEventListener('keydown', function (e) {
+    if (readMode.matches || toc.open || e.altKey || e.ctrlKey || e.metaKey) return;
+    var k = e.key;
+    if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown' || k === ' ') { e.preventDefault(); show(cur + 1); }
+    else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp') { e.preventDefault(); show(cur - 1); }
+    else if (k === 'Home') { e.preventDefault(); show(0); }
+    else if (k === 'End') { e.preventDefault(); show(slides.length - 1); }
+    else if (k === 'o' || k === 'O' || k === 'ㅐ') { e.preventDefault(); openToc(); }
+    else if (k === 'n' || k === 'N' || k === 'ㅜ') { e.preventDefault(); toggleMemo(); }
+    else if (k === 'f' || k === 'F' || k === 'ㄹ') { e.preventDefault(); toggleFull(); }
+  });
+
+  window.addEventListener('hashchange', function () { show(fromHash(), true); });
+  window.addEventListener('resize', fit);
+  if (readMode.addEventListener) readMode.addEventListener('change', fit);
+  cur = fromHash();
+  fit();
+})();
+</script>
+</body>
+</html>

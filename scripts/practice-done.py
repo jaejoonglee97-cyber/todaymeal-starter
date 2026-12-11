@@ -8,6 +8,7 @@
 - 화면 코드(orgs/default.js, hygiene.js, attendance.html 등)를 고친 뒤에는 꼭 다시 돌려요.
 """
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -59,5 +60,17 @@ def build():
         print(f'practice/done/{n}/', ', '.join(sorted(files)))
 
 
+def check_present():
+    """과제 카드(practice/README.md)의 부탁 문장이 발표 화면(present.html)에도 똑같이 있는지 봐요."""
+    readme = (ROOT / 'practice' / 'README.md').read_text(encoding='utf-8')
+    present = (ROOT / 'present.html').read_text(encoding='utf-8')
+    prompts = re.findall(r'\*\*AI에게 이렇게 부탁해요\*\*\s*```\n(.*?)```', readme, re.S)
+    missing = [line for p in prompts for line in p.strip().splitlines() if line.strip() and line.strip() not in present]
+    if missing:
+        sys.exit('present.html 에 없는 부탁 문장이 있어요. 두 곳을 같이 고쳐요:\n  ' + '\n  '.join(missing))
+    print(f'부탁 문장 {len(prompts)}개가 present.html 과 같아요')
+
+
 if __name__ == '__main__':
     build()
+    check_present()
