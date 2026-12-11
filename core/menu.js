@@ -5,7 +5,7 @@
  * - 지금 화면이 속한 메뉴에 aria-current="page"(밑줄)를 붙여요.
  * - 보이는 위쪽 메뉴가 없는 화면(로그인 전 등)에는 같은 디자인의 얇은 메뉴 띠를 넣어요.
  *
- * - 체험·우리 기관 시험 중이면 화면 맨 위에 모드 띠(「체험 처음으로 되돌리기」 버튼)를 넣어요.
+ * - 체험·우리 기관 시험 중이면 화면 맨 위에 모드 띠(「우리 기관으로 시작하기」·「체험 처음으로 되돌리기」 버튼)를 넣어요.
  *   core/todaymeal.js 를 불러온 화면에서만 보여요.
  *
  * 쓰는 법: HTML 맨 아래(</ body> 바로 위)에 script 태그 한 줄로 core/menu.js 를 불러요.
@@ -97,9 +97,9 @@
       ".ohk-mode-text strong{color:var(--warn-fg);font-weight:700}" +
       ".ohk-mode[data-mode=trial] .ohk-mode-text strong{color:var(--ink)}" +
       ".ohk-mode-done{font-weight:700}" +
-      ".ohk-mode-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 var(--space-4);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font:700 15px/1 var(--font-sans);cursor:pointer}" +
+      ".ohk-mode-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;text-decoration:none;padding:0 var(--space-4);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font:700 15px/1 var(--font-sans);cursor:pointer}" +
       ".ohk-mode-btn:focus-visible{outline:3px solid var(--ink);outline-offset:2px}" +
-      "@media (max-width:560px){.ohk-mode-in{padding:var(--space-2) var(--space-4)}.ohk-mode-more{display:none}.ohk-mode-btn{width:100%}}" +
+      "@media (max-width:560px){.ohk-mode-in{padding:var(--space-2) var(--space-4)}.ohk-mode-text{flex-basis:100%}.ohk-mode-more{display:none}.ohk-mode-btn{flex:1 1 0;min-width:0;padding:var(--space-1) var(--space-2);line-height:20px;text-align:center}}" +
       "@media print{.ohk-portal,.ohk-mode{display:none}}";
     document.head.appendChild(st);
   }
@@ -124,7 +124,9 @@
       ? "<strong>체험 중</strong> · <span class='ohk-mode-more'>예시 기관 자료로 </span>" + dateText(T.today()) + " 기준이에요<span class='ohk-mode-more'> · 기록은 이 브라우저에만 저장돼요</span>"
       : "<strong>우리 기관 시험 중</strong> · 오늘 " + dateText(T.today()) + "<span class='ohk-mode-more'> · 기록은 이 브라우저에만 저장돼요</span>";
     var done = T.justReset ? " <span class='ohk-mode-done' role='status'>" + (T.justReset === "demo" ? "· 처음 상태로 되돌렸어요" : "· 새로 시작했어요") + "</span>" : "";
-    band.innerHTML = "<div class='ohk-mode-in'><p class='ohk-mode-text'>" + text + done + "</p>" +
+    // 체험 중이면 「우리 기관으로 시작하기」(start.html)로 가는 길도 보여 줘요. 그 화면 안과 파일 하나짜리(옆에 start.html 이 없어요)에서는 빼요
+    var start = demo && !samePage("start.html") && !window.TODAYMEAL_STANDALONE ? "<a class='ohk-mode-btn' href='" + url("start.html") + "'>우리 기관으로 시작하기</a>" : "";
+    band.innerHTML = "<div class='ohk-mode-in'><p class='ohk-mode-text'>" + text + done + "</p>" + start +
       "<button type='button' class='ohk-mode-btn'>" + (demo ? "체험 처음으로 되돌리기" : "체험으로 돌아가기") + "</button></div>";
     band.querySelector("button").addEventListener("click", function () {
       var ask = demo

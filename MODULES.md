@@ -48,6 +48,7 @@ health-records.js         보건증 기록 하나 (HealthRecords) — 위생관�
 users-db.js · users.js    이용자 관리 저장소(UsersDB)와 화면
 meal-data.js              출석·안부확인·식수 집계 공통 데이터 (MD) — 이용자 관리 명단을 읽고 기록을 이 브라우저에 저장
 AGENTS.md · CLAUDE.md     AI 도구(Codex·Claude Code)가 먼저 읽는 약속 — 초보 교육생과 일하는 법, 되돌리기, 지킬 규칙 (CLAUDE.md는 AGENTS.md를 불러요)
+start.html · start.js     「우리 기관으로 시작하기」 — 기관 이름·사업·정원·요일·동주민센터를 넣고 예시 자료 없이 우리 기관 시험으로 시작
 check.html                준비 확인 — 브라우저·저장소·글꼴·화면 폭·AI 도구 연결 (check-ai.js 는 AI가 컴퓨터마다 만들고 git에는 안 올려요)
 practice/                 실습 과제 카드(README.md), 과제별 완료본(done/1~4, 앞 과제까지 누적), 성공 화면 사진(img/)
 scripts/practice-done.py  완료본 다시 만들기 · scripts/practice-shots.js 성공 화면 사진 다시 찍기 (강사용)
@@ -127,7 +128,9 @@ TodayMeal.mealType("dining", "2026-10-09");   // 그날 식사: "meal" 일반식
   - `TodayMeal.baseToday()` — 주소의 `?date=`를 빼고 본 오늘. 예시 자료를 만들 때, 「오늘로」 버튼에 써요
   - `TodayMeal.now()` — 오늘 날짜 + 지금 시각. 기록 시각에 써요
   - 저장 시각(`updated_at` 같은 서버 기록)처럼 실제 시각이 필요한 곳은 `new Date()`를 그대로 써요.
-- 체험·시험 중에는 `core/menu.js`가 화면 맨 위에 **모드 띠**를 넣어요. 체험 중에는 「체험 처음으로 되돌리기」, 시험 중에는 「체험으로 돌아가기」 버튼이 있어요.
+- **예시 자료는 체험일 때만 채워요.** 화면이 비어 있을 때 예시 이용자·식단·기록을 넣기 전에 `TodayMeal.useExamples()`를 봐요(체험일 때만 `true`). 우리 기관 시험은 빈 상태로 시작해요.
+- 체험·시험 중에는 `core/menu.js`가 화면 맨 위에 **모드 띠**를 넣어요. 체험 중에는 「우리 기관으로 시작하기」(`start.html`)와 「체험 처음으로 되돌리기」, 시험 중에는 「체험으로 돌아가기」 버튼이 있어요.
+- `start.html`(「우리 기관으로 시작하기」)은 기관 이름·사업·정원·요일·동주민센터를 받아 `TodayMeal.reset("trial")`로 다시 연 뒤 기관 설정과 이용자 관리 설정에 저장해요. 넣은 값은 다시 여는 동안 `sessionStorage`의 `todaymeal.start.pending`에 잠깐 맡겨요(지우기 목록에 일부러 넣지 않아요).
 - `TodayMeal.reset("demo")`는 이 브라우저의 오늘한끼 기록을 모두 지우고 그 화면을 다시 열어요. (`"trial"`이면 지운 뒤 우리 기관 시험 모드로 시작해요.) 지우기는 다시 열린 화면에서 다른 스크립트보다 먼저 해요.
 
 ### 새 저장소를 만들면 목록에 더해요

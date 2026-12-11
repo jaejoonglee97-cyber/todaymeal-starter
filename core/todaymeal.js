@@ -21,6 +21,8 @@
  *   TodayMeal.baseToday()   // 주소의 ?date= 를 빼고 본 오늘 (예시 자료 만들 때, 「오늘로」 버튼)
  *   TodayMeal.now()         // 오늘 날짜 + 지금 시각 (기록 시각)
  *   new Date() 로 오늘을 직접 구하지 않아요. 체험 중에는 날짜가 교육 기준일로 고정돼야 해요.
+ *   TodayMeal.useExamples() // 예시 자료(가짜 이용자·식단·기록·직원 이름)를 넣어도 되는지. 체험일 때만 true
+ *                           // 우리 기관 시험·기관 DB 연결에서는 빈 상태로 시작해요
  *
  * 운영 달력과 그날의 식사 종류 (기관 설정 → 운영 달력 · 사업):
  *   TodayMeal.calendar()                  // { holiday: { "2026-10-03": "개천절" }, special: { "2026-10-02": "노인의날 특식" } }
@@ -265,6 +267,8 @@
       return new Date(n.getFullYear(), n.getMonth(), n.getDate());
     },
     today: function () { return parseYmd(query("date")) || api.baseToday(); },
+    // 화면이 비어 있을 때 예시 자료로 채워도 되는지: 체험일 때만. 우리 기관 시험은 빈 상태로 시작해요
+    useExamples: function () { return api.mode() === "demo"; },
     todayYmd: function () { return ymd(api.today()); },
     now: function () {
       var n = new Date(), t = api.today();

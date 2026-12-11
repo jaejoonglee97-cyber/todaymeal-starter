@@ -948,8 +948,9 @@ document.querySelector('.nav [aria-current="page"]').scrollIntoView({ block: 'ne
   let loadFailed = false;
   try {
     const data = await db.load();
-    if (db.mode === 'local' && data.empty) { Object.assign(data, seed()); await db.seed(data).catch(() => {}); }
-    await db.seedMenus(sampleMenuTable());
+    // 예시 점검·보존식·보건증 기록은 체험일 때만 넣어요. 우리 기관 시험은 빈 상태로 시작해요
+    if (db.mode === 'local' && data.empty && TodayMeal.useExamples()) { Object.assign(data, seed()); await db.seed(data).catch(() => {}); }
+    if (TodayMeal.useExamples()) await db.seedMenus(sampleMenuTable());
     ({ checklist, samples, staff } = data);
     applyChecklistConfig(data.settings?.checklist);
     if (db.mode === 'supabase') $('saveModeNote').textContent = '기관 데이터베이스에 저장돼요.';

@@ -44,8 +44,9 @@
     var live = window.TodayMeal && TodayMeal.mode() === 'live';
     var got = live ? read(MIRROR_KEY) : read(STAFF_KEY);
     if (got) return got.map(slim);
-    // 위생관리를 아직 열지 않았어요: 이 브라우저에서는 처음 열 때 쓸 예시 기록과 같은 기록을 보여요
-    return live ? [] : example(window.TodayMeal ? TodayMeal.baseToday() : new Date());
+    // 위생관리를 아직 열지 않았어요: 체험이면 처음 열 때 쓸 예시 기록과 같은 기록을 보여요 (우리 기관 시험은 빈 목록)
+    var examples = window.TodayMeal ? TodayMeal.useExamples() : !live;
+    return examples ? example(window.TodayMeal ? TodayMeal.baseToday() : new Date()) : [];
   }
 
   function find(name, role) {

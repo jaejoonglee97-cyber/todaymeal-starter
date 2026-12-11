@@ -395,7 +395,8 @@
   function boot(area, start) {
     header(area);
     MealStore.load().then(function () {
-      if (global.MealSample && MealStore.isEmpty()) return MealSample.seed();
+      // 예시 식단·기록은 체험일 때만 넣어요. 우리 기관 시험은 빈 상태로 시작해요
+      if (global.MealSample && MealStore.isEmpty() && (!global.TodayMeal || TodayMeal.useExamples())) return MealSample.seed();
     }).then(function () {
       start();
     }).catch(function (e) {

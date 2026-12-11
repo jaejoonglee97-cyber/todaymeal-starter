@@ -9,6 +9,7 @@
   var MONTHS = [];
   for (var m = 1; m <= 12; m++) MONTHS.push([String(m), m + "월"]);
   var USE = [["yes", "대상"], ["no", "해당 없음"]];
+  var EX = TodayMeal.useExamples();   // 예시 이름은 체험일 때만. 우리 기관 시험은 빈 목록으로 시작해요
 
   TodayMeal.registerSettings({
     key: "dailylog",
@@ -96,7 +97,7 @@
               { key: "eduA", type: "select", label: "교육 1 대상", options: USE },
               { key: "eduB", type: "select", label: "교육 2 대상", options: USE }
             ],
-            "default": [
+            "default": !EX ? [] : [
               { name: "김○○", role: "영양사", eduA: "yes", eduB: "yes" },
               { name: "고○○", role: "조리사", eduA: "yes", eduB: "yes" },
               { name: "송○○", role: "조리원", eduA: "no", eduB: "yes" },
@@ -120,7 +121,7 @@
               { key: "week", type: "select", label: "주차", options: [["0", "매주"], ["1", "첫째 주"], ["2", "둘째 주"], ["3", "셋째 주"], ["4", "넷째 주"], ["5", "다섯째 주"]] },
               { key: "names", type: "text", label: "포장 인력", placeholder: "예) 김○○, 박○○" }
             ],
-            "default": [
+            "default": !EX ? [] : [
               { day: "2", week: "0", names: "김○○, 박○○, 하○○" }
             ] },
           { key: "deliveryPairs", type: "list", label: "배달 매칭표 기본값", addLabel: "줄 추가 +",
@@ -129,7 +130,7 @@
               { key: "volunteers", type: "text", label: "배달 인원" },
               { key: "users", type: "text", label: "서비스 이용자" }
             ],
-            "default": [
+            "default": !EX ? [] : [
               { volunteers: "이○○, 홍○○", users: "이○○, 박○○" },
               { volunteers: "이○○, 심○○", users: "신○○, 이○○" },
               { volunteers: "백○○, 최○○", users: "채○○, 윤○○" },

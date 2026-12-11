@@ -78,21 +78,23 @@
 
   /* ===== 기본 설정 ===== */
   var FILE = (window.TodayMeal && TodayMeal.orgFile()) || {};   // 기관 설정 파일 (orgs/default.js)
+  var EX = TodayMeal.useExamples();   // 예시 직원 이름·바뀐 기록은 체험일 때만. 우리 기관 시험은 빈칸으로 시작해요
+  var who = function (name) { return EX ? name : ""; };
   function defaults() {
     return {
       // 기관 이름·지역·기관장·사업은 기관 설정 파일(orgs/default.js)의 값으로 시작해요
-      org: { name: FILE.name || "○○노인복지관", gu: FILE.region || "○○구", head: FILE.head || "", addr: "○○시 ○○구 ○○로 00", tel: "02-000-0000", fyStart: 1 },
+      org: { name: FILE.name || "○○노인복지관", gu: FILE.region || "○○구", head: who(FILE.head || ""), addr: who("○○시 ○○구 ○○로 00"), tel: who("02-000-0000"), fyStart: 1 },
       // 조직(팀)과 팀별 결재선. 결재선마다 칸(직위)과 결재자를 정해요.
       teams: [
         { id: "t1", name: "복지1팀", lines: [
-          { id: "l1", name: "기본 결재", steps: [{ title: "담당", person: "박○○" }, { title: "팀장", person: "최○○" }, { title: "관장", person: "" }] },
-          { id: "l2", name: "100만원 이상 지출", steps: [{ title: "담당", person: "박○○" }, { title: "팀장", person: "최○○" }, { title: "사무국장", person: "" }, { title: "관장", person: "" }] }
+          { id: "l1", name: "기본 결재", steps: [{ title: "담당", person: who("박○○") }, { title: "팀장", person: who("최○○") }, { title: "관장", person: "" }] },
+          { id: "l2", name: "100만원 이상 지출", steps: [{ title: "담당", person: who("박○○") }, { title: "팀장", person: who("최○○") }, { title: "사무국장", person: "" }, { title: "관장", person: "" }] }
         ] },
         { id: "t2", name: "복지2팀", lines: [
-          { id: "l3", name: "기본 결재", steps: [{ title: "담당", person: "" }, { title: "팀장", person: "윤○○" }, { title: "관장", person: "" }] }
+          { id: "l3", name: "기본 결재", steps: [{ title: "담당", person: "" }, { title: "팀장", person: who("윤○○") }, { title: "관장", person: "" }] }
         ] },
         { id: "t3", name: "영양팀", lines: [
-          { id: "l4", name: "기본 결재", steps: [{ title: "담당", person: "김○○" }, { title: "사무국장", person: "" }, { title: "관장", person: "" }] }
+          { id: "l4", name: "기본 결재", steps: [{ title: "담당", person: who("김○○") }, { title: "사무국장", person: "" }, { title: "관장", person: "" }] }
         ] }
       ],
       // 사업: 기관 설정 파일의 사업 목록 그대로 (끈 사업도 켜고 끌 수 있게 모두 보여요). 보고서 이름은 처음에 사업 이름과 같아요
@@ -133,14 +135,14 @@
         { id: "f3", name: "월별 급식 현황", file: "", sheet: null, cellMap: {}, table: null, format: null, approval: { team: "t3", line: "l4" }, share: "org", updated: "" }
       ],
       // 예시 기관 직원: 관장 홍○○ · 급식 담당 사회복지사 박○○ · 팀장 최○○ · 영양사 김○○ (조리 인력은 운영일지 설정에 있어요)
-      staff: [
+      staff: !EX ? [] : [
         { name: "박○○", title: "사회복지사", team: "t1", role: "기관 관리자" },
         { name: "최○○", title: "팀장", team: "t1", role: "담당자" },
         { name: "윤○○", title: "팀장", team: "t2", role: "담당자" },
         { name: "한○○", title: "사회복지사", team: "t2", role: "담당자" },
         { name: "김○○", title: "영양사", team: "t3", role: "담당자" }
       ],
-      log: [
+      log: !EX ? [] : [
         { at: "2026-10-02 14:20", who: "박○○", what: "구청 보고(지출 내역) 양식의 칸 연결을 바꿨어요" },
         { at: "2026-09-28 10:05", who: "박○○", what: "밑반찬 운영 요일을 수요일로 바꿨어요" }
       ]
@@ -150,7 +152,8 @@
   /* ===== 저장 ===== (TodayMeal.setting() 이 같은 곳을 읽어요) */
   var KEY = TodayMeal.settingsKey;
   var MODULES = TodayMeal.settingsSections(); // 각 화면 담당자가 settings/<화면>.js 로 등록한 설정
-  var state = TodayMeal.savedSettings() || defaults();
+  // 저장한 값이 일부뿐이어도(「우리 기관으로 시작하기」가 기관 이름·사업·달력만 저장해요) 나머지는 처음 값으로 채워요
+  var state = TodayMeal.merge(defaults(), TodayMeal.savedSettings() || {});
   state.modules = state.modules || {};
   // 예전에 저장한 설정에는 운영 달력·대체식 요일이 없어요. 기관 설정 파일 값으로 채워요
   if (!Array.isArray(state.calendar)) state.calendar = clone(FILE.calendar || []);
@@ -168,7 +171,7 @@
   }
   function addLog(what) {
     var d = TodayMeal.now();
-    state.log.unshift({ at: todayIso() + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()), who: "박○○", what: what });
+    state.log.unshift({ at: todayIso() + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()), who: who("박○○") || "나", what: what });
   }
   function save(what) {
     if (what) addLog(what);

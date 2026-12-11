@@ -3,7 +3,8 @@
  * 이용자 관리(users.js)와 출석·안부확인·식수 집계(meal-data.js)가 같이 써요.
  *   UsersSample.defaults(오늘)  // 이용자 관리 설정의 처음 값 (기관 이름·지역·정원·주민센터 등)
  *   UsersSample.seed(오늘)      // 예시 기관 「한끼노인복지관」 명단 130명 (가린 이름·가짜 연락처만)
- *   UsersSample.local(오늘)     // 이 브라우저에 저장된 명단. 없으면 예시 명단을 만들어 저장하고 돌려줘요
+ *   UsersSample.local(오늘)     // 이 브라우저에 저장된 명단. 없으면 체험은 예시 명단, 우리 기관 시험은 빈 명단을 만들어 저장해요
+ *   UsersSample.empty()         // 빈 명단 (설정은 처음 값)
  *   UsersSample.syncOrg(설정)   // 기관 이름·자치구·정원을 기관 설정 값으로 맞춰요 (이 셋은 기관 설정 한 곳에서만 바꿔요)
  * 오늘은 'YYYY-MM-DD' 글자로 받아요 (TodayMeal.todayYmd()).
  *
@@ -13,6 +14,8 @@
 'use strict';
 
 var KEY = 'ohk-users-v1';   // users-db.js 의 LOCAL_KEY 와 같아요
+// 예시 자료(가짜 명단·예시 주민센터)는 체험일 때만 넣어요. 파일 하나짜리(기관 설정 없음)도 예시로 시작해요
+var examples = function () { return !window.TodayMeal || TodayMeal.useExamples(); };
 
 var pad = function (n) { return String(n).padStart(2, '0'); };
 var fmt = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
@@ -38,8 +41,8 @@ function defaults() {
     orgType: 'senior', orgName: o.name, district: o.region,
     cap: o.cap,
     appr: { dining: { on: false, limit: '', doc: '' }, lunchbox: { on: false, limit: '', doc: '' }, sidedish: { on: false, limit: '', doc: '' } },
-    centers: [{ dong: '○○1동', phone: '02-0000-0001' }, { dong: '○○2동', phone: '02-0000-0002' },
-      { dong: '△△1동', phone: '02-0000-0003' }, { dong: '△△2동', phone: '02-0000-0004' }],
+    centers: examples() ? [{ dong: '○○1동', phone: '02-0000-0001' }, { dong: '○○2동', phone: '02-0000-0002' },
+      { dong: '△△1동', phone: '02-0000-0003' }, { dong: '△△2동', phone: '02-0000-0004' }] : [],
     criteria: {
       1: '생계급여수급자 부적합으로 탈락된 생활이 어려운 독거어르신으로서 실제 부양가족이 없는 자',
       2: '기초생활수급어르신(기준중위소득 48% 이하)',
@@ -142,10 +145,12 @@ function local(today) {
     var v = JSON.parse(localStorage.getItem(KEY));
     if (v && Array.isArray(v.users)) { syncOrg(v.settings); return v; }
   } catch (e) { /* 저장된 명단이 깨졌으면 예시로 시작해요 */ }
-  var S = seed(today);
+  var S = examples() ? seed(today) : empty();
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 저장이 막혀 있어도 화면은 그대로 써요 */ }
   return S;
 }
 
-window.UsersSample = { KEY: KEY, defaults: defaults, seed: seed, local: local, syncOrg: syncOrg };
+function empty() { return { settings: defaults(), users: [], att: {}, checks: [], changes: [] }; }
+
+window.UsersSample = { KEY: KEY, defaults: defaults, seed: seed, empty: empty, local: local, syncOrg: syncOrg };
 })();

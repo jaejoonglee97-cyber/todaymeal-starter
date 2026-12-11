@@ -141,7 +141,8 @@
 
   function loadLocal() {
     try { var raw = localStorage.getItem(STORAGE_KEY); if (raw) return JSON.parse(raw); } catch (e) { /* 무시 */ }
-    return seed();
+    // 예시 지출·교부·인원은 체험일 때만. 우리 기관 시험은 빈 장부로 시작해요
+    return TodayMeal.useExamples() ? seed() : { expenses: [], receipts: [], people: {}, years: {} };
   }
   function saveLocal() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* 무시 */ } }
 
@@ -800,7 +801,8 @@
       resetArmed = false; this.textContent = "예시 데이터로 되돌리기"; state = seed(); saveLocal(); renderAll();
     });
     // Supabase 를 쓸 때는 예시 데이터로 되돌리기를 숨겨요 (실제 기록이 지워지면 안 되니까요)
-    $("#btn-reset").closest(".reset-row").hidden = REMOTE;
+    // 우리 기관 시험에서도 숨겨요 (예시가 우리 기관 장부에 섞이지 않게)
+    $("#btn-reset").closest(".reset-row").hidden = REMOTE || !TodayMeal.useExamples();
 
     if (!LINES.length) toast("기관 설정 ‘예산·보고’에서 정산서 사업 구분을 먼저 정해 주세요.");
     renderAll();

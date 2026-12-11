@@ -73,6 +73,7 @@ const DB = window.UsersDB;
 const REMOTE = DB.mode === 'supabase';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const emptyState = () => ({ settings: defaultSettings(), users: [], att: {}, checks: [], changes: [] });
+const EXAMPLES = !window.TodayMeal || TodayMeal.useExamples();   // 예시 자료는 체험일 때만
 
 /* 자료 읽기: Supabase가 비어 있으면 빈 상태로, 브라우저 저장이 비어 있으면 예시 자료로 시작해요 */
 async function load() {
@@ -85,7 +86,7 @@ async function load() {
       <p class="t-caption">${esc(e.message || e)}</p><div><button class="btn btn-dark" type="button" data-act="reload">다시 불러오기</button></div></div>`;
     return false;
   }
-  S = data || (REMOTE ? emptyState() : seed());
+  S = data || (REMOTE || !EXAMPLES ? emptyState() : seed());   // 우리 기관 시험은 빈 명단으로 시작해요
   normalize();
   if (!data) save();
   return true;
@@ -815,7 +816,7 @@ function viewSettings() {
     <div class="row-gap">
       <button class="btn btn-dark" type="button" data-act="backup">${icon('down')}백업 내려받기</button>
       <button class="btn btn-line" type="button" data-act="restore">${icon('up')}백업 불러오기</button>
-      <button class="btn btn-line" type="button" data-act="reset-demo">예시 자료로 되돌리기</button>
+      ${!REMOTE && !EXAMPLES ? '' : '<button class="btn btn-line" type="button" data-act="reset-demo">예시 자료로 되돌리기</button>'}
       <button class="btn btn-line" type="button" data-act="wipe">모든 자료 지우기</button>
     </div>
   </section>`;

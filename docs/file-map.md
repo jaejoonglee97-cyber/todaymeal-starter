@@ -12,6 +12,7 @@
 
 | 하고 싶은 일 | 코드 없이 | 코드로 | 확인할 화면 |
 |---|---|---|---|
+| 예시 자료 없이 우리 기관 값으로 시작하기 | 체험 중 화면 맨 위 「우리 기관으로 시작하기」 | `start.html`·`start.js` (넣은 값은 기관 설정에 저장돼요) | `start.html`, 모든 화면 맨 위 「우리 기관 시험 중」 |
 | 기관 이름·지역(자치구)·기관장 바꾸기 | 기관 설정 → 기관 정보 | `orgs/default.js` 의 `name`·`region`·`head` | `users.html` 위 기관 이름 줄, 안부확인 「안내 예시」, `settings.html` |
 | 사업 켜고 끄기 (경로식당·도시락·밑반찬·실비급식·치료식) | 기관 설정 → 사업 | `orgs/default.js` 의 `programs` → `on` | 출석·식수 위쪽 사업 단추, 식단 화면 사업 탭 |
 | 정원 바꾸기 | 기관 설정 → 사업 | `orgs/default.js` 의 `programs` → `capacity` | `users.html` 한눈에 보기의 정원 카드, 식수 집계의 계획 인원 |
@@ -29,7 +30,7 @@
 | 선정 기준(1~4순위) 문구 | 이용자 관리 → 설정 → 대상자 선정기준 | `users-sample.js` 의 `defaults()` → `criteria` | 이용자 관리 설정 |
 | 이용자 구분 목록 (수급자·차상위·기타·일반) | — | `users.js` 의 `TYPES` | 이용자 등록 창 |
 | 종결 사유·서비스 변경 사유 목록 | — | `users.js` 의 `END_REASONS`·`CHANGE_REASONS` | 이용자 수정 창 |
-| 처음 들어 있는 예시 명단 (130명) | — | `users-sample.js` 의 `seed()` | `users.html`, 출석 체크 (출석·식수도 이 명단을 읽어요) |
+| 처음 들어 있는 예시 명단 (130명, 체험일 때만) | — | `users-sample.js` 의 `seed()` | `users.html`, 출석 체크 (출석·식수도 이 명단을 읽어요) |
 | 명단 화면 모양 | — | `users.html`·`users.js` | `users.html` |
 
 ## 출석·식수 (`attendance.html` · `welfare-check.html` · `meal-count.html`)

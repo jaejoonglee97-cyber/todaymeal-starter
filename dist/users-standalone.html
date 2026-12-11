@@ -377,6 +377,8 @@ window.ONUL_CONFIG = {
  *   TodayMeal.baseToday()   // 주소의 ?date= 를 빼고 본 오늘 (예시 자료 만들 때, 「오늘로」 버튼)
  *   TodayMeal.now()         // 오늘 날짜 + 지금 시각 (기록 시각)
  *   new Date() 로 오늘을 직접 구하지 않아요. 체험 중에는 날짜가 교육 기준일로 고정돼야 해요.
+ *   TodayMeal.useExamples() // 예시 자료(가짜 이용자·식단·기록·직원 이름)를 넣어도 되는지. 체험일 때만 true
+ *                           // 우리 기관 시험·기관 DB 연결에서는 빈 상태로 시작해요
  *
  * 운영 달력과 그날의 식사 종류 (기관 설정 → 운영 달력 · 사업):
  *   TodayMeal.calendar()                  // { holiday: { "2026-10-03": "개천절" }, special: { "2026-10-02": "노인의날 특식" } }
@@ -621,6 +623,8 @@ window.ONUL_CONFIG = {
       return new Date(n.getFullYear(), n.getMonth(), n.getDate());
     },
     today: function () { return parseYmd(query("date")) || api.baseToday(); },
+    // 화면이 비어 있을 때 예시 자료로 채워도 되는지: 체험일 때만. 우리 기관 시험은 빈 상태로 시작해요
+    useExamples: function () { return api.mode() === "demo"; },
     todayYmd: function () { return ymd(api.today()); },
     now: function () {
       var n = new Date(), t = api.today();
@@ -738,7 +742,8 @@ window.ONUL_CONFIG = {
  * 이용자 관리(users.js)와 출석·안부확인·식수 집계(meal-data.js)가 같이 써요.
  *   UsersSample.defaults(오늘)  // 이용자 관리 설정의 처음 값 (기관 이름·지역·정원·주민센터 등)
  *   UsersSample.seed(오늘)      // 예시 기관 「한끼노인복지관」 명단 130명 (가린 이름·가짜 연락처만)
- *   UsersSample.local(오늘)     // 이 브라우저에 저장된 명단. 없으면 예시 명단을 만들어 저장하고 돌려줘요
+ *   UsersSample.local(오늘)     // 이 브라우저에 저장된 명단. 없으면 체험은 예시 명단, 우리 기관 시험은 빈 명단을 만들어 저장해요
+ *   UsersSample.empty()         // 빈 명단 (설정은 처음 값)
  *   UsersSample.syncOrg(설정)   // 기관 이름·자치구·정원을 기관 설정 값으로 맞춰요 (이 셋은 기관 설정 한 곳에서만 바꿔요)
  * 오늘은 'YYYY-MM-DD' 글자로 받아요 (TodayMeal.todayYmd()).
  *
@@ -748,6 +753,8 @@ window.ONUL_CONFIG = {
 'use strict';
 
 var KEY = 'ohk-users-v1';   // users-db.js 의 LOCAL_KEY 와 같아요
+// 예시 자료(가짜 명단·예시 주민센터)는 체험일 때만 넣어요. 파일 하나짜리(기관 설정 없음)도 예시로 시작해요
+var examples = function () { return !window.TodayMeal || TodayMeal.useExamples(); };
 
 var pad = function (n) { return String(n).padStart(2, '0'); };
 var fmt = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
@@ -773,8 +780,8 @@ function defaults() {
     orgType: 'senior', orgName: o.name, district: o.region,
     cap: o.cap,
     appr: { dining: { on: false, limit: '', doc: '' }, lunchbox: { on: false, limit: '', doc: '' }, sidedish: { on: false, limit: '', doc: '' } },
-    centers: [{ dong: '○○1동', phone: '02-0000-0001' }, { dong: '○○2동', phone: '02-0000-0002' },
-      { dong: '△△1동', phone: '02-0000-0003' }, { dong: '△△2동', phone: '02-0000-0004' }],
+    centers: examples() ? [{ dong: '○○1동', phone: '02-0000-0001' }, { dong: '○○2동', phone: '02-0000-0002' },
+      { dong: '△△1동', phone: '02-0000-0003' }, { dong: '△△2동', phone: '02-0000-0004' }] : [],
     criteria: {
       1: '생계급여수급자 부적합으로 탈락된 생활이 어려운 독거어르신으로서 실제 부양가족이 없는 자',
       2: '기초생활수급어르신(기준중위소득 48% 이하)',
@@ -877,12 +884,14 @@ function local(today) {
     var v = JSON.parse(localStorage.getItem(KEY));
     if (v && Array.isArray(v.users)) { syncOrg(v.settings); return v; }
   } catch (e) { /* 저장된 명단이 깨졌으면 예시로 시작해요 */ }
-  var S = seed(today);
+  var S = examples() ? seed(today) : empty();
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 저장이 막혀 있어도 화면은 그대로 써요 */ }
   return S;
 }
 
-window.UsersSample = { KEY: KEY, defaults: defaults, seed: seed, local: local, syncOrg: syncOrg };
+function empty() { return { settings: defaults(), users: [], att: {}, checks: [], changes: [] }; }
+
+window.UsersSample = { KEY: KEY, defaults: defaults, seed: seed, empty: empty, local: local, syncOrg: syncOrg };
 })();
 </script>
 <script>
@@ -1128,6 +1137,7 @@ const DB = window.UsersDB;
 const REMOTE = DB.mode === 'supabase';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const emptyState = () => ({ settings: defaultSettings(), users: [], att: {}, checks: [], changes: [] });
+const EXAMPLES = !window.TodayMeal || TodayMeal.useExamples();   // 예시 자료는 체험일 때만
 
 /* 자료 읽기: Supabase가 비어 있으면 빈 상태로, 브라우저 저장이 비어 있으면 예시 자료로 시작해요 */
 async function load() {
@@ -1140,7 +1150,7 @@ async function load() {
       <p class="t-caption">${esc(e.message || e)}</p><div><button class="btn btn-dark" type="button" data-act="reload">다시 불러오기</button></div></div>`;
     return false;
   }
-  S = data || (REMOTE ? emptyState() : seed());
+  S = data || (REMOTE || !EXAMPLES ? emptyState() : seed());   // 우리 기관 시험은 빈 명단으로 시작해요
   normalize();
   if (!data) save();
   return true;
@@ -1870,7 +1880,7 @@ function viewSettings() {
     <div class="row-gap">
       <button class="btn btn-dark" type="button" data-act="backup">${icon('down')}백업 내려받기</button>
       <button class="btn btn-line" type="button" data-act="restore">${icon('up')}백업 불러오기</button>
-      <button class="btn btn-line" type="button" data-act="reset-demo">예시 자료로 되돌리기</button>
+      ${!REMOTE && !EXAMPLES ? '' : '<button class="btn btn-line" type="button" data-act="reset-demo">예시 자료로 되돌리기</button>'}
       <button class="btn btn-line" type="button" data-act="wipe">모든 자료 지우기</button>
     </div>
   </section>`;
@@ -2038,7 +2048,7 @@ window.addEventListener('beforeunload', e => { if (DB.pending()) { DB.flush(); e
  * - 지금 화면이 속한 메뉴에 aria-current="page"(밑줄)를 붙여요.
  * - 보이는 위쪽 메뉴가 없는 화면(로그인 전 등)에는 같은 디자인의 얇은 메뉴 띠를 넣어요.
  *
- * - 체험·우리 기관 시험 중이면 화면 맨 위에 모드 띠(「체험 처음으로 되돌리기」 버튼)를 넣어요.
+ * - 체험·우리 기관 시험 중이면 화면 맨 위에 모드 띠(「우리 기관으로 시작하기」·「체험 처음으로 되돌리기」 버튼)를 넣어요.
  *   core/todaymeal.js 를 불러온 화면에서만 보여요.
  *
  * 쓰는 법: HTML 맨 아래(</ body> 바로 위)에 script 태그 한 줄로 core/menu.js 를 불러요.
@@ -2130,9 +2140,9 @@ window.addEventListener('beforeunload', e => { if (DB.pending()) { DB.flush(); e
       ".ohk-mode-text strong{color:var(--warn-fg);font-weight:700}" +
       ".ohk-mode[data-mode=trial] .ohk-mode-text strong{color:var(--ink)}" +
       ".ohk-mode-done{font-weight:700}" +
-      ".ohk-mode-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 var(--space-4);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font:700 15px/1 var(--font-sans);cursor:pointer}" +
+      ".ohk-mode-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;text-decoration:none;padding:0 var(--space-4);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font:700 15px/1 var(--font-sans);cursor:pointer}" +
       ".ohk-mode-btn:focus-visible{outline:3px solid var(--ink);outline-offset:2px}" +
-      "@media (max-width:560px){.ohk-mode-in{padding:var(--space-2) var(--space-4)}.ohk-mode-more{display:none}.ohk-mode-btn{width:100%}}" +
+      "@media (max-width:560px){.ohk-mode-in{padding:var(--space-2) var(--space-4)}.ohk-mode-text{flex-basis:100%}.ohk-mode-more{display:none}.ohk-mode-btn{flex:1 1 0;min-width:0;padding:var(--space-1) var(--space-2);line-height:20px;text-align:center}}" +
       "@media print{.ohk-portal,.ohk-mode{display:none}}";
     document.head.appendChild(st);
   }
@@ -2157,7 +2167,9 @@ window.addEventListener('beforeunload', e => { if (DB.pending()) { DB.flush(); e
       ? "<strong>체험 중</strong> · <span class='ohk-mode-more'>예시 기관 자료로 </span>" + dateText(T.today()) + " 기준이에요<span class='ohk-mode-more'> · 기록은 이 브라우저에만 저장돼요</span>"
       : "<strong>우리 기관 시험 중</strong> · 오늘 " + dateText(T.today()) + "<span class='ohk-mode-more'> · 기록은 이 브라우저에만 저장돼요</span>";
     var done = T.justReset ? " <span class='ohk-mode-done' role='status'>" + (T.justReset === "demo" ? "· 처음 상태로 되돌렸어요" : "· 새로 시작했어요") + "</span>" : "";
-    band.innerHTML = "<div class='ohk-mode-in'><p class='ohk-mode-text'>" + text + done + "</p>" +
+    // 체험 중이면 「우리 기관으로 시작하기」(start.html)로 가는 길도 보여 줘요. 그 화면 안과 파일 하나짜리(옆에 start.html 이 없어요)에서는 빼요
+    var start = demo && !samePage("start.html") && !window.TODAYMEAL_STANDALONE ? "<a class='ohk-mode-btn' href='" + url("start.html") + "'>우리 기관으로 시작하기</a>" : "";
+    band.innerHTML = "<div class='ohk-mode-in'><p class='ohk-mode-text'>" + text + done + "</p>" + start +
       "<button type='button' class='ohk-mode-btn'>" + (demo ? "체험 처음으로 되돌리기" : "체험으로 돌아가기") + "</button></div>";
     band.querySelector("button").addEventListener("click", function () {
       var ask = demo
