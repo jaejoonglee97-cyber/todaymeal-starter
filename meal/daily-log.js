@@ -416,7 +416,7 @@
     };
     var alerts = rows.filter(function (r) { return r.health.level === "warn" || r.health.level === "danger"; });
     panel.innerHTML =
-      (alerts.length ? "<div class='card-yellow card alert-card' role='status'><p class='label'>" + U.icon("alert", 20) + " 보건증 재검진</p><p class='display-m'>재검진할 사람이 " + alerts.length + "명 있어요</p>" +
+      (alerts.length ? "<div class='card-warn alert-card' role='status'><p class='label'>" + U.icon("alert", 20) + " 보건증 재검진</p><p class='display-m'>재검진할 사람이 " + alerts.length + "명 있어요</p>" +
         "<p>" + alerts.map(function (r) { return h(r.name) + " " + h(r.role) + " (" + h(r.health.text) + ")"; }).join(", ") + "</p></div>" : "") +
       "<div class='card table-card'><div class='card-head'><div><h2 class='card-title'>조리 인력 교육 이수 · 보건증</h2>" +
         "<p class='help'>보건증은 위생관리 → 보건증 기록에서 읽어요. 유효기간이 30일 남으면 재검진 알림이 떠요. 이름·직책·교육 대상은 기관 설정에서 바꿔요.</p></div>" +

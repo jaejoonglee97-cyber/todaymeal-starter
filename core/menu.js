@@ -80,25 +80,24 @@
     var st = document.createElement("style");
     st.id = "ohk-portal-style";
     st.textContent =
-      ".ohk-portal{background:var(--cream-100);border-bottom:1px solid var(--line);font-family:var(--font-sans)}" +
+      ".ohk-portal{background:var(--glass-strong);border-bottom:1px solid var(--glass-line);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);font-family:var(--font-sans)}" +
       ".ohk-portal-in{max-width:1240px;margin:0 auto;padding:0 var(--space-6);display:flex;align-items:center;gap:var(--space-5);min-height:60px}" +
-      ".ohk-portal-logo{font:400 24px/1 var(--font-display);color:var(--brand);text-decoration:none;flex:none}" +
+      ".ohk-portal-logo{display:inline-flex;align-items:center;min-height:44px;font:700 24px/1 var(--font-display);letter-spacing:-0.03em;color:var(--core);text-decoration:none;flex:none}" +
       ".ohk-portal-nav{display:flex;gap:var(--space-1);overflow-x:auto;flex:1;align-self:stretch;align-items:flex-end}" +
-      ".ohk-portal-nav a,.ohk-portal-set{display:inline-flex;align-items:center;min-height:48px;padding:0 var(--space-3);color:var(--ink-soft);font-weight:700;text-decoration:none;white-space:nowrap;border-bottom:3px solid transparent}" +
-      ".ohk-portal-nav a[aria-current=page]{color:var(--ink);border-bottom-color:var(--brand)}" +
+      ".ohk-portal-nav a,.ohk-portal-set{display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:44px;padding:0 var(--space-3);color:var(--ink-soft);font-weight:700;text-decoration:none;white-space:nowrap;border-bottom:3px solid transparent}" +
+      ".ohk-portal-nav a[aria-current=page]{color:var(--ink);border-bottom-color:var(--core)}" +
       ".ohk-portal-set{flex:none;align-self:center;min-height:44px;border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--surface);padding:0 var(--space-4)}" +
-      ".ohk-portal a:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}" +
+      ".ohk-portal a:focus-visible{outline:3px solid var(--core);outline-offset:2px}" +
       "@media (max-width:560px){.ohk-portal-in{padding:0 var(--space-4);gap:var(--space-3)}.ohk-portal-set{display:none}}" +
-      /* 모드 띠: 체험은 주의(warn) 바탕, 우리 기관 시험은 보조(cream-100) 바탕. 색만이 아니라 글자로도 모드를 알려요 */
-      ".ohk-mode{background:var(--warn-bg);color:var(--ink);border-bottom:1px solid var(--line);font:400 15px/22px var(--font-sans)}" +
-      ".ohk-mode[data-mode=trial]{background:var(--cream-100)}" +
-      ".ohk-mode-in{max-width:1240px;margin:0 auto;padding:var(--space-2) var(--space-6);display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);min-height:56px}" +
+      /* 모드 띠: 띠는 차분한 유리, 앞머리 글자만 칩으로 — 체험은 주의(warn), 우리 기관 시험은 옅은 녹색. 색만이 아니라 글자로도 모드를 알려요 */
+      ".ohk-mode{background:var(--glass-strong);color:var(--ink);border-bottom:1px solid var(--line);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);font:400 15px/22px var(--font-sans)}" +
+            ".ohk-mode-in{max-width:1240px;margin:0 auto;padding:var(--space-2) var(--space-6);display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);min-height:56px}" +
       ".ohk-mode-text{flex:1 1 320px;margin:0}" +
-      ".ohk-mode-text strong{color:var(--warn-fg);font-weight:700}" +
-      ".ohk-mode[data-mode=trial] .ohk-mode-text strong{color:var(--ink)}" +
+      ".ohk-mode-text strong{display:inline-block;padding:2px var(--space-2);border-radius:8px;background:var(--warn-bg);color:var(--warn-fg);font-weight:700}" +
+      ".ohk-mode[data-mode=trial] .ohk-mode-text strong{background:var(--core-tint);color:var(--core-deep)}" +
       ".ohk-mode-done{font-weight:700}" +
       ".ohk-mode-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;text-decoration:none;padding:0 var(--space-4);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font:700 15px/1 var(--font-sans);cursor:pointer}" +
-      ".ohk-mode-btn:focus-visible{outline:3px solid var(--ink);outline-offset:2px}" +
+      ".ohk-mode-btn:focus-visible{outline:3px solid var(--core);outline-offset:2px}" +
       "@media (max-width:560px){.ohk-mode-in{padding:var(--space-2) var(--space-4)}.ohk-mode-text{flex-basis:100%}.ohk-mode-more{display:none}.ohk-mode-btn{flex:1 1 0;min-width:0;padding:var(--space-1) var(--space-2);line-height:20px;text-align:center}}" +
       "@media print{.ohk-portal,.ohk-mode{display:none}}";
     document.head.appendChild(st);

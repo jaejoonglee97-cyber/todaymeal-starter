@@ -10,9 +10,9 @@
   svg.icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
   /* 상단 메뉴 (홈 대시보드와 같은 모양) */
-  .topbar { background: var(--cream-100); border-bottom: 1px solid var(--line); }
+  .topbar { border-bottom: 1px solid var(--line); }
   .topbar .container { display: flex; align-items: center; gap: var(--space-5); min-height: 72px; }
-  .logo { font: 400 27px/32px var(--font-display); color: var(--brand); text-decoration: none; flex: none; }
+  .logo { font: 700 27px/32px var(--font-display); color: var(--brand); text-decoration: none; flex: none; }
   .nav { display: flex; align-self: stretch; align-items: flex-end; gap: var(--space-1); overflow-x: auto; flex: 1; }
   .nav a { position: relative; display: flex; align-items: center; min-height: 52px; padding: var(--space-3) var(--space-4) 0 var(--space-3);
     color: var(--ink-soft); font-weight: 700; text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; }
@@ -179,7 +179,7 @@
 
   .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); }
   .cal-head { text-align: center; font: 700 13px/18px var(--font-sans); color: var(--ink-soft); padding: var(--space-2) 0; }
-  .cal-head.sun, .cal-day.sun .cal-num { color: var(--brand); }
+  .cal-head.sun, .cal-day.sun .cal-num { color: var(--danger-fg); }  /* 일요일은 빨간 글씨 (달력 관습) */
   .cal-day { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-1); min-height: 104px; padding: var(--space-2);
     background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); text-align: left;
     font: 400 13px/18px var(--font-sans); color: var(--ink); cursor: pointer; min-width: 0; }

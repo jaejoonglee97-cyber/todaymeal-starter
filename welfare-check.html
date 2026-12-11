@@ -22,7 +22,6 @@
 .caption { font: 600 12px/16px var(--font-sans); }
 
 /* ── 상단 메뉴 (출석 체크 화면과 같음) ── */
-.site-header { background: var(--cream-100); }
 .header-inner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); padding-top: var(--space-4); padding-bottom: var(--space-3); }
 .logo { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; color: var(--ink); text-decoration: none; font: 700 17px/24px var(--font-sans); }
 .logo-mark { width: 28px; height: 28px; }
@@ -69,11 +68,7 @@
 .case-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--space-7) var(--space-4); margin: 0; padding: var(--space-7) 0 0; list-style: none; }
 .case-card { position: relative; display: flex; flex-direction: column; gap: var(--space-2); padding-top: 46px; }
 .name-circle { position: absolute; top: -34px; left: var(--space-5); display: grid; place-items: center; width: 68px; height: 68px; border: 4px solid var(--surface); border-radius: var(--radius-pill); font: 700 24px/1 var(--font-sans); }
-.name-circle[data-tone="0"] { background: var(--tint-orange); color: var(--brand-deep); }
-.name-circle[data-tone="1"] { background: var(--tint-violet); color: var(--purple); }
-.name-circle[data-tone="2"] { background: var(--warn-bg); color: var(--warn-fg); }
-.name-circle[data-tone="3"] { background: var(--success-bg); color: var(--success-fg); }
-.name-circle[data-tone="4"] { background: var(--danger-bg); color: var(--danger-fg); }
+.name-circle { background: var(--core-tint); color: var(--core-deep); }  /* 이름 동그라미는 한 가지 색 — 상태색은 상태에만 써요 */
 .cc-chips { position: absolute; top: var(--space-4); right: var(--space-4); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-1); }
 .cc-name { margin: 0; color: var(--brand-deep); font: 700 17px/24px var(--font-sans); }
 .cc-note { margin: 0; color: var(--ink-soft); }
@@ -420,8 +415,8 @@ function renderSummary() {
   const overdue = open.filter(isOverdue).length, agency = open.filter(c => c.stage === 'agency').length;
   const done = list.filter(doneRecently).length;
   els.summary.innerHTML = `
-    <div class="card-purple sum-card"><p class="label">오늘 확인할 분</p><p class="display-m">${today.length}명</p><p>전화 ${calls}명 · 방문 ${visits}명</p></div>
-    <div class="card-red sum-card"><p class="label">기한 지남</p><p class="display-m">${overdue}명</p><p>${overdue ? '전화·방문 기한을 넘겼어요' : '기한을 넘긴 분이 없어요'}</p></div>
+    <div class="card sum-card"><p class="label">오늘 확인할 분</p><p class="display-m">${today.length}명</p><p>전화 ${calls}명 · 방문 ${visits}명</p></div>
+    <div class="${overdue ? 'card-danger' : 'card'} sum-card"><p class="label">기한 지남</p><p class="display-m">${overdue}명</p><p>${overdue ? '전화·방문 기한을 넘겼어요' : '기한을 넘긴 분이 없어요'}</p></div>
     <div class="card sum-card"><p class="label">기관 연락 중</p><p class="title">${agency}명</p><p>동주민센터·자치구 회신을 기다려요</p></div>
     <div class="card sum-card"><p class="label">최근 7일 완료</p><p class="title">${done}건</p><p>확인한 사유는 수령부에 들어갔어요</p></div>`;
 }

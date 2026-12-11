@@ -203,7 +203,7 @@ TodayMeal.registerOrg({
     { date: "2027-05-08", kind: "special", name: "어버이날 특식" },
   ],
   schedules: [
-    // 홈의 「일정·마감」 카드가 이 목록으로 가장 가까운 마감을 알려 줘요
+    // 마감이 remind 일 안으로 다가오면 홈 「오늘 챙길 일」에 「○○ 마감」 줄이 떠요
     { name: "보조금 정산서",   cycle: "분기", due: 15, remind: 5 },
     { name: "월별 급식 현황", cycle: "월",   due: 5,  remind: 2 },
   ],

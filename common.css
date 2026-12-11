@@ -1,21 +1,47 @@
-/* 오늘한끼 공통 CSS — 원본: 오늘한끼 디자인 시스템 「협업 개발 가이드」. 디자인 담당만 수정합니다. */
+/* 오늘한끼 공통 CSS — 규칙은 DESIGN.md에 있어요. 디자인 담당만 수정합니다.
+ * 색은 핵심 색 1개(연한 숲녹색)와 상태색 3쌍만 써요. 카드는 반투명 유리판이에요. */
 
 /* 글꼴은 저장소 안(vendor/fonts)에서 읽어요. 교육장 인터넷이 약하거나 회사망이 글꼴 주소를 막아도 같은 모양으로 보여요. */
 @import url("vendor/fonts/fonts.css");
 
 :root {
-  /* 색 */
-  --cream-50: #FFFBF4;   --cream-100: #FFF4E4;  --surface: #FFFFFF;  --line: #EFE3D2;
-  --ink: #1E1A17;        --ink-soft: #4A423B;   --ink-muted: #6B625A;
-  --brand: #C42A22;      --brand-deep: #B8261F;
-  --yellow: #F5C33B;     --purple: #7E2BAA;     --green: #8CC63F;
+  /* 색 — 바탕·글자 */
+  --bg: #F4F8F4;         --surface: #FFFFFF;    --line: #DCE6DE;
+  --ink: #1C2620;        --ink-soft: #3E4B43;   --ink-muted: #4D5A52;
+
+  /* 색 — 핵심 색 1개와 그 단계 */
+  --core: #3E7A65;       /* 주 버튼·고른 것·오늘 표시. 흰 글씨 5.0:1, 바탕 위 글씨 4.7:1 */
+  --core-deep: #2E5D4C;  /* 녹색 글씨(링크·숫자). 옅은 녹색 위에서도 6.5:1 */
+  --core-soft: #9CC3AE;  /* 꾸밈용 옅은 녹색. 글씨에는 쓰지 않아요 */
+  --core-tint: #E6F0EA;  /* 옅은 녹색 판(아이콘 동그라미·표 머리·보조 버튼) */
+
+  /* 색 — 상태 (색 + 글자 함께) */
   --success-bg: #E4F3E6; --success-fg: #1E6B3C;
   --warn-bg: #FFF3C4;    --warn-fg: #7A5B00;
   --danger-bg: #FDE1DF;  --danger-fg: #A8221B;
-  --tint-orange: #FDECD8; --tint-violet: #F3E3F5;
 
-  /* 글꼴 */
-  --font-display: "Black Han Sans", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  /* 유리 — 반투명 흰 판 + 흐림 + 얇은 흰 테두리 */
+  --glass: rgba(255, 255, 255, 0.62);
+  --glass-strong: rgba(255, 255, 255, 0.80);
+  --glass-line: rgba(255, 255, 255, 0.85);
+  --glass-blur: blur(18px) saturate(140%);
+
+  /* 바탕 번짐 (글씨 대비를 지키려고 진하기를 0.32 아래로 둬요) */
+  --blob-1: rgba(128, 176, 146, 0.28); --blob-2: rgba(160, 200, 168, 0.32); --blob-3: rgba(212, 228, 204, 0.32);
+
+  /* 그래프 */
+  --bar: #748B7C;          /* 보통 막대 (흰 바탕 3.7:1) */
+  --bar-special: #B2CDBE;  /* 특식 막대 — 옅어서 녹색 테두리를 함께 그려요 */
+
+  /* 예전 이름 — 앞서 만든 화면이 그대로 열리게 남겨 둔 별명이에요. 새 코드는 위 이름을 써요. */
+  --cream-50: var(--bg);        --cream-100: var(--core-tint);
+  --brand: var(--core);         --brand-deep: var(--core-deep);
+  --yellow: var(--core);        /* 예전 초점 테두리 색 → 핵심 색 */
+  --purple: var(--core-deep);   --green: var(--core-soft);
+  --tint-orange: var(--core-tint); --tint-violet: var(--core-tint);
+
+  /* 글꼴 — 제목도 본문과 같은 IBM Plex Sans KR, 굵게만 바꿔요 */
+  --font-display: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --font-sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 
   /* 간격 */
@@ -25,51 +51,82 @@
   /* 모서리 */
   --radius-sm: 10px; --radius-md: 14px; --radius-lg: 22px; --radius-xl: 30px; --radius-pill: 999px;
 
-  /* 그림자 */
-  --shadow-card: 0 12px 28px rgba(120, 80, 20, 0.10);
-  --shadow-pop: 0 14px 28px rgba(30, 26, 23, 0.18);
+  /* 그림자 — 녹색 기운의 옅은 그림자 하나 */
+  --shadow-card: 0 8px 32px rgba(46, 93, 76, 0.10);
+  --shadow-pop: 0 12px 36px rgba(46, 93, 76, 0.16);
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--cream-50); color: var(--ink); font: 400 15px/1.5 var(--font-sans); }
+a { color: var(--core-deep); }  /* 글자 링크는 진한 녹색 (화면마다 따로 정하면 그 색이 이겨요) */
+body { margin: 0; color: var(--ink); font: 400 15px/1.5 var(--font-sans);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(38% 22% at 6% 3%, var(--blob-1), transparent 72%),
+    radial-gradient(34% 20% at 96% 14%, var(--blob-2), transparent 72%),
+    radial-gradient(42% 20% at 10% 52%, var(--blob-3), transparent 72%),
+    radial-gradient(38% 22% at 92% 78%, var(--blob-1), transparent 72%);
+}
 .container { max-width: 1240px; margin: 0 auto; padding: 0 var(--space-6); }
 
 /* 제목 */
-.display-xl { font: 400 58px/64px var(--font-display); }
-.display-l  { font: 400 34px/40px var(--font-display); }
-.display-m  { font: 400 27px/32px var(--font-display); }
+.display-xl { font: 700 58px/64px var(--font-display); letter-spacing: -0.02em; }
+.display-l  { font: 700 34px/40px var(--font-display); letter-spacing: -0.02em; }
+.display-m  { font: 600 27px/32px var(--font-display); letter-spacing: -0.01em; }
 .title      { font: 700 24px/32px var(--font-sans); }
 
 /* 버튼 (누르는 영역 44px 이상) */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   min-height: 44px; padding: 0 20px; border: 0; border-radius: var(--radius-sm);
   font: 700 15px/1 var(--font-sans); cursor: pointer; text-decoration: none; }
-.btn-primary { background: var(--brand); color: #fff; }       /* 화면당 1개 */
-.btn-dark    { background: var(--ink); color: #fff; }
-.btn-line    { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.btn-primary { background: var(--core); color: #fff; }        /* 화면당 1개 — 꽉 찬 녹색은 이것뿐 */
+.btn-dark    { background: var(--core-tint); color: var(--core-deep); }  /* 보조: 옅은 녹색 */
+.btn-line    { background: var(--glass-strong); color: var(--ink); border: 1px solid var(--line); }
 .btn-pill    { border-radius: var(--radius-pill); }
 
-/* 카드 */
-.card       { background: var(--surface); border-radius: var(--radius-lg); padding: var(--space-5); box-shadow: var(--shadow-card); }
-.card-hero  { border-radius: var(--radius-xl); padding: 40px; }
-.card-purple { background: var(--purple); color: #fff; border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); }
-.card-yellow { background: var(--yellow); color: var(--ink); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); }
-.card-red    { background: var(--brand);  color: #fff; border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); }
-.card-green  { background: var(--green);  color: var(--ink); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); }
+/* 카드 — 유리판 */
+.card { background: var(--glass); color: var(--ink); border: 1px solid var(--glass-line); border-radius: var(--radius-lg);
+  padding: var(--space-5); box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.card-hero  { background: var(--glass-strong); border-radius: var(--radius-xl); padding: 40px; }
+/* 상태 카드 — 꼭 알려야 할 때만 상태색 판을 써요 (글자로도 상태를 함께 적어요) */
+.card-warn, .card-danger, .card-purple, .card-yellow, .card-red, .card-green { color: var(--ink);
+  border: 1px solid var(--glass-line); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+.card-warn, .card-yellow  { background: var(--warn-bg); }    /* 확인 필요 */
+.card-danger, .card-red   { background: var(--danger-bg); }  /* 기한 지남·위험 */
+/* 예전 색 카드 이름(보라·초록)은 이제 보통 유리판이에요 */
+.card-purple, .card-green { background: var(--glass-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+
+/* 맨 위 머리말 띠 — 화면마다 이름이 달라도 모두 같은 유리 띠 */
+header.topbar, header.site-header, header.top-nav, header.service-nav, header.top-bar {
+  background: var(--glass-strong); border-bottom: 1px solid var(--glass-line);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 
 /* 상태 칩: 색 + 글자 함께 */
 .chip { display: inline-block; padding: 4px 10px; border-radius: 8px; font: 700 12px/16px var(--font-sans); }
 .chip-ok     { background: var(--success-bg); color: var(--success-fg); }  /* 적합·완료 */
 .chip-warn   { background: var(--warn-bg);    color: var(--warn-fg); }     /* 확인 필요·미흡 */
 .chip-danger { background: var(--danger-bg);  color: var(--danger-fg); }   /* 부적합·미수령·결석 */
-.chip-none   { background: var(--cream-100);  color: var(--ink-soft); }    /* 해당 없음·대기 */
+.chip-none   { background: var(--surface); color: var(--ink-soft); padding: 3px 9px; border: 1px solid var(--line); }  /* 해당 없음·대기 — 테두리만 */
 
 /* 입력 */
 .field { display: flex; flex-direction: column; gap: 6px; font: 700 13px/18px var(--font-sans); }
 .input { min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius-md);
   background: var(--surface); font: 400 15px var(--font-sans); color: var(--ink); }
-.input:focus, .btn:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.input:focus, .btn:focus-visible { outline: 3px solid var(--core); outline-offset: 2px; }
 
 /* 반응형 격자: 폭이 좁아지면 자동으로 세로 쌓임 */
 .grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-4); }
 .table-wrap { overflow-x: auto; }
+
+/* 흐림을 못 쓰는 브라우저는 불투명한 흰 판으로 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .card, .card-hero, .card-purple, .card-green,
+  header.topbar, header.site-header, header.top-nav, header.service-nav, header.top-bar { background: var(--surface); }
+}
+
+/* 인쇄는 흰 종이 그대로 */
+@media print {
+  body { background: var(--surface); }
+  .card, .card-hero, .card-purple, .card-green { background: var(--surface); box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

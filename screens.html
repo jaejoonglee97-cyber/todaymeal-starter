@@ -13,18 +13,18 @@
   h1, h2, h3, p { margin: 0; }
   svg.icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-  .topbar { background: var(--cream-100); border-bottom: 1px solid var(--line); }
+  .topbar { border-bottom: 1px solid var(--line); }
   .topbar .container { display: flex; align-items: center; gap: var(--space-5); min-height: 72px; }
   .nav { display: flex; align-self: stretch; align-items: flex-end; gap: var(--space-1); overflow-x: auto; flex: 1; }
   .nav a { display: flex; align-items: center; min-height: 52px; padding: var(--space-3) var(--space-4) 0 var(--space-3);
     color: var(--ink-soft); font-weight: 700; text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; }
   .nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--brand); }
   .nav a:focus-visible { outline: 3px solid var(--yellow); outline-offset: -3px; }
-  .logo { font: 400 27px/32px var(--font-display); color: var(--brand); text-decoration: none; }
+  .logo { font: 700 27px/32px var(--font-display); color: var(--brand); text-decoration: none; }
   .org-pill { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); border-radius: var(--radius-pill);
     background: var(--surface); border: 1px solid var(--line); font-weight: 700; }
 
-  .hero { background: var(--cream-100); padding: var(--space-6) 0 var(--space-7); }
+  .hero { padding: var(--space-6) 0 var(--space-7); }
   .hero .container { display: flex; flex-direction: column; gap: var(--space-3); }
 
   main { padding: var(--space-6) 0 var(--space-7); }
@@ -39,7 +39,7 @@
   .screen .circle svg.icon { width: 32px; height: 32px; }
   .screen .go { margin-top: auto; display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; color: var(--brand); font-weight: 700; }
   .screen .who { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-  .tint-a { background: var(--tint-orange); } .tint-b { background: var(--tint-violet); } .tint-c { background: var(--warn-bg); }
+  .tint-a, .tint-b, .tint-c { background: var(--core-tint); color: var(--core-deep); }
   .tint-d { background: var(--success-bg); } .tint-e { background: var(--danger-bg); } .tint-f { background: var(--cream-100); }
 
   footer { padding: 0 0 var(--space-6); }

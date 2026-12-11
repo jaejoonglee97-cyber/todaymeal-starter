@@ -24,12 +24,11 @@ legend { padding: 0; }
 
 /* ---------- 상단 메뉴 ---------- */
 .container { padding-left: max(var(--space-6), env(safe-area-inset-left, 0px)); padding-right: max(var(--space-6), env(safe-area-inset-right, 0px)); }
-.topbar { background: var(--cream-100); }
 .topbar-inner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-6); padding-block: 14px; }
 .logo { display: flex; align-items: center; gap: var(--space-2); color: var(--ink); text-decoration: none; min-height: 44px; }
 .logo-mark { width: 34px; height: 34px; border-radius: var(--radius-pill); background: var(--brand); display: grid; place-items: center; }
 .logo-mark::after { content: ""; width: 14px; height: 14px; border-radius: var(--radius-pill); border: 3px solid var(--surface); box-sizing: border-box; }
-.logo-text { font: 400 22px/1 var(--font-display); }
+.logo-text { font: 700 22px/1 var(--font-display); }
 .mainnav { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); }
 .mainnav a, .subnav a { color: var(--ink-soft); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; border-bottom: 2px solid transparent; }
 .mainnav a[aria-current="page"], .subnav a[aria-current="page"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--brand); }

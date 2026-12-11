@@ -338,10 +338,10 @@
     $("#summary").innerHTML =
       "<article class='card stat-card'><p class='stat-label'>" + period.quarter + "분기 교부(수령)액 · 보조금</p><p class='title'>" + won(recv) + "원</p><p class='muted'>자부담 집행 " + won(selfSpent(r)) + "원은 따로 셈해요</p></article>" +
       "<article class='card stat-card'><p class='stat-label'>" + period.quarter + "분기 집행액 · 보조금</p><p class='title'>" + won(spent) + "원</p><p class='muted'>분기 말 잔액 " + won(close) + "원</p></article>" +
-      "<article class='card-yellow stat-card'><p class='stat-label'>확인할 지출</p><p class='display-m'>" + (bad ? bad + "건 있어요" : "없어요") + "</p>" +
+      "<article class='" + (bad || over ? "card-warn" : "card") + " stat-card'><p class='stat-label'>확인할 지출</p><p class='display-m'>" + (bad ? bad + "건 있어요" : "없어요") + "</p>" +
         "<p>" + (over ? LIMIT_RATE + "% 한도 넘은 사업 " + over + "개" : LIMIT_RATE + "% 한도 안이에요") + "</p>" +
         "<a class='stat-link' href='#ledger' data-goto='ledger' data-filter='issue'>바로가기 →</a></article>" +
-      "<article class='card-red stat-card'><p class='stat-label'>" + period.quarter + "분기 정산서 마감 " + Number(due.slice(5, 7)) + "/" + Number(due.slice(8)) + "</p><p class='display-m'>" + dText + "</p>" +
+      "<article class='" + (days < 0 ? "card-danger" : days <= 7 ? "card-warn" : "card") + " stat-card'><p class='stat-label'>" + period.quarter + "분기 정산서 마감 " + Number(due.slice(5, 7)) + "/" + Number(due.slice(8)) + "</p><p class='display-m'>" + dText + "</p>" +
         "<a class='stat-link' href='#quarter' data-goto='quarter'>정산서 보기 →</a></article>";
   }
 

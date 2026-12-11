@@ -553,7 +553,7 @@
     st.alertSig = sig;
     if (!miss.length) { box.innerHTML = ""; return; }
     var names = miss.slice(0, 6).map(function (r) { return str(r.name).trim(); }).join(", ") + (miss.length > 6 ? " 외 " + (miss.length - 6) + "개" : "");
-    box.innerHTML = "<div class='card-yellow date-alert'><div class='date-alert-text'>" +
+    box.innerHTML = "<div class='card-warn date-alert'><div class='date-alert-text'>" +
       "<p class='label'>" + icon("alert", 18) + "날짜 확인</p>" +
       "<h2 class='display-m'>날짜를 확인할 품목이 " + miss.length + "개 있어요</h2>" +
       "<p class='date-alert-names'>" + h(names) + "</p>" +

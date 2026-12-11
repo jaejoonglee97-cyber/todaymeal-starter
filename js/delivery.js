@@ -1443,7 +1443,7 @@
       btn.setAttribute("aria-label", calMonth + 1 + "월 " + d + "일" + (teamLabel ? " " + teamLabel : ""));
       btn.innerHTML = '<span class="cal-day-num">' + d + '</span>' +
         (teamLabel ? '<span class="cal-team">' + teamLabel + '</span>' : '') +
-        '<span class="cal-dots">' + services.map(k => '<span class="cal-dot" style="background:' + (k === "lunch" ? "var(--brand-deep)" : "var(--purple)") + ';"></span>').join("") + '</span>';
+        '<span class="cal-dots">' + services.map(k => '<span class="cal-dot' + (k === "lunch" ? "" : " is-side") + '"></span>').join("") + '</span>';
       btn.addEventListener("click", () => {
         selectedDate = dateStr;
         renderCalendar();

@@ -179,7 +179,6 @@
  * common.css에 아직 없는 공통 부품입니다. 새 값은 만들지 않고 common.css 변수와 DESIGN.md 글자 표의 값만 씁니다.
  * (예산·보고 화면 budget.css와 같은 내용 — 디자인 담당이 common.css에 넣어 주면 지웁니다)
  */
-.top-nav, .hero-band { background: var(--cream-100); }
 .top-nav { border-bottom: 1px solid var(--line); }
 .logo { color: var(--brand); text-decoration: none; }
 .menu a { color: var(--ink-soft); font: 700 15px/22px var(--font-sans); text-decoration: none; border-bottom: 3px solid transparent; }

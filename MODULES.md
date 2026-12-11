@@ -41,7 +41,7 @@ meal/                     식단·일지 구역 공통 (위 네 화면이 함께
   meal.css / print.css    화면 공통 배치 / A4 인쇄 양식
   sample.js               처음 열 때 넣는 가짜 예시 데이터
 vendor/                   외부 도구를 저장소 안에 넣어 둔 곳 — 인터넷이 없어도 화면이 열려요
-  fonts/                  글꼴 (IBM Plex Sans KR · Black Han Sans, woff2). common.css 가 fonts.css 를 불러요. 라이선스는 OFL-*.txt
+  fonts/                  글꼴 (IBM Plex Sans KR 400·600·700, woff2). common.css 가 fonts.css 를 불러요. 라이선스는 OFL-IBMPlexSansKR.txt
   pdfjs/                  PDF 읽기 (거래내역서, 기관 양식 일지)
   pdf-lib/                PDF 만들기 (기관 양식 일지)
   supabase/               기관 DB 연결 (이용자 관리·위생관리·배달)
@@ -53,7 +53,7 @@ users-sample.js           이용자 명단 예시와 읽기 (UsersSample) — �
 health-records.js         보건증 기록 하나 (HealthRecords) — 위생관리가 쓰고 운영일지가 읽어요. 재검진 30일 전부터 알려요
 users-db.js · users.js    이용자 관리 저장소(UsersDB)와 화면
 meal-data.js              출석·안부확인·식수 집계 공통 데이터 (MD) — 이용자 관리 명단을 읽고 기록을 이 브라우저에 저장
-index.html · home.js      홈 — 출석(MD)·식단·운영일지·검수(MealStore)·보고 주기(TodayMeal.org().schedules)를 읽어 오늘 할 일과 식수 집계를 계산해요. 홈은 저장하지 않아요
+index.html · home.js      홈 — 출석(MD)·식단·운영일지·검수(MealStore)·보건증(HealthRecords)·보고 주기(TodayMeal.org().schedules)를 읽어 오늘 출석, 오늘 챙길 일(급한 순), 오늘 식수·식단, 이번 달 식수를 계산해요. 홈은 저장하지 않아요
 AGENTS.md · CLAUDE.md     AI 도구(Codex·Claude Code)가 먼저 읽는 약속 — 초보 교육생과 일하는 법, 되돌리기, 지킬 규칙 (CLAUDE.md는 AGENTS.md를 불러요)
 start.html · start.js     「우리 기관으로 시작하기」 — 기관 이름·사업·정원·요일·동주민센터를 넣고 예시 자료 없이 우리 기관 시험으로 시작
 check.html                준비 확인 — 브라우저·저장소·글꼴·화면 폭·AI 도구 연결 (check-ai.js 는 AI가 컴퓨터마다 만들고 git에는 안 올려요)
