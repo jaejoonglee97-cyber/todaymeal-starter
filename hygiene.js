@@ -389,7 +389,7 @@ $('ckSave').addEventListener('click', () => busy($('ckSave'), async () => {
   const prev = checklist[curDate] || { results: {}, actions: {} };
   const active = new Set(ITEMS.map(it => it.id));
   const keep = obj => Object.fromEntries(Object.entries(obj || {}).filter(([id]) => !active.has(id)));
-  const rec = { ...data, results: { ...keep(prev.results), ...data.results }, actions: { ...keep(prev.actions), ...data.actions }, savedAt: dtLocal(new Date()) };
+  const rec = { ...data, results: { ...keep(prev.results), ...data.results }, actions: { ...keep(prev.actions), ...data.actions }, savedAt: dtLocal(now()) };
   $('ckStatus').textContent = '저장하고 있어요';
   try { await db.saveChecklist(curDate, rec); } catch { $('ckStatus').textContent = failMsg(); return; }
   checklist[curDate] = rec;

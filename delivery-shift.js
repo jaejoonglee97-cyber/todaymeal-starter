@@ -20,14 +20,14 @@
   const localStore = {
     get(name) {
       try {
-        const raw = localStorage.getItem("smp08_delivery_" + name);
+        const raw = localStorage.getItem("todaymeal.delivery." + name);
         return raw ? JSON.parse(raw) : undefined;
       } catch (e) {
         return undefined;
       }
     },
     set(name, value) {
-      try { localStorage.setItem("smp08_delivery_" + name, JSON.stringify(value)); } catch (e) { /* 저장 못 해도 화면은 동작 */ }
+      try { localStorage.setItem("todaymeal.delivery." + name, JSON.stringify(value)); } catch (e) { /* 저장 못 해도 화면은 동작 */ }
     }
   };
   let store = localStore;

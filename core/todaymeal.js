@@ -19,7 +19,7 @@
  *   TodayMeal.today()       // 오늘 Date. 주소의 ?date= → 체험이면 교육 기준일 → 실제 오늘
  *   TodayMeal.todayYmd()    // 위와 같은 날을 "YYYY-MM-DD" 로
  *   TodayMeal.baseToday()   // 주소의 ?date= 를 빼고 본 오늘 (예시 자료 만들 때, 「오늘로」 버튼)
- *   TodayMeal.now()         // 오늘 날짜 + 지금 시각 (기록 시각)
+ *   TodayMeal.now()         // 오늘 날짜 + 지금 시각 (기록 시각). 체험이면 시각도 오전 10:20으로 고정
  *   new Date() 로 오늘을 직접 구하지 않아요. 체험 중에는 날짜가 교육 기준일로 고정돼야 해요.
  *   TodayMeal.useExamples() // 예시 자료(가짜 이용자·식단·기록·직원 이름)를 넣어도 되는지. 체험일 때만 true
  *                           // 우리 기관 시험·기관 DB 연결에서는 빈 상태로 시작해요
@@ -42,6 +42,7 @@
   var MODE_KEY = "todaymeal.mode";
   var RESET_PARAM = "todaymeal-reset";
   var DEMO_DATE = "2026-10-13";   // 교육 기준일 (화). 체험 모드의 '오늘'
+  var DEMO_TIME = [10, 20];       // 체험 모드의 '지금' (오전 10:20). 언제 열어도 보존식 보관 상태 같은 숫자가 같아요
   var sections = [];
 
   // 화면들이 쓰는 브라우저 저장소. 끝이 * 이면 그 글자로 시작하는 이름 모두.
@@ -53,12 +54,12 @@
       "todaymeal.meal.*", "onulhankki.menus",           // 식단·입고·운영일지·인쇄
       "onulhankki.hygiene.*",                           // 위생관리·보존식
       "todaymeal.budget.*",                             // 예산·보고
-      "smp08_delivery_*",                               // 배달 근무표
+      "todaymeal.delivery.*",                          // 배달 근무표
       "todaymeal.check"                                 // 준비 확인 (check.html 이 잠깐 썼다가 지워요)
     ],
     session: [
       "todaymeal.attendance.*",                         // 예전 출석 체험 기록 (지금은 localStorage 에 저장해요)
-      "smp08_driver_pin",                               // 배달원 화면
+      "todaymeal.driverPin",                           // 배달원 화면
       "todaymeal.check"                                 // 준비 확인
     ],
     idb: ["todaymeal-meal", "onulhankki-hygiene", "onul-journal", "todaymeal-check"]   // 사진·파일 (식단·위생·기관 양식 일지) · 준비 확인
@@ -275,7 +276,8 @@
     todayYmd: function () { return ymd(api.today()); },
     now: function () {
       var n = new Date(), t = api.today();
-      t.setHours(n.getHours(), n.getMinutes(), n.getSeconds(), 0);
+      if (api.mode() === "demo") t.setHours(DEMO_TIME[0], DEMO_TIME[1], 0, 0);
+      else t.setHours(n.getHours(), n.getMinutes(), n.getSeconds(), 0);
       return t;
     },
     ymd: ymd,

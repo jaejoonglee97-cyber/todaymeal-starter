@@ -135,7 +135,7 @@ TodayMeal.mealType("dining", "2026-10-09");   // 그날 식사: "meal" 일반식
   - `TodayMeal.today()` — 오늘 `Date`. 순서: 주소의 `?date=2026-10-15` → 체험이면 교육 기준일 → 실제 오늘
   - `TodayMeal.todayYmd()` — 같은 날을 `"YYYY-MM-DD"`로
   - `TodayMeal.baseToday()` — 주소의 `?date=`를 빼고 본 오늘. 예시 자료를 만들 때, 「오늘로」 버튼에 써요
-  - `TodayMeal.now()` — 오늘 날짜 + 지금 시각. 기록 시각에 써요
+  - `TodayMeal.now()` — 오늘 날짜 + 지금 시각. 기록 시각에 써요. 체험에서는 시각도 오전 10:20으로 고정돼요 (어느 PC에서 언제 열어도 같은 화면)
   - 저장 시각(`updated_at` 같은 서버 기록)처럼 실제 시각이 필요한 곳은 `new Date()`를 그대로 써요.
 - **예시 자료는 체험일 때만 채워요.** 화면이 비어 있을 때 예시 이용자·식단·기록을 넣기 전에 `TodayMeal.useExamples()`를 봐요(체험일 때만 `true`). 우리 기관 시험은 빈 상태로 시작해요.
 - 체험·시험 중에는 `core/menu.js`가 화면 맨 위에 **모드 띠**를 넣어요. 체험 중에는 「우리 기관으로 시작하기」(`start.html`)와 「체험 처음으로 되돌리기」, 시험 중에는 「체험으로 돌아가기」 버튼이 있어요.
@@ -150,7 +150,7 @@ TodayMeal.mealType("dining", "2026-10-09");   // 그날 식사: "meal" 일반식
 ```js
 var STORAGE = {
   local:   ["todaymeal.mode", "ohk-users-v1", "todaymeal.attendance.*", "todaymeal.meal.*", …],
-  session: ["smp08_driver_pin", …],
+  session: ["todaymeal.driverPin", …],
   idb:     ["todaymeal-meal", "onulhankki-hygiene", "onul-journal"]
 };
 ```
@@ -168,7 +168,7 @@ var STORAGE = {
 ## 화면 모듈을 만들 때 지킬 것
 
 1. 기관 이름, 사업·재원 목록, 팀·결재선, 기준 시각·일수, 목록, 보고 양식처럼 **기관마다 다를 수 있는 값은 코드에 직접 쓰지 않습니다.** 공통 값은 `TodayMeal.org()`, 내 화면 값은 `TodayMeal.setting()`에서 읽습니다.
-2. 새 값이 필요하면 먼저 "이 값은 기관 설정으로 만들까요?"를 팀과 이야기하고, 내 화면 값이면 아래처럼 `settings/<화면>.js`에 칸을 만듭니다.
+2. 새 값이 필요하면 먼저 "이 값은 기관 설정으로 만들까요?"를 사용자(기관 담당자)에게 물어보고, 내 화면 값이면 아래처럼 `settings/<화면>.js`에 칸을 만듭니다.
 3. 영문 약속어(사업: `dining` 경로식당(무료급식), `paiddining` 실비급식(실비 경로식당), `lunchbox` 도시락, `therapeutic` 치료식, `sidedish` 밑반찬 / 재원: `city` 시보조금, `district` 구보조금, `self` 자부담)는 모든 기관이 똑같이 씁니다. 화면에 보이는 이름만 기관마다 바뀝니다.
    - 기관 설정에서 **끈 사업은 설정 화면 말고는 어디에도 나오지 않아야 합니다.** 사업 목록은 꼭 `TodayMeal.org().programs`(켜 둔 사업만)에서 꺼내 씁니다.
 4. 저장 키에는 기관 id를 붙입니다. 예) `todaymeal.attendance.v1.seoul-a`
@@ -238,11 +238,12 @@ TodayMeal.registerOrg({
 - 객체는 깊게 합치고, 배열(`programs` 등)은 통째로 바꿉니다. 값에 `null`을 넣으면 그 항목을 지웁니다.
 - 기관 고르기: 주소에 `?org=seoul-a`를 붙이거나, 마지막으로 고른 기관이 그 브라우저에 기억됩니다.
 
-## 데이터 저장 (Supabase)
+## 데이터 저장 (1.0은 이 브라우저, 기관 DB는 1.1)
 
-- 저장소는 **Supabase**입니다. 표 정의와 설정 방법은 [supabase/README.md](supabase/README.md)에 있습니다.
+- **1.0은 모든 화면이 이 브라우저에만 저장합니다.** `config.js`와 `core/db-config.js`는 비워 둡니다. 직원 로그인이 없어서 기관 DB를 연결하면 주소를 아는 누구나 자료를 볼 수 있기 때문입니다.
+- 기관 DB(Supabase) 설계는 [supabase/README.md](supabase/README.md)에 있습니다. 1.1에서 로그인·권한과 함께 연결합니다.
 - `core/db-config.js`가 `local`이면 브라우저에만, `supabase`면 Supabase에 저장합니다. 화면 코드는 같은 함수로 둘 다 지원합니다.
-- 새 화면의 표는 `supabase/migrations/`에 새 SQL 파일로 추가하고, 모든 표에 `org_id`와 행 수준 보안(RLS)을 넣습니다.
+- 1.1용 새 표는 `supabase/migrations/`에 새 SQL 파일로 추가하고, 모든 표에 `org_id`와 행 수준 보안(RLS)을 넣습니다.
 - 예: 예산·보고(`budget.js`)는 로그인 → 내 기관 → 기관 설정(`org_settings`) → 예산 기록 순서로 읽고, 바뀐 기록만 한 줄씩 저장합니다.
 
 ## 아직 안 되는 것 (미리보기 단계)

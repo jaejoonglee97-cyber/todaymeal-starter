@@ -24,7 +24,8 @@ const maskPerson = s => { const [n, ...rest] = String(s || '').trim().split(/\s+
 const TODAY = TodayMeal.today();
 // 위쪽 오른편의 「김○○ 영양사」는 체험용 예시 이름이에요. 우리 기관 시험에서는 빼요
 if (!TodayMeal.useExamples()) document.querySelectorAll('header .me').forEach(el => el.remove());
-const now = () => { const n = new Date(); const t = new Date(TODAY); t.setHours(n.getHours(), n.getMinutes(), 0, 0); return t; };
+// '지금'도 공통 함수에서 받아요: 오늘 날짜 + 지금 시각 (체험이면 오전 10:20으로 고정)
+const now = () => { const t = TodayMeal.now(); t.setSeconds(0, 0); return t; };
 const mondayOf = d => addDays(d, -((d.getDay() + 6) % 7));
 
 /* ───────── 판정 ───────── */

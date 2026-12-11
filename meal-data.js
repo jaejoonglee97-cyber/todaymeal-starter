@@ -23,7 +23,7 @@ const mdw = d => `${md(d)}(${WEEK[d.getDay()]})`;
 
 // '오늘'은 공통 함수에서 받아요: 주소의 ?date=2026-10-13 → 체험 중이면 교육 기준일 → 실제 오늘
 const TODAY = TodayMeal.today();
-function nowStamp() { const n = new Date(); return `${ymd(TODAY)}T${pad(n.getHours())}:${pad(n.getMinutes())}`; }
+function nowStamp() { const n = TodayMeal.now(); return `${ymd(n)}T${pad(n.getHours())}:${pad(n.getMinutes())}`; }
 
 /* ───────── 운영 달력 ─────────
    공휴일·휴관일과 특식일은 기관 설정 → 운영 달력(orgs/default.js 의 calendar)에서 읽어요. 해마다 기관이 더해요. */

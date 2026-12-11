@@ -15,7 +15,7 @@
 
 const TABLE = { settings: 'hygiene_settings', checklist: 'hygiene_checklists', samples: 'preserved_samples', staff: 'health_certificates', menus: 'meal_menus' };
 // 식단표는 식단·일지 화면이 쓰고, 위생관리는 읽기만 해요.
-//   Supabase: meal_menus 테이블 (supabase/meal_menus.sql)
+//   Supabase: meal_menus 테이블 (1.1에서 로그인·권한과 함께 다시 설계해요)
 //   브라우저: localStorage 'onulhankki.menus' = { 'YYYY-MM-DD': { '경로식당 중식': ['잡곡밥', ...], ... } }
 const MENU_KEY = 'onulhankki.menus';
 const BUCKET = 'health-certificates';

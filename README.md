@@ -1,25 +1,68 @@
-# smp08
+# 오늘한끼 스타터
 
-**교육에 오셨나요?** 준비는 [개인 노트북](docs/prepare-personal.md) · [기관 업무용 노트북](docs/prepare-work-laptop.md) 안내를 따라 하고, `check.html`을 열어 준비가 됐는지 확인해요. 실습은 [실습 과제](practice/README.md)에 있어요. (AI 도구는 [AGENTS.md](AGENTS.md)를 먼저 읽고 일해요)
+노인복지관·종합사회복지관의 **무료급식 업무**(경로식당·도시락·밑반찬)를 한곳에서 하는 웹 화면 모음이에요.
+프로그램을 설치하지 않아요. 폴더를 받아 압축을 풀고 `index.html`을 두 번 누르면 브라우저에서 열려요.
 
-**처음 오셨나요?** 우리 기관에 들여오는 방법은 [기관 도입 가이드](docs/setup-guide.md)(체험 → 우리 기관 시험 → 기관 파일 → 기관 DB), 화면 쓰는 법은 [화면별 사용법](docs/user-guide.md)을 봐 주세요.
+![오늘한끼 홈 화면](docs/images/home.png)
 
-**강사·조교이신가요?** 시간표와 진행 순서, 막혔을 때 대처는 [강사용 교육 진행안](docs/teaching-guide.md)에 있어요. 교재 사진은 `node scripts/guide-shots.js`로 다시 찍어요.
+## 이런 일을 해요
 
-작업 전에 [브랜치 사용 규칙](CONTRIBUTING.md)을 꼭 읽어주세요.
-Supabase 표 만들기와 깃허브 올리기는 [팀 작업 안내](TEAM-SUPABASE.md)를 따릅니다.
+| 메뉴 | 하는 일 |
+|---|---|
+| 이용자 | 등록·대기·종결, 정원 대비 이용률(110%), 엑셀 가져오기·내려받기 |
+| 출석·식수 | 경로식당 출석, 도시락·밑반찬 수령부, 안부확인, 식수 집계 |
+| 식단·일지 | 식단 작성, 조리계획서, 운영일지, 인쇄 |
+| 검수·위생 | 입고·검수, 위생 점검표, 보존식 기록, 보건증 |
+| 예산·보고 | 지출 장부, 교부·인원, 월별·분기 정산서 |
+| 기관 설정 | 기관 이름, 사업·정원·운영 요일, 운영 달력, 재원, 보고 주기 |
 
-화면을 만들 때는 [디자인 규칙](DESIGN.md)을 **무조건** 따릅니다.
+## 1.0에서 알아 둘 것
 
-기관마다 달라지는 값은 [기관 설정 규칙](MODULES.md)대로 기관 설정에 모읍니다.
+- **모든 기록은 그 PC의 그 브라우저에만 저장돼요.** 다른 PC에서는 보이지 않고, 서버로 보내지 않아요.
+- **직원 로그인이 없어요.** 그래서 여러 직원이 같은 자료를 보는 기관 DB(Supabase)는 연결하지 않아요. 로그인과 기관별 권한을 붙이는 **1.1에서 열려요.** `config.js`는 비워 두세요.
+- 배달 관리·배달원 화면은 기관 DB가 있어야 해서 1.0에서는 안내만 보여요.
+- 「식사제공/운영일지(기관 양식)」는 **실험**, 기관 설정의 「보고 양식」·「권한·기록」은 **준비 중**이에요.
+- 처음 열면 예시 기관 **「한끼노인복지관」**(가상)으로 체험해요. 이름·연락처·주소는 모두 지어낸 것이에요.
+- 인터넷 없이 열려요. 구글 시트 불러오기, 사진 글자 읽기만 인터넷이 필요해요.
 
-## 이용자 관리 (MVP)
+## 처음 오셨나요
 
-- `users.html`을 브라우저로 열면 돼요. 브라우저 저장일 때는 처음 열면 예시 자료(가린 이름·가짜 연락처)가 들어 있어요.
-- **저장**: `config.js`에 Supabase 연결 정보가 있으면 Supabase(`member_` 표 5개)에, 없으면 그 브라우저에 저장돼요.
-  - 처음 한 번: Supabase **SQL Editor → New query**에 [`supabase/users.sql`](supabase/users.sql)을 붙여 넣고 **Run** → **Table Editor**에 `member_` 표 5개가 보이면 끝이에요.
-  - Supabase가 비어 있으면 빈 화면으로 시작해요. 둘러보려면 **설정 → 예시 자료로 되돌리기**(가짜 이용자 42명)를 눌러요.
-  - 브라우저 저장일 때는 **설정 → 백업 내려받기**로 기관 PC에 보관해 주세요.
-- **파일 하나로 쓰기**: [`dist/users-standalone.html`](dist/users-standalone.html)을 내려받아 크롬·엣지로 열면 돼요. 엑셀 기능까지 파일 안에 들어 있어서 인터넷 없이 열려요.
-  - `users.html`·`users.js`·`users-sample.js`·`users-db.js`·`common.css`를 고친 뒤에는 `python3 scripts/build-standalone.py`로 다시 만들어요.
-- 요구사항: [prd.md](prd.md)
+우리 기관에는 네 걸음으로 들여와요. 자세한 순서는 **[기관 도입 가이드](docs/setup-guide.md)** 에 있어요.
+
+1. **체험** — 예시 기관으로 모든 화면을 둘러봐요. (`check.html`로 준비 상태 확인)
+2. **우리 기관 시험** — 「우리 기관으로 시작하기」에서 우리 기관 값을 넣고 1~2주 써 봐요.
+3. **기관 파일** — 맞춘 값을 `orgs/default.js`에 옮겨 모든 PC의 처음 값으로 만들어요.
+4. **기관 DB** — 1.1에서 열려요.
+
+화면 쓰는 법은 **[화면별 사용법](docs/user-guide.md)** 을 봐 주세요.
+
+## 교육에 오셨나요
+
+- **교육생:** [개인 노트북](docs/prepare-personal.md) · [기관 업무용 노트북](docs/prepare-work-laptop.md) 준비 안내를 따라 하고 `check.html`로 확인해요. 실습은 [실습 과제](practice/README.md)에 있어요.
+- **강사·조교:** 시간표, 진행 순서, 막혔을 때 대처는 [강사용 교육 진행안](docs/teaching-guide.md)에 있어요.
+
+## 코드를 고치려면
+
+Claude·Codex 같은 AI 도구와 함께 고칠 수 있어요. AI 도구는 [AGENTS.md](AGENTS.md)를 먼저 읽고 일해요.
+
+| 문서 | 내용 |
+|---|---|
+| [파일 지도](docs/file-map.md) | "이걸 바꾸고 싶어요" → 고칠 파일 |
+| [DESIGN.md](DESIGN.md) | 색·글꼴·간격·말투(해요체)·이름 가리기 규칙과 점검표 |
+| [MODULES.md](MODULES.md) | 새 화면·새 설정 넣는 법, 기관 설정 읽는 법 |
+| [AI-PROMPT.md](AI-PROMPT.md) | AI에게 화면 작업을 맡길 때 쓰는 요청문 |
+
+- **이용자 관리 한 파일:** [`dist/users-standalone.html`](dist/users-standalone.html)은 이용자 관리를 파일 하나로 묶은 거예요. 인터넷 없이 열려요. `users.*`·`common.css`를 고친 뒤에는 `python3 scripts/build-standalone.py`로 다시 만들어요.
+- 요구사항 문서: [이용자 관리](prd.md), [출석·식수](meal-attendance/PRD.md), [기관 양식 일지](docs/institution-journal.md) (처음 기획 때 문서라 지금 화면과 다른 곳이 있어요)
+
+## 문의·함께 만들기
+
+- 질문·의견·고친 것 보내기: [CONTRIBUTING.md](CONTRIBUTING.md)
+- 보안 문제는 이슈에 올리지 말고 [SECURITY.md](SECURITY.md)대로 알려 주세요.
+- 바뀐 내용: [CHANGELOG.md](CHANGELOG.md)
+
+## 라이선스
+
+- 코드: [MIT](LICENSE)
+- 문서·교재(`docs/`, `practice/`의 설명과 사진, 화면 사진): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ko) — 출처(오늘한끼 스타터)를 밝히면 고쳐서 써도 돼요.
+- `vendor/`의 라이브러리와 글꼴은 각자의 라이선스를 따라요. (SheetJS·pdf.js: Apache-2.0, pdf-lib·supabase-js: MIT, Leaflet: BSD-2-Clause, IBM Plex Sans KR: SIL OFL 1.1 — 같은 폴더의 라이선스 파일)

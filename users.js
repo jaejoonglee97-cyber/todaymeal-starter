@@ -82,7 +82,7 @@ async function load() {
   catch (e) {
     console.error(e);
     view().innerHTML = `<div class="card stack"><h2 class="title">자료를 불러오지 못했어요</h2>
-      <p>인터넷 연결을 확인해 주세요. Supabase에 표를 아직 안 만들었다면 <b>supabase/users.sql</b>을 SQL Editor에서 실행해 주세요.</p>
+      <p>인터넷 연결을 확인해 주세요. 1.0에서는 <b>config.js</b>를 비워 두면 이 브라우저에 저장해요.</p>
       <p class="t-caption">${esc(e.message || e)}</p><div><button class="btn btn-dark" type="button" data-act="reload">다시 불러오기</button></div></div>`;
     return false;
   }

@@ -11,7 +11,7 @@
   // Supabase 연결 정보는 다른 화면과 같이 config.js(window.ONUL_CONFIG)에서 읽습니다.
   const cfg = (window.ONUL_CONFIG && window.ONUL_CONFIG.supabase) || {};
   const sb = window.supabase.createClient(cfg.url, cfg.anonKey);
-  const PIN_KEY = "smp08_driver_pin";
+  const PIN_KEY = "todaymeal.driverPin";
   // 이용자 이름은 기본으로 "김○○ 님"처럼 가리고, "이름 전체 보기"를 누를 때만 다 보여 줍니다.
   let showFull = false;
 

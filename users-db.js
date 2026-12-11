@@ -1,8 +1,8 @@
 /* 오늘한끼 · 이용자 관리 저장소
  *
  * 화면(users.js)은 이 파일의 window.UsersDB만 불러요.
- * - config.js에 Supabase 연결 정보가 있으면 → Supabase에 저장 (supabase/users.sql 로 만든 member_ 표 5개)
- * - 없으면 → 이 브라우저(localStorage)에만 저장
+ * - 1.0: config.js가 비어 있어서 → 이 브라우저(localStorage)에만 저장
+ * - config.js에 Supabase 연결 정보가 있으면 → member_ 표 5개에 저장 (1.1에서 로그인·권한과 함께 표 설계를 다시 안내해요)
  *
  * 화면은 자료 전체(S)를 메모리에 들고 있다가 save()를 부릅니다.
  * Supabase 모드에서는 마지막으로 저장한 모습과 비교해서 바뀐 줄만 올리고 지운 줄만 지워요.
